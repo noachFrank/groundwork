@@ -3,7 +3,7 @@ id: first-commits
 title: "Install Git and make your first commits"
 order: 1
 topic: git-and-github
-minutes: 65
+minutes: 110
 summary: What Git is for, installing it, and saving the first versions of a tiny website with commits.
 connectivity: needs-internet
 prerequisites:
@@ -16,9 +16,12 @@ prerequisites:
   - id: config-files
     need: helpful
     why: Git's settings are a config file, like the ones there.
-revision: 2
+  - id: npm-run-dev
+    need: helpful
+    why: Explains that a website is files a browser downloads and draws.
+revision: 3
 teaches: [version-control, git, repository, commit, staging, git-status, git-add, git-commit, git-diff, git-log, commit-message, git-vs-github, html-intro, html-tags, add-content, git-config, text-editor, branch-intro]
-uses: [terminal, powershell, command, command-parts, folder, file, practice-folder, path-variable, new-terminal-fix, hidden-files, redirect, dot-paths, browser]
+uses: [terminal, powershell, command, command-parts, folder, file, file-extension, practice-folder, path-variable, not-recognized, new-terminal-fix, hidden-files, redirect, dot-paths, browser, reading-errors]
 predict:
   id: p1
   type: mcq
@@ -39,11 +42,13 @@ tasks:
       Installing Git needs the internet, about 70 MB. Everything after that works offline, including the rest of this module except the last lesson.
 
       If Git is already installed, skip to the step that opens a new PowerShell window.
+
+      Don't just type the commands. After each one, read what Git prints and match it to the explanations in the lesson. That's where the learning happens.
     steps:
       - text: "Go to git-scm.com/download/win in your browser. The download should start. If it doesn't, click the link for the 64-bit **Git for Windows Setup**. (Settings in Groundwork also has the link.)"
       - text: "Run the installer. The default answer on every screen is fine, with one change: on the screen titled **Choosing the default editor used by Git**, pick **Use Notepad as Git's default editor**. The default, Vim, is famously hard to exit."
       - text: Close any open PowerShell windows and open a **new** one, so it picks up the new PATH.
-      - text: Go to your practice folder, make a folder for the Git lessons, and check Git is installed.
+      - text: Go to your practice folder, make a folder for the Git lessons, and check Git is installed. You should see a line like `git version 2.51.0.windows.1`. If you see "not recognized" instead, the window was opened before the install finished. Open a new one.
         command: cd $HOME\Groundwork-Practice; mkdir git-lesson; cd git-lesson; git --version > git-version.txt; Get-Content git-version.txt
       - text: Tell Git who you are. This name and email are written into each commit. Put your own name in the quotes.
         command: git config --global user.name "Your Name"
@@ -51,26 +56,47 @@ tasks:
         command: git config --global user.email "you@example.com"
       - text: Name the first branch `main`, the modern standard.
         command: git config --global init.defaultBranch main
+      - text: "Ask Git to read its settings back to you, and save them. You should see three lines: your name, your email, and `init.defaultbranch=main`. Git wrote them into a settings file in your home folder, and reads that file every time it runs."
+        command: git config --global --list > git-settings.txt; Get-Content git-settings.txt
+      - text: "Before making a repository, ask Git about this folder. You'll get `fatal: not a git repository`. That's expected: Git doesn't track a folder until you tell it to."
+        command: git status
       - text: Make a folder for a tiny website, and turn it into a Git **repository**.
         command: mkdir my-site; cd my-site; git init
-      - text: Create the website's first page.
-        command: Set-Content index.html "<h1>My first page</h1>"
-      - text: Ask Git what's going on. It sees a new file that it's not tracking yet.
+      - text: "List the folder's contents, including hidden ones. A plain `Get-ChildItem` shows nothing here, but `-Force` reveals the hidden `.git` folder that `git init` just made. That's where the history will live."
+        command: Get-ChildItem -Force
+      - text: "Now `git status` works. It says `On branch main` (thanks to the setting you made) and `No commits yet`."
         command: git status
-      - text: "**Stage** the file: tell Git you want it in the next snapshot."
-        command: git add index.html
-      - text: "**Commit**: take the snapshot, with a message saying what changed."
+      - text: Create the website's first page. The quotes matter, because PowerShell treats a bare `<` as a special character.
+        command: Set-Content index.html "<h1>My first page</h1>"
+      - text: "See it as a web page. Open File Explorer, go to **Groundwork-Practice → git-lesson → my-site**, and double-click **index.html**. It opens in your browser as a big bold heading. The tags themselves don't show: the browser used them to decide how to draw the text. Keep that browser tab open."
+      - text: Ask Git what's going on. It sees a new file under **Untracked files**, which it isn't tracking yet.
+        command: git status
+      - text: "**Stage** the file, then look at the status again. The file has moved from **Untracked files** to **Changes to be committed**. Nothing is saved in the history yet: it's lined up, ready."
+        command: git add index.html; git status
+      - text: "**Commit**: take the snapshot, with a message saying what changed. Git replies with the branch, the commit's short ID and your message."
         command: git commit -m "Add a first page"
-      - text: Change the page, then ask Git to show exactly what's different. Lines starting with `+` were added.
-        command: Add-Content index.html "<p>Made by me.</p>"; git diff
-      - text: Stage and commit again. `git add .` stages every change in this folder.
-        command: git add .; git commit -m "Add a line about me"
-      - text: See the history, one line per commit, and save it.
+      - text: "Check the status. `nothing to commit, working tree clean` means your files match the last commit exactly."
+        command: git status
+      - text: "Add a line to the end of the page, then check the status. This time the file is listed as **modified**, under **Changes not staged for commit**."
+        command: Add-Content index.html "<p>Made by me.</p>"; git status
+      - text: "Ask Git to show exactly what's different from the last commit. The line starting with `+` is the one you added."
+        command: git diff
+      - text: Refresh the page in your browser (press F5). The new paragraph appears under the heading, in ordinary text.
+      - text: "Stage every change in this folder with `git add .`, then run `git diff` again. This time it prints **nothing**, because `git diff` only shows changes you haven't staged yet. Your change didn't vanish: it's staged."
+        command: git add .; git diff
+      - text: Commit the staged change.
+        command: git commit -m "Add a line about me"
+      - text: See the history, one line per commit, newest first, and save it.
         command: git log --oneline > ..\history.txt; Get-Content ..\history.txt
+      - text: "See the full history: each commit's long ID, author, date and message. Your name and email are there, from `git config`. (If a long log ever fills the screen, press **Q** to get back to the prompt.)"
+        command: git log
     checks:
       - path: git-lesson/git-version.txt
         contains: git version
         hint: Open a new PowerShell window after installing Git, then run the step with `git --version`.
+      - path: git-lesson/git-settings.txt
+        contains: user.email
+        hint: Run the two `git config --global user...` steps, then `git config --global --list > git-settings.txt` inside the git-lesson folder.
       - path: git-lesson/my-site/.git/HEAD
         hint: Run `mkdir my-site; cd my-site; git init` inside the git-lesson folder.
       - path: git-lesson/history.txt
@@ -106,6 +132,87 @@ recall:
     type: self
     prompt: Why is Git useful even if you work alone?
     modelAnswer: It keeps every saved version, so I can see what changed and when, undo mistakes, and go back to a version that worked. It also lets me try ideas safely, and makes it easy to back up and share the project later.
+  - id: r5
+    type: mcq
+    prompt: You edit index.html, run `git add .`, then run `git diff`. It prints nothing. Why?
+    options:
+      - Your change was lost
+      - "`git diff` only shows changes you haven't staged yet, and this one is staged"
+      - Git is broken
+      - The file wasn't saved
+    answer: 1
+    why: The change is safe in the staging area, waiting for the commit. `git status` would list it under "Changes to be committed".
+  - id: r6
+    type: mcq
+    prompt: 'Your first `git commit` fails with "Author identity unknown". What''s missing?'
+    options:
+      - An internet connection
+      - Your name and email, set with `git config --global user.name` and `user.email`
+      - A GitHub account
+      - A staged file
+    answer: 1
+    why: Every commit records who made it. Git refuses to commit until it knows. With `--global`, you set it once for the whole computer.
+  - id: r7
+    type: mcq
+    prompt: 'What does the browser do with `<h1>Hello</h1>`?'
+    options:
+      - Shows the text exactly as written, angle brackets and all
+      - Shows "Hello" as a big, bold main heading, and hides the tags
+      - Shows an error
+      - Downloads a file called Hello
+    answer: 1
+    why: Tags are instructions for the browser. It reads them to decide how to show the text between them, and doesn't display them.
+  - id: r8
+    type: mcq
+    prompt: index.html has two lines. You run `Set-Content index.html "<p>Hi</p>"`. How many lines does it have now?
+    options:
+      - Three
+      - One. Set-Content replaces the whole file. Add-Content would have added a line to the end
+      - Two
+      - None
+    answer: 1
+    why: Set-Content writes a whole new file. Add-Content keeps what's there and adds to the end.
+  - id: r9
+    type: mcq
+    prompt: Which is true about Git and GitHub?
+    options:
+      - They're the same thing
+      - Git is a program on your computer. GitHub is a website that stores Git repositories online
+      - You need a GitHub account to use Git
+      - GitHub runs on your computer
+    answer: 1
+    why: You've used Git all lesson with no account and no internet. GitHub is one place you can send a repository to, to share it or back it up.
+  - id: r10
+    type: mcq
+    prompt: Why write a web page in Notepad rather than Word?
+    options:
+      - Word is too slow
+      - Notepad saves exactly the characters you type. Word saves lots of hidden formatting a browser can't read as HTML
+      - Word can't open .html files
+      - There's no difference
+    answer: 1
+    why: Code and web pages must be plain text. A text editor like Notepad saves plain text and nothing else.
+  - id: r11
+    type: mcq
+    prompt: Which is the best commit message?
+    options: [fix, stuff, Add a contact form, changes]
+    answer: 2
+    why: It says what the commit does, so someone reading the history knows without opening it. It finishes the sentence "This commit will…".
+  - id: r12
+    type: mcq
+    prompt: '`git status` says `On branch master` instead of `On branch main`. What happened?'
+    options:
+      - Git is broken
+      - The repository was made before `git config --global init.defaultBranch main` was set, so it used the older default name
+      - Someone else owns the repository
+      - master is a different kind of repository
+    answer: 1
+    why: master and main are just names for the first branch. The setting only affects repositories made after it.
+  - id: r13
+    type: short
+    prompt: Which command lists the commits, one per line, newest first?
+    accept: ['git log --oneline', 'git log']
+    answerText: git log --oneline
 cards:
   - id: commit
     front: What is a commit?
@@ -118,7 +225,34 @@ cards:
     back: Turns the current folder into a Git repository by creating a hidden `.git` folder, where all history is stored.
   - id: log-diff
     front: What do `git log` and `git diff` show?
-    back: log shows the history of commits. diff shows exactly what changed but isn't committed yet.
+    back: log shows the history of commits. diff shows exactly what changed but isn't staged yet.
+  - id: version-control
+    front: What problem does version control solve?
+    back: Keeping every version of a project's files, with who changed what, when and why, so you can go back, and so several people can work on it without overwriting each other.
+  - id: staging-area
+    front: What are the three places a change can be in Git?
+    back: In your folder only (changed, not staged), in the staging area (staged with `git add`, ready), or in the history (committed).
+  - id: git-config
+    front: What does `git config --global user.name "Sam Lee"` do, and where is it kept?
+    back: Sets the name written into every commit, for every repository on this computer. It's saved in a settings file called .gitconfig in your home folder.
+  - id: html
+    front: What is an HTML file?
+    back: A plain text file ending in .html, written with tags. A browser reads it and draws it as a web page. index.html is the usual name for a site's home page.
+  - id: html-tags
+    front: 'What do `<h1>` and `<p>` mean?'
+    back: "`<h1>...</h1>` is a main heading, shown big and bold. `<p>...</p>` is a paragraph. The tag with a slash closes it."
+  - id: add-content
+    front: Set-Content compared with Add-Content?
+    back: Set-Content replaces the whole file with new text. Add-Content adds a line to the end and keeps what's there.
+  - id: text-editor
+    front: What is a text editor?
+    back: A program that edits plain text and saves exactly the characters you type, like Notepad. Git opens one when it needs you to write a longer message.
+  - id: main-branch-first
+    front: What is main?
+    back: The name of the first line of commits in a repository. Older repositories call it master. Branches get their own lesson later.
+  - id: git-github
+    front: Git compared with GitHub?
+    back: Git is the program on your computer that keeps history, and works offline. GitHub is a website that stores copies of Git repositories online, for sharing and backup.
 testOut:
   - id: t1
     type: mcq
@@ -139,18 +273,24 @@ testOut:
 docs:
   - title: "Pro Git book: Getting Started, What is Git?"
     url: https://git-scm.com/book/en/v2/Getting-Started-What-is-Git%3F
+  - title: "Pro Git book: First-Time Git Setup"
+    url: https://git-scm.com/book/en/v2/Getting-Started-First-Time-Git-Setup
   - title: "Pro Git book: Recording Changes to the Repository"
     url: https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository
+  - title: "MDN: Getting started with HTML"
+    url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Basic_HTML_syntax
 videos: []
 ---
 
 ## In this lesson
 
 - What **version control** is, and the problem it solves.
-- Install **Git**, the version control program nearly every software team uses.
-- Make a tiny website, and save versions of it with **commits**.
-- See exactly what changed between versions, and read the history.
+- Install **Git**, the version control program nearly every software team uses, and tell it who you are.
 - Just enough **HTML**, the language of web pages, to build a one-line page.
+- Save versions of that page with **commits**, and see what Git sees at every step.
+- See exactly what changed between versions, and read the history.
+
+This is a long lesson, because it's the foundation for the whole module. Take it a section at a time. The task follows the same order as the sections, so you can read a bit, do a bit.
 
 ## The problem Git solves
 
@@ -163,84 +303,694 @@ report-final-v2.docx
 report-final-v2-REALLY-final.docx
 ```
 
-It's an attempt to keep old versions, in case you need to go back. Now imagine that with hundreds of files, and five people editing at the same time, each emailing copies around. Nobody would know which file is current, who changed what, or why.
+It's an attempt to keep old versions, in case you need to go back. It sort of works for one person and one file. Now imagine a project with hundreds of files, and five people editing at the same time, each emailing copies around. Very quickly, nobody can answer simple questions:
 
-**Version control** is the solution: a program that keeps every version of every file in a project, records who changed what and why, and lets several people work on the same project without overwriting each other.
+- **Which version is current?** Is it `-v2` or `-REALLY-final`?
+- **What changed?** Someone fixed a bug last week. Which lines did they touch?
+- **Who changed it, and why?** The price on the website is wrong. Who changed it, and was it on purpose?
+- **Can we go back?** Everything worked on Monday. What did the files look like then?
 
-**Git** is the version control program almost every software team in the world uses. It's free, and it runs in the terminal.
+**Version control** is the answer to all four: a program that keeps every version of every file in a project, records who changed what, when and why, and lets several people work on the same project without overwriting each other.
+
+The picture to hold in your head is a line of saved moments, one after another:
+
+```text
+Monday            Tuesday             Wednesday
+"Add a page"  →   "Add my name"   →   "Fix a typo"
+```
+
+Each saved moment is a complete picture of the project at that time, with a note saying what changed. You can look at any of them, compare any two, and go back to any one. Nothing in the line is ever overwritten.
+
+<details>
+<summary>Quick check: you work alone, on one laptop. Is version control still useful?</summary>
+
+Yes. It's not only for teams. You can see what you changed and when, go back to a version that worked after you break something, and try an idea knowing you can always undo it.
+</details>
+
+## Git, the program
+
+**Git** is the version control program almost every software team in the world uses. It's free, and it was made in 2005 for the people building Linux, one of the biggest projects there is.
+
+Git isn't an app with windows and buttons. It's a **command-line program**: you use it by typing commands in a terminal, just like `Get-ChildItem` or `curl`. Every Git command has the same shape you learned in *Getting comfortable in the terminal*:
+
+```text
+git   commit   -m "Add a first page"
+ │      │        │
+ │      │        └─ options and arguments: the details
+ │      └─ what to do (a word like init, status, add, commit, log)
+ └─ the program: Git
+```
+
+So `git status`, `git add`, `git commit` and `git log` are all the same program, `git.exe`, being asked to do different jobs.
+
+### Installing it, and why you need a new terminal
+
+Git doesn't come with Windows, so the task starts by installing **Git for Windows**. The installer copies `git.exe` into a folder, and adds that folder to **PATH**, the list of folders Windows searches when you type a command (from *Environment variables and PATH*).
+
+But a terminal copies PATH once, when it opens. A PowerShell window that was open during the install still has the old list, so it can't find Git:
+
+```text
+git : The term 'git' is not recognized as the name of a cmdlet, function, script file, or operable program.
+```
+
+The fix is the one you already know: **close it and open a new PowerShell window**. Then ask Git for its version, to prove Windows can find it:
+
+```text
+PS> git --version
+git version 2.51.0.windows.1
+```
+
+Your numbers may be newer. Any line starting `git version` means it worked.
+
+<details>
+<summary>Quick check: you install Git, then type `git --version` in the PowerShell window you already had open, and get "not recognized". Is the install broken?</summary>
+
+Almost certainly not. That window still has the old PATH, from before the install. Open a new window and try again.
+</details>
+
+## Text editors
+
+### The problem
+
+Git sometimes needs you to write more than one line of text, like a longer description of a change. A terminal isn't good for that, so Git opens a separate program for you to type in, waits until you close it, then reads what you wrote.
+
+That program is a **text editor**: a program for editing **plain text** files. Plain text means the file holds exactly the characters you typed, and nothing else.
+
+### Why not Word?
+
+A Word document isn't plain text. Alongside your words, Word saves hidden information: fonts, sizes, page margins, and lots more, in its own format. Open a `.docx` file in Notepad and you'll see a mess of strange symbols, not your words.
+
+Code, config files and web pages must be plain text, because the programs that read them (Git, a browser, Python) expect exactly the characters that were typed. So you write them in a text editor:
+
+| Program | Kind | Good for |
+| --- | --- | --- |
+| Notepad | Simple text editor, comes with Windows | Short edits, and Git messages |
+| VS Code | **Code editor**: a text editor with extra help for programmers, like colors and spotting mistakes | Real projects. You'll meet it later in the course. |
+| Word | Word processor, **not** a text editor | Letters and reports, never code |
+
+### Picking Notepad during the install
+
+The Git installer asks which editor Git should open. Its default is **Vim**, a powerful editor from the 1970s that runs inside the terminal. Vim doesn't work like any program you've used: typing letters doesn't type them, and there's no menu. That's why the task has you pick **Notepad** instead.
+
+If you miss that screen, and one day the terminal fills with lines starting with `~` that won't let you type normally, you're in Vim. To get out: press **Esc**, type `:q!` and press **Enter**. Then switch Git to Notepad for good:
+
+```powershell
+git config --global core.editor notepad
+```
+
+(`git config` is explained in a moment.)
+
+<details>
+<summary>Quick check: why can't you write a web page in Word and save it as index.html?</summary>
+
+Word saves its own hidden formatting along with your words, so the file isn't plain text. The browser expects exactly the characters of the HTML, nothing else. Use a text editor like Notepad.
+</details>
+
+## Telling Git who you are
+
+### The problem
+
+Every commit records **who** made it. That's half the point: when you're reading the history of a project, "who changed this?" is one of the questions you need answered. So before your first commit, Git needs your name and email.
+
+If you skip this, Git refuses to commit. Here's the real message:
+
+```text
+Author identity unknown
+
+*** Please tell me who you are.
+
+Run
+
+  git config --global user.email "you@example.com"
+  git config --global user.name "Your Name"
+
+to set your account's default identity.
+Omit --global to set the identity only in this repository.
+
+fatal: unable to auto-detect email address (got 'sam@Sams-Laptop.(none)')
+```
+
+It's a good example of an error message that tells you the fix: it even shows the commands.
+
+### git config
+
+**`git config`** reads and changes Git's settings. In the task, you'll run these three:
+
+```powershell
+git config --global user.name "Sam Lee"
+git config --global user.email "sam@example.com"
+git config --global init.defaultBranch main
+```
+
+Take the first one apart:
+
+| Part | Meaning |
+| --- | --- |
+| `git` | The program |
+| `config` | The job: settings |
+| `--global` | For every repository on this computer, not just one. You only do it once. |
+| `user.name` | Which setting. Names are grouped: this is `name`, in the `user` group. |
+| `"Sam Lee"` | The value. Quotes keep the two words together as one value. |
+
+The email doesn't have to be real for Git to work. But if you'll use GitHub later, use the same email you'll sign up with, so GitHub can match your commits to your account.
+
+### Where the settings go
+
+The settings are saved in a plain text file called `.gitconfig`, in your home folder (`C:\Users\sam\.gitconfig`). It's a config file, like the ones in *Settings files: JSON, YAML and .env*. After those three commands, it contains:
+
+```text
+[user]
+	name = Sam Lee
+	email = sam@example.com
+[init]
+	defaultBranch = main
+```
+
+Every time Git runs, it reads this file. You can ask it to read the settings back to you:
+
+```text
+PS> git config --global --list
+user.name=Sam Lee
+user.email=sam@example.com
+init.defaultbranch=main
+```
+
+To change a setting later, just run the same command with a new value. It replaces the old one.
+
+<details>
+<summary>Quick check: you set your name with `--global` today. Tomorrow you make a brand-new repository. Do you have to set it again?</summary>
+
+No. `--global` saves it in `.gitconfig` in your home folder, which Git reads for every repository on this computer. You'd only set it again on a different computer.
+</details>
+
+## The first branch: main
+
+The third setting needs a little explanation. Commits in Git are kept in a line, one after another. That line needs a name, so Git can talk about it. A named line of commits is called a **branch**.
+
+Every repository starts with one branch. For most of Git's history, Git called it `master`. Most of the software world now calls it **`main`**, and so does GitHub. But Git itself still uses the old name unless you tell it otherwise, which is what this setting does:
+
+```powershell
+git config --global init.defaultBranch main
+```
+
+Read it as: "when I make a new repository (`init`), call its first branch (`defaultBranch`) main".
+
+You'll see the branch name all the time. `git status` starts with it:
+
+```text
+On branch main
+```
+
+If you made a repository **before** setting this, it says `On branch master` instead. Nothing is wrong: it's the same thing with an older name. The setting only affects repositories made after it.
+
+For now, `main` is simply "the line of commits you're on". Later in this module, in *Branches and merging*, you'll make more branches and see why they're so useful.
+
+<details>
+<summary>Quick check: are `main` and `master` different kinds of thing?</summary>
+
+No. They're two names for the same thing: the first branch in a repository. `main` is the modern name.
+</details>
+
+## Repositories
+
+### The problem
+
+Your computer has thousands of folders. Git can't track them all, and you wouldn't want it to. It needs to know: **which folder is the project?** And it needs somewhere to keep the history.
+
+### git init
+
+You answer both with **`git init`**, run inside the project's folder. It turns that folder into a **repository** (or **repo**): a project folder that Git is tracking.
+
+```text
+PS> mkdir my-site; cd my-site; git init
+Initialized empty Git repository in C:/Users/sam/Groundwork-Practice/git-lesson/my-site/.git/
+```
+
+(Git writes paths with forward slashes `/`, the Linux way. It means the same folder.)
+
+"Empty" means there's no history yet. And look at the end of the path: `.git/`. That's what `git init` really did. It made a folder called **`.git`** inside `my-site`. **The whole history of the project lives in that folder.** Every commit you make is stored in there.
+
+### The hidden .git folder
+
+You won't see `.git` with a plain `Get-ChildItem`. In *Bash: the language of servers* you learned that names starting with a dot are hidden on Linux. Windows hides things differently, with a hidden flag on the file, and Git sets that flag on `.git`. Add `-Force` to see hidden things:
+
+```text
+PS> Get-ChildItem -Force
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d--h--        11/22/2026   5:56 PM                .git
+```
+
+In the `Mode` column, `d` means it's a folder (a directory) and `h` means hidden.
+
+The folder and the history are linked in a simple way:
+
+```text
+my-site\              ← the repository: your files, which you edit
+├── index.html
+└── .git\             ← the history: every commit, managed by Git
+```
+
+Two rules follow from that:
+
+- **Never edit anything inside `.git` yourself.** Git manages it. Use Git commands instead.
+- **Deleting `.git` deletes the history.** Your files stay, but every saved version is gone, and the folder is no longer a repository.
+
+### Running Git in the wrong folder
+
+Git commands like `git status` work on the repository you're **in**. Run one in a folder that isn't a repository, and Git says so:
+
+```text
+fatal: not a git repository (or any of the parent directories): .git
+```
+
+"fatal" just means Git stopped. It looked for a `.git` folder here, and in every folder above this one, and found none. This is the most common Git error for beginners, and it nearly always means you need to `cd` into your project. The task makes it happen on purpose, before `git init`.
+
+<details>
+<summary>Quick check: you get "not a git repository". Is your project lost?</summary>
+
+No. Your terminal is in the wrong folder. Use `Get-Location` to see where you are, then `cd` into the project folder, the one with `.git` in it.
+</details>
 
 ## A tiny website to practice on
 
-In this module you'll build and track a tiny website. Websites are written in **HTML** (HyperText Markup Language). An HTML file is a plain text file ending in `.html` that a browser knows how to display as a page.
+### Why a website?
 
-HTML marks up text with **tags**: words in angle brackets that say what each piece of text is. Most come in pairs, an opening tag and a closing tag with a slash:
+Git can track any files. In this module you'll track a tiny website, because it's simple, you can see it change, and at the end of the module you'll put it on the internet for real.
+
+In *What "npm run dev" actually does*, you saw that a website is a set of files a browser downloads and turns into a page. The main one is the page file, written in **HTML**.
+
+### HTML
+
+**HTML** (HyperText Markup Language) is the language web pages are written in. An HTML file is a plain text file ending in `.html`. A browser knows how to read one and draw it as a page.
+
+Here's the whole of the page you'll make in the task:
+
+```html
+<h1>My first page</h1>
+```
+
+Open that file in a browser and you **don't** see those characters. You see the words "My first page", big and bold, with no angle brackets. The browser read the instructions in the file, and drew the result.
+
+That's the key idea: **the file is instructions, and the browser draws the result.** Notepad shows you the instructions. The browser shows you the page.
+
+### Tags
+
+The instructions are **tags**: words in angle brackets, `<` and `>`, that say what each piece of text **is**. Most come in pairs, around the text they describe:
+
+```text
+<h1>My first page</h1>
+ │        │       │
+ │        │       └─ closing tag: the same word, with a slash. "The heading ends here."
+ │        └─ the text: what you see on the page
+ └─ opening tag: "a main heading starts here"
+```
+
+You only need two tags in this module for now:
+
+| Tag | Means | What the browser shows |
+| --- | --- | --- |
+| `<h1>...</h1>` | A main heading. `h1` is short for "heading, level 1", the most important. | Big, bold text |
+| `<p>...</p>` | A paragraph of ordinary text | Normal-sized text, with a gap above and below |
+
+Later in the task you'll add a second line, so the file becomes:
 
 ```html
 <h1>My first page</h1>
 <p>Made by me.</p>
 ```
 
-| Tag | Means |
-| --- | --- |
-| `<h1>...</h1>` | A main heading, shown big and bold |
-| `<p>...</p>` | A paragraph of ordinary text |
+And the browser shows a big heading with a normal line of text under it.
 
-That's all the HTML you need for now. A file called `index.html` with those two lines is a complete, working web page. `index.html` is the traditional name for a website's home page.
+**What if you forget the closing tag?** Browsers try hard to show *something*, so you don't get an error. You get a page that looks wrong instead. Write `<h1>My first page` with no `</h1>`, and the browser thinks the heading never ended, so the paragraph below comes out big and bold too. When a page looks strange, a missing closing tag is the first thing to check.
 
-## Three words to know
+### index.html
 
-- **Repository** (or **repo**): a project folder that Git is tracking. Git stores the whole history in a hidden folder called `.git` inside it. You never edit that folder yourself.
-- **Commit**: a saved snapshot of the whole project at one moment, with a short message saying what changed. Like a save point in a game: you can always go back to it.
-- **Staging**: choosing which changes go into the next commit. Staged changes are "lined up, ready to commit".
+The page is called `index.html`. That's the traditional name for a website's home page: when someone visits a site without asking for a particular page, the server sends `index.html`. It'll matter in the last lesson of the module.
 
-<details>
-<summary>Quick check: what's the difference between saving a file and committing it?</summary>
+### Making the file from PowerShell
 
-Saving writes the file to disk, replacing what was there. Committing takes a snapshot of the project in Git's history, with a message, so you can see or go back to that version later.
-</details>
-
-## The routine
-
-Nearly every piece of work follows this loop:
-
-```text
-edit files  →  git status  →  git add  →  git commit -m "what changed"
-```
-
-| Command | What it does |
-| --- | --- |
-| `git status` | Shows what's changed since the last commit, and what's staged. Safe to run any time. |
-| `git add index.html` | Stages that file for the next commit |
-| `git add .` | Stages every change in this folder (`.` means "here", as in a path) |
-| `git commit -m "message"` | Takes the snapshot. `-m` gives the message. |
-| `git diff` | Shows exactly what changed in files you haven't staged yet. Lines starting with `+` were added, `-` removed. |
-| `git log --oneline` | Lists the commits, newest first, one per line |
-
-Why the extra `add` step? Because you often change several things at once that are really different pieces of work. Staging lets you commit them separately, so each commit tells one clear story.
-
-All Git commands start with `git`, then a word for what to do, then options. The same command shape you learned in the terminal lesson.
-
-## Setting Git up
-
-Before your first commit, Git needs to know who you are, because your name and email are written into every commit:
+The task makes the page with a command you know from *Files, folders and paths*:
 
 ```powershell
-git config --global user.name "Sam Lee"
-git config --global user.email "sam@example.com"
+Set-Content index.html "<h1>My first page</h1>"
 ```
 
-`git config` changes Git's settings. `--global` means "for every repository on this computer", so you only do this once. These settings live in a config file in your home folder, like the config files you met earlier.
+The quotes aren't optional. In PowerShell, `<` is a special character, so without the quotes PowerShell stops before running anything:
 
-You'll also set the name of the first **branch** to `main`. A branch is a line of commits. Every repository starts with one, and `main` is the modern standard name for it. Branches get a whole lesson of their own soon.
+```text
+At line:1 char:24
++ Set-Content index.html <h1>My first page</h1>
++                        ~
+The '<' operator is reserved for future use.
+```
 
-### Two more commands you'll use
+The `~` points at the character it didn't like. Inside quotes, `<` is just text.
 
-- **`Add-Content file "text"`** adds a line to the end of a file, without replacing what's there. (`Set-Content` replaces the whole file.)
-- During the install you'll pick a **text editor**: a program for editing plain text files, like Notepad. Git opens it when it needs you to write a longer message. The installer's default editor, Vim, is famously confusing for beginners, so you'll pick Notepad instead.
+<details>
+<summary>Quick check: you open index.html in Notepad and in a browser. Why do they look different?</summary>
+
+Notepad shows the file's actual text, tags and all: the instructions. The browser reads the tags and draws the result: a big bold heading, with the tags hidden.
+</details>
+
+## Commits
+
+### What a commit is
+
+A **commit** is a saved snapshot of the whole project at one moment. Think of a save point in a game: you can always go back to it, however badly things go later.
+
+Each commit stores:
+
+- **A snapshot** of every tracked file, exactly as it was.
+- **A message** you write, saying what changed.
+- **The author**: the name and email from `git config`.
+- **The date and time.**
+- **An ID**: a long code like `db418bb34eb2d2e1e7d14971bc0445cbe09601b5`, unique to that commit. Git usually shows just the first seven characters, `db418bb`.
+- **Which commit came before it**, which is how the commits form a line.
+
+```text
+db418bb               298f625
+"Add a first page" ←  "Add a line about me"
+                          ↑
+                         main (you are here)
+```
+
+Each commit points back to the one before. The branch name, `main`, sits on the newest one.
+
+### Saving is not committing
+
+This trips people up. **Saving a file** (Ctrl+S, or `Set-Content`) writes it to the disk, replacing what was there. Git doesn't notice, and doesn't keep the old version. Only a **commit** adds a snapshot to the history. You might save a file fifty times, and commit once, when the change is finished.
+
+<details>
+<summary>Quick check: you save index.html, then accidentally delete a line and save again. You never committed. Can Git give you the old version back?</summary>
+
+No. Git only keeps versions you've committed. If you'd committed before the accident, you could. That's the habit to build: commit whenever something works.
+</details>
+
+## Three places a change can be
+
+Before the commands, one picture. In a Git repository, a change can be in one of three places:
+
+```text
+your folder              staging area                history
+(the files you edit) ──▶ (lined up for the  ──▶  (commits, kept
+                git add    next commit)   git commit   forever in .git)
+```
+
+1. **Your folder.** You've changed a file, and saved it. Git has noticed, but that's all.
+2. **The staging area.** You've told Git "include this change in the next commit". It's lined up, waiting.
+3. **The history.** You've committed. The snapshot is in `.git`, for good.
+
+`git add` moves changes from your folder to the staging area. `git commit` takes everything in the staging area and makes a commit from it. And `git status` tells you what's where.
+
+## git status: what does Git see?
+
+**`git status`** tells you the state of your repository: which branch you're on, and which files have changes in which of the three places. It never changes anything, so it's safe to run any time. Run it whenever you're unsure. Professionals run it constantly.
+
+You'll see four different answers in the task. Here they are, as Git prints them.
+
+**1. A brand-new repository:**
+
+```text
+On branch main
+
+No commits yet
+
+nothing to commit (create/copy files and use "git add" to track)
+```
+
+You're on the `main` branch, there's no history yet, and there are no files to commit.
+
+**2. A new file Git isn't tracking yet:**
+
+```text
+On branch main
+
+No commits yet
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	index.html
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+**Untracked** means Git can see the file in the folder but has never saved it, and won't include it in anything until you say so. The lines in brackets are hints: here, Git is suggesting the next command.
+
+**3. A change that's staged:**
+
+```text
+On branch main
+
+No commits yet
+
+Changes to be committed:
+  (use "git rm --cached <file>..." to unstage)
+	new file:   index.html
+```
+
+**Changes to be committed** is the staging area. `new file` means this commit will add index.html for the first time. (Ignore the hint about un-staging. Undoing things gets its own lesson.)
+
+**4. A file that was committed, then changed:**
+
+```text
+On branch main
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   index.html
+
+no changes added to commit (use "git add" and/or "git commit -a")
+```
+
+**Modified** means the file is different from the last commit. **Not staged** means it's only in your folder: if you committed now, this change wouldn't be in it.
+
+And when everything is committed:
+
+```text
+On branch main
+nothing to commit, working tree clean
+```
+
+**Working tree** is Git's name for your folder of files. **Clean** means they match the last commit exactly.
+
+<details>
+<summary>Quick check: `git status` lists index.html under "Changes not staged for commit". If you run `git commit -m "Update"` now, is the change saved?</summary>
+
+No. Only staged changes go into a commit. Git would say `no changes added to commit`. Run `git add index.html` first.
+</details>
+
+## Staging with git add
+
+### The problem staging solves
+
+Why not just commit every change at once? Because you often change several things at the same time that are really different pieces of work. Say you fixed a typo on the home page, and also started a new contact page that isn't finished. Those should be two separate commits, each telling one clear story, and the unfinished page shouldn't be committed at all yet.
+
+**Staging** is choosing which changes go into the next commit. It's like packing a box before you post it: you pick what goes in, check it, and only then seal it.
+
+### git add
+
+**`git add`** stages changes.
+
+| Command | What it stages |
+| --- | --- |
+| `git add index.html` | Just that file's changes |
+| `git add .` | Every change in this folder and the folders inside it. `.` means "here", as in a path. |
+
+`git add` doesn't print anything when it works. That's normal for many commands: silence means success. Run `git status` to see the effect. In the task, you'll watch index.html move from **Untracked files** to **Changes to be committed**.
+
+If you mistype the name, Git tells you:
+
+```text
+fatal: pathspec 'indx.html' did not match any files
+```
+
+"Pathspec" is Git's word for the file name you gave it. It means "there's no file called that here". Check the spelling, and check you're in the right folder.
+
+<details>
+<summary>Quick check: you changed three files, but only want one of them in the next commit. What do you run?</summary>
+
+`git add` with just that one file's name, then commit. The other two stay changed in your folder, not staged, ready for a later commit.
+</details>
+
+## git commit: taking the snapshot
+
+**`git commit`** takes everything in the staging area and saves it as a new commit.
+
+```powershell
+git commit -m "Add a first page"
+```
+
+| Part | Meaning |
+| --- | --- |
+| `git commit` | Make a commit from what's staged |
+| `-m` | "Here's the message." Short for message. |
+| `"Add a first page"` | The message, in quotes because it's several words |
+
+Git replies with a short summary:
+
+```text
+[main (root-commit) db418bb] Add a first page
+ 1 file changed, 1 insertion(+)
+ create mode 100644 index.html
+```
+
+Line by line:
+
+- **`main`**: the branch the commit was added to.
+- **`(root-commit)`**: this is the very first commit, the root of the history. You only see this once per repository.
+- **`db418bb`**: the new commit's short ID. Yours will be different, because the ID is worked out from the contents, your name and the exact time.
+- **`Add a first page`**: your message.
+- **`1 file changed, 1 insertion(+)`**: one file, and one line added.
+- **`create mode 100644 index.html`**: index.html is new in this commit. (`100644` is how Git records "an ordinary file". You can ignore it.)
+
+### When a commit doesn't happen
+
+- **Nothing staged.** You changed a file but didn't `git add` it. Git commits nothing, shows the status, and ends with `no changes added to commit`.
+- **Nothing changed at all.** Git says `nothing to commit, working tree clean`.
+- **No name and email.** The "Author identity unknown" message from earlier.
+- **You forgot `-m`.** Git opens your text editor, Notepad, so you can write a message. You'll see this inside it:
+
+```text
+
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# On branch main
+# Changes to be committed:
+#	modified:   index.html
+#
+```
+
+Type your message on the empty first line, save, and close Notepad. Git waits until you close it, then makes the commit. If you close it without writing anything, Git gives up: `Aborting commit due to empty commit message.` Nothing is lost: your changes are still staged.
+
+<details>
+<summary>Quick check: what's the difference between `git add` and `git commit`?</summary>
+
+`git add` chooses what goes into the next snapshot, by staging it. `git commit` takes the snapshot of whatever is staged, and adds it to the history.
+</details>
+
+## Add-Content: adding a line to a file
+
+For the second commit, you'll add a line to the end of the page. `Set-Content` won't do, because it **replaces the whole file**. Here's the difference, starting from a file with one line:
+
+| Command | The file afterwards |
+| --- | --- |
+| `Add-Content index.html "<p>Made by me.</p>"` | `<h1>My first page</h1>` and then `<p>Made by me.</p>`: two lines. The new one is added to the end. |
+| `Set-Content index.html "<p>Made by me.</p>"` | Just `<p>Made by me.</p>`. The heading is gone. |
+
+So: **`Add-Content`** adds to the end and keeps what's there. **`Set-Content`** starts the file again from nothing. Mixing them up is an easy way to wipe a file. (Though once it's committed, Git still has the old version.)
+
+Like `Set-Content`, `Add-Content` makes the file if it doesn't exist yet, and needs quotes around text with `<` in it.
+
+<details>
+<summary>Quick check: a file has ten lines. You meant to add an eleventh, but used Set-Content. How many lines are left?</summary>
+
+One: the line you just wrote. Set-Content replaced the whole file.
+</details>
+
+## git diff: what exactly changed?
+
+`git status` tells you **which** files changed. **`git diff`** shows you **exactly what** changed inside them, line by line, compared with the last commit. Here's the real output after adding the paragraph:
+
+```text
+diff --git a/index.html b/index.html
+index 06fc8da..62070ea 100644
+--- a/index.html
++++ b/index.html
+@@ -1 +1,2 @@
+ <h1>My first page</h1>
++<p>Made by me.</p>
+```
+
+It looks technical, but only the last lines really matter:
+
+- **`diff --git a/index.html b/index.html`**: comparing two versions of index.html. **a** is the old one (the last commit), **b** is the new one (your folder).
+- **`index 06fc8da..62070ea 100644`**: Git's internal codes for the two versions. Ignore it.
+- **`---` and `+++`**: in what follows, `-` marks lines from the old version and `+` lines from the new.
+- **`@@ -1 +1,2 @@`**: where the change is. "In the old version, line 1. In the new, lines 1 to 2."
+- **A line starting with a space** didn't change. It's shown so you can see where you are.
+- **A line starting with `+`** was added.
+- **A line starting with `-`** was removed.
+
+What about a **changed** line? Git shows it as the old line removed and the new line added. Here's the diff if you changed the heading's words:
+
+```text
+@@ -1,2 +1,2 @@
+-<h1>My first page</h1>
++<h1>My home page</h1>
+ <p>Made by me.</p>
+```
+
+In PowerShell the output is colored too: removed lines red, added lines green.
+
+### git diff only shows unstaged changes
+
+Here's the surprise. After you `git add` a change, `git diff` prints **nothing**. The change hasn't gone anywhere: it's in the staging area, and plain `git diff` only compares your folder with the staging area. The task makes this happen so you can see it.
+
+To see staged changes, add `--staged`: `git diff --staged` shows exactly what the next commit will contain. It's a good habit to run it just before committing.
+
+<details>
+<summary>Quick check: in a diff, what does a line starting with `-` mean? And with a space?</summary>
+
+`-` means the line was removed (or it's the old version of a changed line). A space means the line didn't change, and is only shown for context.
+</details>
+
+## git log: reading the history
+
+**`git log`** lists the commits, newest first. Here's the real output after the task's two commits:
+
+```text
+commit 298f62589962b7d3ec6153cd53d1f1a159570a5e
+Author: Sam Lee <sam@example.com>
+Date:   Sun Nov 22 17:56:11 2026 -0500
+
+    Add a line about me
+
+commit db418bb34eb2d2e1e7d14971bc0445cbe09601b5
+Author: Sam Lee <sam@example.com>
+Date:   Sun Nov 22 17:56:10 2026 -0500
+
+    Add a first page
+```
+
+Each commit shows its full ID, the author (from `git config`), the date and time (`-0500` is the time zone), and the message, indented.
+
+Usually you only want a quick overview. **`git log --oneline`** shows one commit per line: the short ID and the message.
+
+```text
+298f625 (HEAD -> main) Add a line about me
+db418bb Add a first page
+```
+
+`(HEAD -> main)` marks where you are now: on the `main` branch, at its newest commit. You'll learn what `HEAD` means in the next lesson. When you save the log to a file with `>`, as the task does, Git leaves that marker out, because it's only there to help you on screen.
+
+When a log is longer than the window, Git shows it a page at a time with a `:` at the bottom. Press **Space** for more, or **Q** to get back to the prompt.
+
+<details>
+<summary>Quick check: in `git log --oneline`, which commit is at the top?</summary>
+
+The newest one. Git lists commits newest first.
+</details>
 
 ## Good commit messages
 
-Your future self, and your teammates, will read these. Say what the change does, in a few words:
+Your future self, and your teammates, will read the history through `git log --oneline`. The messages are all they see. Compare these two histories of the same project:
+
+```text
+a1f9c02 fix
+77be310 stuff
+c4d1e85 changes
+```
+
+```text
+a1f9c02 Fix prices showing without tax
+77be310 Add a contact form
+c4d1e85 Rename the title on the homepage
+```
+
+The first tells you nothing without opening every commit. The second tells you exactly where to look when the prices go wrong.
 
 | Not helpful | Helpful |
 | --- | --- |
@@ -248,13 +998,60 @@ Your future self, and your teammates, will read these. Say what the change does,
 | `fix` | `Fix prices showing without tax` |
 | `changes` | `Rename the title on the homepage` |
 
-A good test: does it finish the sentence "This commit will…"? "This commit will add a contact form."
+The rules of thumb:
+
+- **Say what the commit does**, in a few words.
+- **Write it as an instruction**: "Add", "Fix", "Rename", not "Added" or "Fixing". A good test: does it finish the sentence "This commit will…"? "This commit will add a contact form."
+- **One commit, one change.** If the message needs "and", it might be two commits. That's what staging is for.
+
+<details>
+<summary>Quick check: is "Fixed some things and updated the page" a good message?</summary>
+
+Not really. "Some things" doesn't say what, and the "and" suggests two changes that could have been two commits. Something like "Fix the broken link on the home page" is better.
+</details>
 
 ## Git and GitHub aren't the same thing
 
-**Git** is the program on your computer that tracks history. **GitHub** is a website that stores Git repositories online so people can share them. Think of it like Google Drive, but for Git repositories.
+### The problem
 
-You can use Git without GitHub, and that's what you'll do for most of this module. You'll connect to GitHub in the last lesson.
+Everything you do in this lesson stays on your laptop. The history lives in `.git`, in your practice folder. That's fine for you alone. But how does a teammate get your commits? And what if your laptop dies?
+
+### The answer
+
+**Git** is the program on your computer that tracks history. It works completely offline. **GitHub** is a website that stores copies of Git repositories online, so people can share them, back them up, and work together. A fair comparison is Google Drive, but for Git repositories.
+
+| | Git | GitHub |
+| --- | --- | --- |
+| What it is | A program | A website and company |
+| Where it runs | On your computer | On the internet |
+| Needs an account? | No | Yes, a free one |
+| Needs the internet? | No | Yes |
+| What it does | Keeps the history: commits, diffs, logs | Stores repositories online, for sharing and backup |
+
+You can use Git without GitHub, and that's what you'll do for most of this module. You've just made two commits with no account and no internet. GitHub isn't the only site of its kind, either: GitLab and Bitbucket do the same job. You'll connect to GitHub in the last lesson of the module, to put your page on the internet.
+
+<details>
+<summary>Quick check: a friend says "I can't use Git, I don't have a GitHub account". Are they right?</summary>
+
+No. Git works on its own, on their computer, with no account at all. GitHub is only needed to share a repository online.
+</details>
+
+## The routine
+
+Put it all together, and nearly every piece of work follows this loop:
+
+```text
+edit files  →  git status  →  git diff  →  git add  →  git commit -m "what changed"
+```
+
+| Command | What it does |
+| --- | --- |
+| `git status` | Shows what's changed since the last commit, and what's staged. Safe to run any time. |
+| `git diff` | Shows exactly what changed in files you haven't staged yet. `+` added, `-` removed. |
+| `git add index.html` | Stages that file for the next commit |
+| `git add .` | Stages every change in this folder |
+| `git commit -m "message"` | Takes the snapshot of what's staged. `-m` gives the message. |
+| `git log --oneline` | Lists the commits, newest first, one per line |
 
 <ConsultantNote>
 Git history is a goldmine when you're new to a client's project. `git log` shows who works on what, how often things change, and when problems started. Clients with no version control at all, still emailing zip files around, are common, and getting them onto Git is valuable work.
@@ -264,13 +1061,32 @@ Git history is a goldmine when you're new to a client's project. `git log` shows
 
 | Word | Meaning |
 | --- | --- |
-| **Version control** | Keeping every version of a project's files, with who changed what and why |
-| **Git** | The version control program almost every team uses |
+| **Version control** | Keeping every version of a project's files, with who changed what, when and why |
+| **Git** | The version control program almost every team uses. A command-line program. |
+| **Text editor** | A program for editing plain text, like Notepad. Not Word. |
+| **Plain text** | A file holding exactly the characters typed, and no hidden formatting |
+| **Vim** | A terminal text editor, the Git installer's default. Exit with Esc, then `:q!` and Enter. |
+| **`git config`** | Reads and changes Git's settings. `--global` means for every repository on this computer. |
+| **`.gitconfig`** | The file in your home folder where global Git settings are kept |
+| **Branch** | A named line of commits |
+| **main** | The usual name of the first branch. Older repositories call it master. |
 | **Repository (repo)** | A project folder Git tracks. History lives in its hidden `.git` folder. |
-| **Commit** | A saved snapshot of the project, with a message |
-| **Staging** | Choosing which changes go into the next commit (`git add`) |
-| **HTML** | The language web pages are written in |
+| **`git init`** | Turns the current folder into a repository |
+| **HTML** | The language web pages are written in, in plain text files ending in `.html` |
 | **Tag** | An HTML marker like `<h1>` or `<p>`, saying what a piece of text is |
-| **Branch** | A line of commits. The first is called `main`. More in a later lesson. |
-| **Text editor** | A program for editing plain text, like Notepad |
+| **Closing tag** | The second tag of a pair, with a slash, like `</h1>` |
+| **index.html** | The usual name for a website's home page |
+| **Commit** | A saved snapshot of the project, with a message, author, date and ID |
+| **Commit ID** | A commit's unique code, usually shown as its first seven characters |
+| **Untracked** | A file Git can see but has never saved |
+| **Staging** | Choosing which changes go into the next commit, with `git add` |
+| **Staging area** | Where staged changes wait for the next commit |
+| **Working tree** | Git's name for your folder of files. "Clean" means they match the last commit. |
+| **`git status`** | Shows the branch, and which changes are where |
+| **`git add`** | Stages changes |
+| **`git commit`** | Makes a commit from what's staged |
+| **`Add-Content`** | Adds a line to the end of a file, keeping what's there. Set-Content replaces it all. |
+| **`git diff`** | Shows exactly what changed, line by line, in changes not yet staged |
+| **`git log`** | Lists the commits, newest first. `--oneline` for one per line. |
+| **Commit message** | A few words saying what the commit does, like "Add a contact form" |
 | **GitHub** | A website that stores Git repositories online for sharing |

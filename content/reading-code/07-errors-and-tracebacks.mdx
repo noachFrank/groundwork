@@ -3,8 +3,8 @@ id: errors-and-tracebacks
 title: Reading errors and tracebacks
 order: 7
 topic: reading-code
-minutes: 60
-summary: How to read a Python traceback from the bottom up, what the common errors mean, and how to handle errors you expect.
+minutes: 95
+summary: How to read a Python traceback from the bottom up, what the common errors mean and how to fix each one, and how to handle errors you expect without hiding bugs.
 connectivity: offline
 prerequisites:
   - id: python-dicts-data
@@ -13,9 +13,9 @@ prerequisites:
   - id: python-functions
     need: essential
     why: Tracebacks follow functions calling functions, and None from a missing return.
-revision: 2
+revision: 3
 teaches: [traceback, read-bottom-up, common-python-errors, nameerror, indexerror, attributeerror, syntaxerror, valueerror, try-except, specific-except, fix-one-at-a-time, error-exposure]
-uses: [error-message, reading-errors, typeerror-str-int, keyerror, dictionary, dict-key-access, function, function-call, return-statement, none-value, none-trap, crash-vs-cause, list, list-index, for-loop, build-list-pattern, empty-list-guard, type-conversion, indentation-error, log-file, run-and-check, case-sensitive]
+uses: [error-message, reading-errors, typeerror-str-int, keyerror, dictionary, dict-key-access, function, function-call, parameter, return-statement, nested-calls, local-variable, none-value, none-trap, crash-vs-cause, list, list-index, append, len-fn, for-loop, build-list-pattern, empty-list-guard, if-statement, type-conversion, str-type, int-float, pass-placeholder, upper-lower, indentation-error, log-file, secret, run-and-check, case-sensitive]
 predict:
   id: p1
   type: mcq
@@ -32,11 +32,17 @@ tasks:
     type: python
     title: Fix a broken script, one error at a time
     instructions: |
-      You'll use: reading a traceback from the bottom up, and the common errors table, from this lesson.
+      You'll use: reading a traceback from the bottom up, the common errors, and fixing one error at a time, all from this lesson.
 
-      This script has **three** bugs. Each one stops it with a different error. Run it, read the last line of the error and the line number, fix that one thing, and run it again. Repeat until the checks pass.
+      This script has **three** bugs. Each one stops it with a different error, and Python only ever shows you the first one it hits. So:
 
-      Don't rewrite the whole thing. Fixing one error at a time, guided by the message, is the skill.
+      1. Press Run.
+      2. Read the **last line** of the error: what kind of error, and the exact value it mentions.
+      3. Read the **last File line** above it: which line it happened on. Find that line in the code.
+      4. Fix **that one thing**. Change as little as you can.
+      5. Run again. The script now gets further. Repeat until it runs to the end and the checks pass.
+
+      Don't rewrite the whole thing. Fixing one error at a time, guided by the message, is the skill. The section "Fixing one error at a time" in Learn shows the same routine on a different script.
     starter: |
       stock = {"apples": 12, "pears": 0, "plums": 7}
 
@@ -63,12 +69,13 @@ tasks:
       - name: describe works for fruit in stock
         code: |
           assert describe("apples") == "apples: 12 left", f'Expected "apples: 12 left", got {describe("apples")!r}.'
+          assert describe("plums") == "plums: 7 left", f'Expected "plums: 7 left", got {describe("plums")!r}.'
       - name: describe says sold out
         code: |
-          assert describe("pears") == "pears are sold out"
+          assert describe("pears") == "pears are sold out", f'Expected "pears are sold out", got {describe("pears")!r}.'
       - name: total_items adds everything
         code: |
-          assert total_items() == 19, f"12 + 0 + 7 is 19, but got {total_items()}."
+          assert total_items() == 19, f"12 + 0 + 7 is 19, but total_items gave {total_items()!r}."
     solution: |
       stock = {"apples": 12, "pears": 0, "plums": 7}
 
@@ -118,14 +125,16 @@ tasks:
     title: Follow the traceback
     language: python
     instructions: |
-      Running this prints:
+      Running this in a terminal prints:
 
       ```text
       Traceback (most recent call last):
         File "report.py", line 13, in <module>
           print(average_price(products))
+                ~~~~~~~~~~~~~^^^^^^^^^^
         File "report.py", line 5, in average_price
           return total / len(items)
+                 ~~~~~~^~~~~~~~~~~~
       ZeroDivisionError: division by zero
       ```
 
@@ -162,6 +171,73 @@ tasks:
       Two things are worth fixing. The check on line 10 is probably a mistake: perhaps they meant 100. And `average_price` should cope with an empty list, for example with `if len(items) == 0: return 0` at the start, because empty lists happen in real data.
 
       Tracebacks tell you **where the program noticed** the problem. The cause is often a few steps earlier, in where the data came from.
+  - id: safe-prices
+    type: python
+    title: Handle text that isn't a number
+    instructions: |
+      You'll use: `try` and `except ValueError`, from this lesson, plus building a list (from *Python: lists and loops*) and `pass` (from *Python: your first functions*).
+
+      People typed these prices into a form, and some aren't numbers. `parse_prices` should turn each one into a float, and **skip** any that can't be turned into a number, instead of crashing.
+
+      Press Run first, as it is. It crashes with a ValueError on "four". Then follow the comments to handle that error, and only that error.
+    starter: |
+      typed = ["4.99", "12", "four", "", "3.50"]
+
+
+      def parse_prices(texts):
+          prices = []
+          for text in texts:
+              # The next line crashes when text isn't a number.
+              # 1. Put it inside a try: block (indent it one more level).
+              # 2. Underneath, add an  except ValueError:  block.
+              #    Its body is just  pass , which means "skip this one".
+              prices.append(float(text))
+          return prices
+
+
+      print(parse_prices(typed))
+    tests:
+      - name: keeps the real numbers and skips the rest
+        code: |
+          got = parse_prices(typed)
+          assert got is not None, "parse_prices gave back None. Keep the `return prices` at the end, outside the loop."
+          assert got == [4.99, 12.0, 3.5], f"Expected [4.99, 12.0, 3.5], but got {got!r}. Text that isn't a number should be skipped, not added as 0."
+      - name: works on other lists too
+        code: |
+          got = parse_prices(["1", "x", "2.5"])
+          assert got == [1.0, 2.5], f'For ["1", "x", "2.5"] expected [1.0, 2.5], but got {got!r}.'
+          got = parse_prices([])
+          assert got == [], f"An empty list should give back an empty list, but got {got!r}."
+    solution: |
+      typed = ["4.99", "12", "four", "", "3.50"]
+
+
+      def parse_prices(texts):
+          prices = []
+          for text in texts:
+              try:
+                  prices.append(float(text))
+              except ValueError:
+                  pass
+          return prices
+
+
+      print(parse_prices(typed))
+    wrong: |
+      typed = ["4.99", "12", "four", "", "3.50"]
+
+
+      def parse_prices(texts):
+          prices = []
+          for text in texts:
+              try:
+                  prices.append(float(text))
+              except ValueError:
+                  prices.append(0)
+          return prices
+
+
+      print(parse_prices(typed))
 recall:
   - id: r1
     type: mcq
@@ -188,7 +264,69 @@ recall:
   - id: r4
     type: self
     prompt: When should you use try/except, and when shouldn't you?
-    modelAnswer: Use it for errors you expect and can handle sensibly, like a file that might be missing or a network request that might fail, and handle that specific error. Don't wrap everything in a bare except to make errors disappear, because that hides bugs instead of fixing them.
+    modelAnswer: Use it for errors you expect and can handle sensibly, like text that might not be a number, a file that might be missing or a network request that might fail, and handle that specific error. Don't wrap everything in a bare except to make errors disappear, because that hides bugs instead of fixing them.
+  - id: r5
+    type: mcq
+    prompt: 'A traceback has three File lines: line 20 in `<module>`, line 12 in receipt, line 7 in bill. Which function was running when it crashed?'
+    options: [The main part of the file, receipt, bill, All three equally]
+    answer: 2
+    why: The File lines go from the outside in. The last one, just above the error, is where Python actually was. The ones above it are the calls that led there.
+  - id: r6
+    type: mcq
+    prompt: '`items = ["Lamp", "Desk", "Chair"]`. Which line gives `IndexError: list index out of range`?'
+    options: ['items[0]', 'items[2]', 'items[3]', 'items[-1]']
+    answer: 2
+    why: Three items have positions 0, 1 and 2. There's no position 3.
+  - id: r7
+    type: mcq
+    prompt: "`AttributeError: 'NoneType' object has no attribute 'upper'`. What's the most likely cause?"
+    options:
+      - upper is misspelled
+      - The value you called .upper() on is None, often because a function didn't return on every path
+      - Text can't be made upper case
+      - The file is missing
+    answer: 1
+    why: NoneType is None's type. Something you expected to be text is None. Follow it back to where it came from, usually a function with a missing return.
+  - id: r8
+    type: mcq
+    prompt: A script's first line is `print("Starting")`, and line 5 has a missing colon. What do you see when you run it?
+    options:
+      - Starting, then a SyntaxError
+      - Only a SyntaxError. Nothing runs, not even line 1
+      - Starting, and nothing else
+      - Lines 1 to 4 run, then it stops
+    answer: 1
+    why: Python reads the whole file before running any of it. If it can't read it, it runs none of it.
+  - id: r9
+    type: mcq
+    prompt: "Which error does `int(\"4.99\")` give?"
+    options: [TypeError, ValueError, NameError, No error, it gives 4]
+    answer: 1
+    why: 'int() accepts text, so the type is right, but "4.99" isn''t a whole number, so the value makes no sense to it. float("4.99") would work.'
+  - id: r10
+    type: mcq
+    prompt: 'Code has `try: price = flaot(text)` and a bare `except: price = 0`. What happens?'
+    options:
+      - It works, because float is spelled close enough
+      - Price is always 0, silently, because the NameError from the typo is caught and hidden
+      - It crashes with NameError
+      - It crashes with ValueError
+    answer: 1
+    why: A bare except catches every error, including the typo. With `except ValueError:` the NameError would have shown up straight away.
+  - id: r11
+    type: mcq
+    prompt: 'A try block raises a KeyError, but the code only has `except ValueError:`. What happens?'
+    options:
+      - The except block runs anyway
+      - The KeyError isn't caught, so the program crashes as normal
+      - Python ignores the error
+      - It turns into a ValueError
+    answer: 1
+    why: except only catches the kind of error it names. Anything else carries on and crashes as usual, which is what you want for errors you didn't expect.
+  - id: r12
+    type: self
+    prompt: Why shouldn't a website show its visitors the full traceback when something goes wrong?
+    modelAnswer: A traceback can reveal file paths, user names, the code itself and exact values, sometimes a password or a database address. Visitors should get a short friendly message, and the full details should go to a log only developers can read.
 cards:
   - id: read-tb
     front: How do you read a traceback?
@@ -202,6 +340,18 @@ cards:
   - id: one-at-a-time
     front: What's the routine for fixing a crashing program?
     back: Read the last line and the line number. Fix that one thing. Run again. Repeat.
+  - id: more-errors
+    front: ValueError, AttributeError, SyntaxError?
+    back: The right type but a value that makes no sense (int("hello")). That value doesn't have that method, often because it's None. Python couldn't read the code at all, so none of it ran.
+  - id: traceback-card
+    front: What's a traceback?
+    back: Python's error report. The trail of function calls that led to the crash, oldest first, and the error itself on the last line.
+  - id: specific-except-card
+    front: Why `except ValueError:` and not a bare `except:`?
+    back: A bare except catches everything, including typos and real bugs, and hides them. Naming the error you expect lets every other error still show up.
+  - id: error-exposure-card
+    front: What should a visitor see when a real app crashes?
+    back: A short, friendly message. The full traceback goes to a log only developers can read, because it can reveal paths, code and secrets.
 testOut:
   - id: t1
     type: mcq
@@ -233,47 +383,119 @@ videos: []
 
 ## In this lesson
 
-- How to read a Python **traceback**: the full error report Python prints when something goes wrong.
-- What the most common errors mean, so you can recognize them at a glance.
-- How to fix a broken program one error at a time.
-- How to handle errors you **expect**, with `try` and `except`, and why you shouldn't use that to hide bugs.
+- How to read a Python **traceback**, the full error report Python prints when something goes wrong, from the **bottom up**.
+- The **common errors** one by one: NameError, IndexError, AttributeError, ValueError and SyntaxError, plus the TypeError and KeyError you already know. What each looks like, what usually causes it, and how to fix it.
+- How to fix a broken program **one error at a time**.
+- How to handle errors you **expect**, with **`try`** and **`except`**, and why you name the **specific** error instead of catching everything.
+- Why real apps don't show their errors to visitors.
 
 ## Errors are messages, not failures
 
 Every programmer sees errors constantly, including very experienced ones. The difference is that experienced programmers **read** them, calmly, all the way through. Python's errors are unusually helpful once you know where to look.
 
-You've already met a few: TypeError when mixing text and numbers, KeyError for a missing dictionary key, ZeroDivisionError, and IndentationError. This lesson puts them all together.
+You've met several already: NameError and TypeError in *Python: values, variables and printing*, None causing trouble in *Python: functions that work together*, and KeyError in *Python: dictionaries and real data*. This lesson puts them together, adds the ones you haven't seen, and gives you a routine for all of them.
 
-## Reading a traceback
+## What a traceback is
 
-When a program crashes inside a function, Python prints a **traceback**: a report of the error, plus the trail of function calls that led to it.
+### The problem
+
+A real program is functions calling functions calling functions. When something goes wrong deep inside, "it crashed on line 7" isn't enough. Line 7 is inside a function, which was called from somewhere, which was called from somewhere else. To understand the crash, you need the whole route.
+
+### The report
+
+So when a program crashes, Python prints a **traceback**: a report with the error at the bottom, and above it the trail of function calls that led there. ("Trace back" as in tracing your steps back.)
+
+Here's a small café program. `bill` adds up an order, and `receipt` makes a line of text from that total:
+
+```python
+prices = {"tea": 3, "cake": 4}
+
+
+def bill(order):
+    total = 0
+    for item in order:
+        total = total + prices[item]
+    return total
+
+
+def receipt(order):
+    return "Total: " + bill(order)
+
+
+print(receipt(["tea", "cake", "coffee"]))
+```
+
+Run it in Groundwork, and you see:
 
 ```text
 Traceback (most recent call last):
-  File "shop.py", line 12, in <module>
-    print(describe("Plums"))
-  File "shop.py", line 5, in describe
-    count = stock[fruit]
-KeyError: 'Plums'
+  File "my_script.py", line 15, in <module>
+  File "my_script.py", line 12, in receipt
+  File "my_script.py", line 7, in bill
+KeyError: 'coffee'
 ```
 
-**Read it from the bottom up:**
+| Line of the traceback | What it tells you |
+| --- | --- |
+| `Traceback (most recent call last):` | "Here comes an error report, oldest step first, most recent step last." |
+| `File "my_script.py", line 15, in <module>` | Step 1: line 15, in the main part of the file, called something. |
+| `File "my_script.py", line 12, in receipt` | Step 2: that led into the function `receipt`. Its line 12 called something. |
+| `File "my_script.py", line 7, in bill` | Step 3: that led into `bill`. Line 7 is where it crashed. |
+| `KeyError: 'coffee'` | **What** went wrong: there's no key "coffee". |
 
-1. **The last line** is the error type and message: `KeyError: 'Plums'`. There's no key "Plums" in the dictionary. Start here, always.
-2. **Just above it** is where it happened: line 5 of shop.py, inside the function `describe`, and a copy of that line of code: `count = stock[fruit]`.
-3. **Further up** is how the program got there: line 12, in `<module>`, called `describe("Plums")`. (`<module>` just means "the main part of the file, not inside any function".)
+(`<module>` means "the main part of the file, not inside any function". In Groundwork your code is always called `my_script.py`.)
 
-"Most recent call last" is Python reminding you that the crash is at the bottom, and the oldest step at the top.
+### The same traceback in a terminal
 
-So this traceback tells a little story: line 12 called describe with "Plums", describe looked up "Plums" in stock on line 5, and there was no such key.
+When you run a script in a terminal with `python cafe.py`, the traceback has more in it. Python copies each line of code under its File line, and marks the exact part that was running with `~` and `^`:
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\cafe.py", line 15, in <module>
+    print(receipt(["tea", "cake", "coffee"]))
+          ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sam\cafe.py", line 12, in receipt
+    return "Total: " + bill(order)
+                       ~~~~^^^^^^^
+  File "C:\Users\sam\cafe.py", line 7, in bill
+    total = total + prices[item]
+                    ~~~~~~^^^^^^
+KeyError: 'coffee'
+```
+
+It's the same report. The copied lines save you looking each one up, and the `^` marks point at the exact piece: here, `prices[item]` on line 7. The file name is the full path to your script.
 
 <details>
-<summary>Quick check: in a traceback, which line do you read first?</summary>
+<summary>Quick check: a traceback has four File lines. Which one is where the crash actually happened?</summary>
 
-The last one. It names the error and says what went wrong. Then work upwards to see where, and how the program got there.
+The last File line, just above the error message. The ones above it are the calls that led there, oldest at the top.
 </details>
 
-## The errors you'll see most
+## Reading a traceback bottom-up
+
+A traceback is printed top to bottom, but you **read it from the bottom up**:
+
+1. **The last line first: what went wrong.** `KeyError: 'coffee'`: there's no key "coffee" in some dictionary. The exact value, `'coffee'`, is often the biggest clue.
+2. **The File line just above it: where.** Line 7, inside `bill`: `total = total + prices[item]`. So `prices` has no "coffee".
+3. **Further up: how the program got there.** `bill` was called by `receipt` on line 12, and `receipt` was called from the main part of the file on line 15, with `["tea", "cake", "coffee"]`. So the coffee came from the order on line 15.
+
+Put together, it tells a little story: line 15 asked for a receipt for tea, cake and coffee. receipt asked bill for the total. bill looked each item up in prices, and there's no price for coffee.
+
+Now you can decide the fix: either coffee should be on the menu (add `"coffee": 2` to prices), or the order shouldn't have it.
+
+### Where it noticed versus where it started
+
+You met this in *Python: functions that work together*: the traceback shows where Python **noticed** the problem, which isn't always where the mistake **is**. Here the bottom line is a fine line of code. The problem is the data that reached it. So after reading bottom-up, ask: "Which value here is wrong, and where did it come from?" The "Follow the traceback" exercise practises exactly that.
+
+<details>
+<summary>Quick check: why read the last line first, when it's printed last?</summary>
+
+Because it says what went wrong. Without knowing that, the File lines are just a list of places. With it, you know what to look for in each one.
+</details>
+
+## The common errors
+
+Python has dozens of error types, but a handful cause almost every crash you'll see. Here's the overview. Each one gets its own section below.
 
 | Error | Usually means | Example |
 | --- | --- | --- |
@@ -281,52 +503,497 @@ The last one. It names the error and says what went wrong. Then work upwards to 
 | `TypeError` | The wrong type of value for what you asked | `"Total: " + 5` |
 | `KeyError` | A dictionary doesn't have that key | `order["phone"]` |
 | `IndexError` | A list doesn't have that position | `items[10]` in a 3-item list |
-| `ValueError` | The right type, but a value that makes no sense | `int("hello")` |
 | `AttributeError` | That value doesn't have that method | `None.upper()`, often from a missing return |
+| `ValueError` | The right type, but a value that makes no sense | `int("hello")` |
 | `ZeroDivisionError` | Dividing by zero | `total / len(items)` with an empty list |
-| `IndentationError`, `SyntaxError` | Python can't even read the code's layout, so nothing runs | A missing colon, bracket or quote |
+| `SyntaxError`, `IndentationError` | Python can't even read the code, so nothing runs | A missing colon, bracket or quote |
 
-Error messages often include the **exact value** that caused the trouble. `KeyError: 'Plums'` shows a capital P, but the key in the dictionary is "plums". Keys are case-sensitive, just like Linux file names, so that's the bug.
+The name before the colon is the **kind** of problem. The text after it is the **detail**, and it often includes the exact value that caused the trouble. Read both.
+
+### NameError: a name Python doesn't know
+
+Python only knows names that have been given a value earlier: variables, functions, and modules you've imported. Use any other name and you get a NameError.
+
+**Cause 1: a typo.** By far the most common:
+
+```python
+def total_price(prices):
+    total = 0
+    for p in prices:
+        total = total + p
+    return totl
+
+print(total_price([4, 5]))
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 7, in <module>
+  File "my_script.py", line 5, in total_price
+NameError: name 'totl' is not defined
+```
+
+"Not defined" means "nothing has ever been stored under that name". Line 5 says `totl`, but the variable is `total`. In a terminal, Python even adds `Did you mean: 'total'?` at the end.
+
+**Cause 2: a variable that only exists inside a function.** From *Python: functions that work together*: variables made inside a function vanish when it ends.
+
+```python
+def add_tax(price):
+    with_tax = price * 1.2
+    return price
+
+add_tax(10)
+print(with_tax)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 6, in <module>
+NameError: name 'with_tax' is not defined
+```
+
+`with_tax` was made inside `add_tax`, so line 6, outside it, can't see it. (There's a second bug too: the function returns `price`, not `with_tax`.) The fix is to return the value and store it: `result = add_tax(10)`.
+
+**Also check:** capitals (`Total` and `total` are different names), missing quotes around text (`print(Ada)` looks for a variable called Ada), a missing `import`, and order (a line that uses a variable before the line that stores it has run).
+
+<details>
+<summary>Quick check: `NameError: name 'Ada' is not defined` on the line `name = Ada`. What's the fix?</summary>
+
+Put quotes around it: `name = "Ada"`. Without quotes, Python thinks Ada is the name of a variable.
+</details>
+
+### TypeError and KeyError: two you know
+
+**TypeError** means a value is the wrong type for what you asked. The one you'll see most is joining text and a number with `+`:
+
+```text
+TypeError: can only concatenate str (not "int") to str
+```
+
+Fix it with `str()`, or use an f-string. Other TypeErrors read the same way: the message names the types involved, like `'int' object is not subscriptable` (square brackets on a number).
+
+**KeyError** means a dictionary doesn't have the key you asked for, and shows the exact key. Compare it, letter by letter and capital by capital, with the keys the data really has. Keys are case-sensitive, so `KeyError: 'Plums'` when the dictionary has "plums" is a capital-letter bug.
+
+### IndexError: a list position that isn't there
+
+```python
+items = ["Lamp", "Desk", "Chair"]
+print(items[2])
+print(items[3])
+```
+
+```text
+Chair
+Traceback (most recent call last):
+  File "my_script.py", line 3, in <module>
+IndexError: list index out of range
+```
+
+**IndexError** means you asked a list for a position it doesn't have. "Index" is another word for position, and "out of range" means "outside the positions that exist". Three items have positions 0, 1 and 2. Line 2 worked and printed Chair. Line 3 asked for position 3, which doesn't exist.
+
+Unlike KeyError, the message doesn't show the position you asked for. Look at the line, and work out how long the list really is.
+
+Usual causes:
+
+- **Off by one**, from *Python: lists and loops*: forgetting positions start at 0, so the last item is `items[len(items) - 1]`, or simply `items[-1]`.
+- **An empty list.** `orders[0]` crashes when there are no orders at all. Real data is sometimes empty, so check `if len(orders) == 0:` first.
+
+<details>
+<summary>Quick check: `scores = [7, 9]`. Which of `scores[1]`, `scores[2]` and `scores[-1]` gives an IndexError?</summary>
+
+Only `scores[2]`. There are positions 0 and 1. `scores[-1]` is the last item, 9.
+</details>
+
+### AttributeError: no such method
+
+An **attribute** is something that belongs to a value and is reached with a dot, like the `.upper()` of a string or the `.append()` of a list. **AttributeError** means "this value doesn't have that".
+
+**Cause 1: the value is None.** The most common, and you met its cause in *Python: functions that work together*:
+
+```python
+def find_name(customer_id):
+    if customer_id == 1:
+        return "ada"
+
+name = find_name(2)
+print(name.upper())
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 6, in <module>
+AttributeError: 'NoneType' object has no attribute 'upper'
+```
+
+Read the detail: `'NoneType' object` means "the value is None" (NoneType is None's type). `has no attribute 'upper'` means None doesn't have an `.upper()`. So `name` is None. Why? `find_name(2)` doesn't match the `if`, reaches the end of the function without a `return`, and gives back None. Line 6 is where Python noticed. The bug is the missing return.
+
+**Cause 2: a typo in the method name.**
+
+```python
+names = ["Ada"]
+names.apend("Grace")
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
+AttributeError: 'list' object has no attribute 'apend'
+```
+
+Lists have `append`, not `apend`. (In a terminal, Python adds `Did you mean: 'append'?`.)
+
+So read the type in the message first. If it says `NoneType`, hunt for where the None came from. If it's the type you expected, check the spelling of the method.
+
+<details>
+<summary>Quick check: `AttributeError: 'NoneType' object has no attribute 'append'` on `results.append(x)`. What do you look for?</summary>
+
+Where `results` got its value. It's None instead of a list. Maybe it was set from a function that doesn't return, or set to None and never to `[]`.
+</details>
+
+### ValueError: the right type, but a nonsense value
+
+```python
+print(int("42") + 1)
+print(int("hello"))
+```
+
+```text
+43
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
+ValueError: invalid literal for int() with base 10: 'hello'
+```
+
+`int()` accepts text, so the **type** is fine: line 1 turned "42" into 42. But "hello" isn't a number at all, so the **value** makes no sense. That's a **ValueError**. The message is wordy, but the end is what matters: it shows the exact text that couldn't be converted. ("Base 10" just means normal counting with digits 0 to 9.)
+
+Another one you'll meet with real data, where someone typed a comma instead of a decimal point:
+
+```text
+ValueError: could not convert string to float: '4,99'
+```
+
+ValueErrors usually come from **outside** your code: something a person typed, or a value in a file. Your code is often fine, but it can't cope with that value. That makes ValueError the classic error to handle with `try` and `except`, later in this lesson.
+
+<details>
+<summary>Quick check: what's the difference between `"5" + 1` failing and `int("five")` failing?</summary>
+
+`"5" + 1` is a TypeError: text and a number can't be joined, whatever their values. `int("five")` is a ValueError: int() does take text, but this particular text isn't a number.
+</details>
+
+### ZeroDivisionError
+
+Dividing by zero is impossible, so Python stops with `ZeroDivisionError: division by zero`. In real code it almost always means an empty list reached an average: `total / len(items)` when `len(items)` is 0. The fix is the empty-list check from *Python: lists and loops*. The "Follow the traceback" exercise has one.
+
+### SyntaxError: Python can't read the code
+
+All the errors above happen **while** the program runs. A **SyntaxError** is different. Before running anything, Python reads the whole file to understand it. If the code isn't written correctly, it can't, and it runs **nothing**, not even the lines before the mistake.
+
+```python
+print("Starting")
+def total(prices)
+    return sum(prices)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2
+    def total(prices)
+                     ^
+SyntaxError: expected ':'
+```
+
+Notice "Starting" was never printed. The File line has no `in <module>`, because nothing was running yet. Python shows the line it couldn't read, with a `^` under the spot, and says what it expected: a colon at the end of the `def` line.
+
+Brackets are the other common one:
+
+```python
+print("Starting")
+print(len([1, 2, 3])
+print("Done")
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2
+    print(len([1, 2, 3])
+         ^
+SyntaxError: '(' was never closed
+```
+
+Count the brackets on line 2: three open, two close. The `^` points at the bracket that never got closed.
+
+Usual causes: a missing `:` after `def`, `if`, `for`, `else`, `try` or `except`. A missing closing bracket or quote. A missing comma in a list. **IndentationError**, from *Python: your first functions*, is a kind of SyntaxError: Python couldn't read the layout.
+
+One catch: sometimes the real mistake is on the line **before** the one shown. An unclosed bracket can make Python only realise something's wrong a line later. If the line shown looks fine, check the one above.
+
+<details>
+<summary>Quick check: a program prints nothing at all, just a SyntaxError on line 30. Did lines 1 to 29 run?</summary>
+
+No. With a SyntaxError, Python can't read the file, so it runs none of it. Fix line 30 (or the line just above it) and everything will run.
+</details>
 
 ## Fixing one error at a time
 
-When a program has several bugs, Python stops at the **first** one it hits. So the method is:
+When a program has several bugs, Python stops at the **first** one it hits, and tells you only about that one. So the routine is:
 
-1. Run it.
-2. Read the last line of the error, and the line number.
-3. Fix **that one thing**.
-4. Run it again. Python will now get further, and maybe stop at the next bug.
-5. Repeat until it runs and the checks pass.
+1. **Run** it.
+2. Read the **last line** of the error: the kind, and the exact value.
+3. Read the **last File line**: which line. Go there.
+4. Fix **that one thing**, changing as little as you can.
+5. **Run again.** Python gets further, and maybe stops at the next bug.
+6. Repeat until it runs to the end and gives the right answer.
 
-Resist rewriting everything. Small, targeted fixes guided by the message are faster, and you learn exactly what each error meant. The first exercise is built for this.
+Here it is on the café program from earlier, which has two bugs.
 
-## Handling errors you expect
+**Run 1:**
 
-Some errors aren't bugs. A user might type "four" where a number should be, or a file might be missing. Crashing isn't the right answer there. `try` and `except` let you **handle** the problem instead:
-
-```python
-try:
-    price = float(user_input)
-except ValueError:
-    print("Please type a number, like 4.99")
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 15, in <module>
+  File "my_script.py", line 12, in receipt
+  File "my_script.py", line 7, in bill
+KeyError: 'coffee'
 ```
 
-Read it as: "**Try** to run the indented lines. **If** a ValueError happens, don't crash: run the `except` block instead."
+KeyError, `'coffee'`, line 7 in bill. Coffee isn't on the price list. One fix: add it, so line 1 becomes `prices = {"tea": 3, "cake": 4, "coffee": 2}`.
 
-- `try:` and `except ...:` both end with colons, and their blocks are indented, just like `if`.
-- After `except` you name the **specific** error you expect.
-- If no error happens, the `except` block is skipped.
+**Run 2:**
 
-<Callout kind="warn" title="Don't hide bugs">
-Catch **specific** errors you can do something sensible about. Never wrap a whole program in a bare `except:`, with no error type, to make errors go away. That hides real bugs: the program carries on with wrong data, and the problem shows up later, somewhere much harder to trace.
-</Callout>
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 15, in <module>
+  File "my_script.py", line 12, in receipt
+TypeError: can only concatenate str (not "int") to str
+```
+
+Progress: bill now works, and the program got further. A new error: TypeError, line 12 in receipt. `"Total: " + bill(order)` joins text and the number bill returns. Fix: `"Total: " + str(bill(order))`.
+
+**Run 3:**
+
+```text
+Total: 9
+```
+
+Done: 3 + 4 + 2 is 9.
+
+Why not fix everything at once? Because you don't know yet what "everything" is: the second bug only showed up after the first was fixed. And if you change five things and it still fails, you don't know which change did what. Small fixes, each guided by a message, are faster, and you learn what each error meant. The first exercise is built for this.
+
+<details>
+<summary>Quick check: you fix an error, run again, and get a different error, on a later line. Is that bad news?</summary>
+
+No, it's progress. The program got further than before. Now fix the new one the same way.
+</details>
+
+## Handling errors you expect: try and except
+
+### The problem
+
+Some errors aren't bugs in your code. A person types "four" into a price box. A spreadsheet has a blank cell. Your code is right, the input is wrong, and you **know** it will happen sometimes. Crashing isn't the right answer: you'd rather show a helpful message, or skip that one value and carry on.
+
+### The solution
+
+**`try`** and **`except`** let you **handle** an error instead of crashing:
+
+```python
+text = "four"
+try:
+    price = float(text)
+    print("Price is", price)
+except ValueError:
+    print("Please type a number, like 4.99")
+print("Carrying on")
+```
+
+```text
+Please type a number, like 4.99
+Carrying on
+```
+
+Read it as: "**Try** to run the indented lines. **If** a ValueError happens, don't crash: jump to the `except` block instead. Then carry on after it."
+
+And with a real number, `text = "4.99"`:
+
+```text
+Price is 4.99
+Carrying on
+```
+
+No error, so the whole `try` block runs and the `except` block is **skipped**.
+
+Here's the path in each case:
+
+```text
+no error:    try block runs to the end → skip except → carry on
+ValueError:  try block stops at the error → except block runs → carry on
+```
+
+Line by line:
+
+- `try:` ends with a colon, and the lines under it are indented, just like `if`. These are the lines that might fail.
+- If one of them fails, the rest of the try block is **skipped**. Above, `print("Price is", price)` never ran for "four".
+- `except ValueError:` names the **kind** of error you expect, and also ends with a colon. Its indented lines run only if that error happens.
+- Either way, the program carries on after the whole thing.
+
+### In a loop
+
+try/except is often inside a loop, so one bad value doesn't stop the rest:
+
+```python
+stock = {"apples": 12, "plums": 7}
+for fruit in ["apples", "pears", "plums"]:
+    try:
+        print(fruit, stock[fruit])
+    except KeyError:
+        print(fruit, "not stocked")
+```
+
+```text
+apples 12
+pears not stocked
+plums 7
+```
+
+For pears, `stock[fruit]` raised a KeyError, the except block printed a message, and the loop went on to plums. The third exercise uses this shape to skip prices that aren't numbers. If you want the except block to do nothing at all, its body is `pass`, from *Python: your first functions*.
+
+<details>
+<summary>Quick check: in a try block with three lines, the second line fails with the error the except names. Does the third line run?</summary>
+
+No. As soon as a line fails, Python jumps straight to the except block. The rest of the try block is skipped.
+</details>
+
+## Catch only the errors you expect
+
+### except only catches what it names
+
+`except ValueError:` catches ValueErrors, and nothing else. Any other error carries on and crashes as usual:
+
+```python
+stock = {"apples": 12}
+try:
+    count = stock["pears"]
+except ValueError:
+    print("That's not a number")
+print("Carrying on")
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 3, in <module>
+KeyError: 'pears'
+```
+
+That's **good**. You prepared for one problem. A different, unexpected problem should still stop the program loudly, so you find out.
+
+### The bare except trap
+
+You can write `except:` with no error type. That's a **bare except**, and it catches **everything**. It's tempting: no more crashes! Here's why it's a trap. This code has a typo, `flaot` instead of `float`:
+
+```python
+text = "4.99"
+try:
+    price = flaot(text)
+except:
+    price = 0
+print("Price is", price)
+```
+
+```text
+Price is 0
+```
+
+No error. Just a wrong answer, every time, for every price. The NameError from the typo was caught and thrown away, and the program carried on with 0. Someone would find out weeks later, when the invoices are all zero.
+
+Now name the error you actually expect:
+
+```python
+text = "4.99"
+try:
+    price = flaot(text)
+except ValueError:
+    price = 0
+print("Price is", price)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 3, in <module>
+NameError: name 'flaot' is not defined
+```
+
+The typo shows up straight away, on the right line, and takes ten seconds to fix.
+
+The rules:
+
+- **Name the specific error** you expect: `except ValueError:`, `except KeyError:`.
+- **Only catch what you can do something sensible about**: show a helpful message, skip the value, use a fallback.
+- **Keep the try block small**: just the line or two that might fail, so you don't accidentally catch errors from other lines.
+- **Never** wrap a whole program in a bare `except:` to make errors go away. That doesn't fix bugs. It hides them, and they show up later, somewhere much harder to trace.
+
+<details>
+<summary>Quick check: someone wraps their whole script in `try:` ... `except: pass`. It "never crashes now". Why is that worrying?</summary>
+
+Every error, including real bugs, is silently thrown away. The script can now give wrong results without any message at all, which is much harder to notice and fix than a crash.
+</details>
+
+## Errors that reveal too much
+
+Tracebacks are written for programmers, and they're honest: they show file paths, code, and exact values. That's great when **you** are reading them. It's a problem if a **stranger** does.
+
+Here's a script that crashes while reading its settings, run in a terminal:
+
+```python
+settings = {"database": "postgres://admin:Sunshine42@db.myshop.example/orders"}
+
+
+def database_port():
+    return int(settings["database"])
+
+
+print(database_port())
+```
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\shop\settings_check.py", line 8, in <module>
+    print(database_port())
+          ~~~~~~~~~~~~~^^
+  File "C:\Users\sam\shop\settings_check.py", line 5, in database_port
+    return int(settings["database"])
+ValueError: invalid literal for int() with base 10: 'postgres://admin:Sunshine42@db.myshop.example/orders'
+```
+
+Look at what this one error tells anyone who sees it:
+
+- The **user name** on the computer (sam) and where the code lives.
+- A piece of the **code** itself.
+- Because ValueError shows the exact value, the database's **address, user name and password** (Sunshine42), which is a secret that must never leave the company.
+
+If a website showed this page to a visitor, that visitor could now try to log in to the database. It happens in real life.
+
+So real apps do two things when something goes wrong:
+
+1. **Show the visitor a short, friendly message**, like "Sorry, something went wrong. Please try again." Nothing about the code.
+2. **Write the full details to a log file** that only developers can read, so they can still fix it.
+
+```text
+error → visitor sees: "Sorry, something went wrong"
+      → log file gets: the full traceback, for developers
+```
+
+You'll see how web apps do this later in the course. For now, the habit: whenever you see an error on a screen a customer could see, ask "what does this reveal?"
+
+<details>
+<summary>Quick check: why is a ValueError on a setting more dangerous to show than a NameError?</summary>
+
+A ValueError message includes the exact value that couldn't be converted. If that value is a secret, like a password in a database address, the error prints it.
+</details>
 
 <Callout kind="warn" title="'It just says error'">
 When someone tells you "it gave an error", always ask for the **exact** text, ideally the whole traceback. "An error" could be any of a thousand problems. The full message usually narrows it to one.
 </Callout>
 
 <ConsultantNote>
-Error messages often reach clients' customers, and sometimes they reveal too much: file paths, database names, even passwords. Real apps show visitors a friendly message, and write the full details to a log file that only developers see. Checking what errors expose is part of a security review.
+Error messages often reach clients' customers, and sometimes they reveal too much: file paths, database names, even passwords. Checking what errors expose is part of a security review. And when a client says "the system keeps crashing", the traceback in their logs is usually the fastest way to find out why.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -334,8 +1001,16 @@ Error messages often reach clients' customers, and sometimes they reveal too muc
 | Word | Meaning |
 | --- | --- |
 | **Traceback** | Python's error report, with the trail of calls that led to the error |
-| **Read bottom-up** | Error type first (last line), then where, then how it got there |
+| **Read bottom-up** | Error type first (last line), then where (the last File line), then how it got there |
 | **`<module>`** | The main part of the file, outside any function |
-| **NameError / IndexError / ValueError / AttributeError** | Unknown name / no such position / nonsense value / no such method |
-| **SyntaxError** | Python couldn't read the code's layout, so nothing ran |
+| **NameError** | Python doesn't know that name. Usually a typo, or a variable from inside a function. |
+| **IndexError** | A list doesn't have that position ("list index out of range") |
+| **Attribute** | Something that belongs to a value and is reached with a dot, like `.upper()` |
+| **AttributeError** | That value doesn't have that attribute. Often the value is None (`NoneType`). |
+| **ValueError** | The right type, but a value that makes no sense, like `int("hello")` |
+| **ZeroDivisionError** | Dividing by zero, usually by the length of an empty list |
+| **SyntaxError** | Python couldn't read the code, so none of it ran |
+| **Fixing one at a time** | Run, read the error, fix that one thing, run again |
 | **`try` / `except`** | Run some code, and handle a specific expected error instead of crashing |
+| **Bare except** | `except:` with no error type. Catches everything, including bugs. Avoid it. |
+| **Error exposure** | Errors showing paths, code or secrets to people who shouldn't see them |

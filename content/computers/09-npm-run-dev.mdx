@@ -3,8 +3,8 @@ id: npm-run-dev
 title: "What \"npm run dev\" actually does"
 order: 9
 topic: how-computers-run-software
-minutes: 60
-summary: Scripts in package.json, development servers, why the terminal has to stay open, and the difference between dev and a real build. You'll make and run your own tiny server.
+minutes: 75
+summary: Scripts in package.json, what a website is made of, frontend and backend, dev servers and Vite, dev versus build, and a step-by-step checklist for getting any project running. You'll make and run your own tiny server.
 connectivity: offline
 prerequisites:
   - id: packages
@@ -15,13 +15,13 @@ prerequisites:
     why: A dev server is a process listening on a port, on localhost.
   - id: env-and-path
     need: essential
-    why: The task puts Groundwork's Node and npm on PATH for one window.
+    why: The task puts Groundwork's Node and npm on PATH for one window, and the setup checklist uses .env files.
   - id: config-files
     need: helpful
     why: package.json is JSON. A quick refresher if the braces look confusing.
-revision: 2
+revision: 3
 teaches: [npm-scripts, npm-run, npm-init, readme, dev-server, hot-reload, build-step, dist-folder, frontend, backend, curl, vite, project-setup-checklist]
-uses: [npm, package-json, node-modules, npm-install, npm-ci, nodejs, javascript-lang, console-log, server-program, request-response, port, localhost, ip-127, listen-address, program-vs-process, ctrl-c, terminal, path-variable, npm-cmd-workaround, browser, json-object]
+uses: [npm, package-json, node-modules, npm-install, npm-ci, nodejs, javascript-lang, browser, browser-runs-js, console-log, server-program, request-response, port, localhost, ip-127, listen-address, program-vs-process, ctrl-c, terminal, path-variable, not-recognized, npm-cmd-workaround, json-object, dependencies-vs-dev, lockfile, environment-variable, dotenv-file, env-for-secrets, secret, port-in-use, bash-commands]
 predict:
   id: p1
   type: mcq
@@ -40,13 +40,13 @@ tasks:
     instructions: |
       You'll create a project, give it a `dev` script, start a real server with `npm run dev`, then send it a request from a second window. You'll need two PowerShell windows side by side.
 
-      We type `npm.cmd` instead of `npm` so Windows' script safety setting doesn't get in the way, as explained in the previous lesson.
+      We type `npm.cmd` instead of `npm` so Windows' script safety setting doesn't get in the way, as explained in *Kinds of programs*.
     steps:
       - text: Open PowerShell, go to your practice folder, and make a folder for this project.
         command: cd $HOME\Groundwork-Practice; mkdir npm-lesson; cd npm-lesson
       - text: Put Groundwork's Node and npm on PATH for this window.
         command: $env:PATH = "{{nodeDir}};" + $env:PATH
-      - text: Create a new project. `-y` accepts all the default answers. This makes a `package.json`.
+      - text: Create a new project. `-y` accepts all the default answers. This makes a `package.json`. npm prints it for you, so have a look.
         command: npm.cmd init -y
       - text: "Write a tiny web server: one line of JavaScript that answers every request with a short message, on port 4399. The Learn section explains each part. `127.0.0.1` keeps it private to your computer."
         command: Set-Content server.js 'require("http").createServer((req, res) => res.end("Hello from my own server")).listen(4399, "127.0.0.1", () => console.log("Listening on http://localhost:4399"))'
@@ -99,6 +99,26 @@ recall:
     type: self
     prompt: You run `npm run dev` on a project you just downloaded, and get errors saying packages are missing. What did you forget?
     modelAnswer: To install the packages first, with npm install (or npm ci if there's a lockfile). Downloading the code doesn't download its packages. node_modules isn't in Git, so it has to be created on each computer.
+  - id: r5
+    type: mcq
+    prompt: A shopping website checks your password when you log in. Which part does that check, and why?
+    options:
+      - The frontend, because it's faster
+      - The backend, because frontend code is downloaded to every visitor's browser, where anyone can read and change it
+      - The browser's settings
+      - Vite
+    answer: 1
+    why: Anything in the frontend ends up on the visitor's computer. Checks that must be trusted, and secrets like passwords and keys, belong on the backend, on a server the visitor can't see into.
+  - id: r6
+    type: mcq
+    prompt: 'You run `npm run dev` and get "''vite'' is not recognized as an internal or external command". Which setup step was skipped?'
+    options:
+      - Setting environment variables
+      - Installing the packages with npm install or npm ci
+      - Opening a second terminal
+      - Running npm run build first
+    answer: 1
+    why: Vite is one of the project's packages. Until it's installed into node_modules, there's no vite program for npm to run.
 cards:
   - id: npm-run
     front: What does `npm run dev` do?
@@ -107,11 +127,17 @@ cards:
     front: What is a dev server?
     back: A server for working on code. It runs on localhost, usually rebuilds and reloads the page when you save, and stops when you close its terminal or press Ctrl+C.
   - id: usual-steps
-    front: What are the usual steps to run a JavaScript project you just downloaded?
-    back: "`npm install` (or `npm ci`) once, then `npm run dev`. Open the localhost address it prints."
+    front: What are the steps to get a JavaScript project you just downloaded running?
+    back: "Read the README. Check the Node version. `npm ci` (or `npm install`). Look at package.json's scripts. Create `.env` from `.env.example` if there is one. `npm run dev`, then open the address it prints."
   - id: build
     front: What does `npm run build` produce?
     back: Optimized files, usually in a `dist` or `build` folder, ready to put on a real server. No dev server is involved.
+  - id: front-back
+    front: Frontend vs backend?
+    back: "Frontend: runs in the visitor's browser, the part you see and click. Backend: runs on a server, stores data, does the trusted checks, keeps the secrets."
+  - id: vite
+    front: What is Vite?
+    back: A package many website projects use. `vite` starts a dev server with hot reload, and `vite build` makes the finished files for publishing.
 testOut:
   - id: t1
     type: mcq
@@ -129,23 +155,35 @@ testOut:
     options: [Unplug the computer, Press Ctrl+C in that terminal, Delete node_modules, Run it again]
     answer: 1
     why: Ctrl+C stops the running process.
+  - id: t3
+    type: mcq
+    prompt: Which part of a web app runs inside the visitor's browser?
+    options: [The backend, The frontend, The dev server, The lockfile]
+    answer: 1
+    why: The frontend is downloaded to and runs in the browser. The backend runs on a server.
 docs:
   - title: "npm Docs: scripts"
     url: https://docs.npmjs.com/cli/using-npm/scripts
+  - title: "npm Docs: npm init"
+    url: https://docs.npmjs.com/cli/commands/npm-init
   - title: "Vite: Getting Started"
     url: https://vite.dev/guide/
+  - title: "MDN: Front end and back end"
+    url: https://developer.mozilla.org/en-US/docs/Glossary/Front-end
 videos: []
 ---
 
 ## In this lesson
 
 - What `npm run dev` actually does. (It's simpler than it looks.)
-- What a **dev server** is, and why its terminal has to stay open.
+- How to start a brand new project with **`npm init`**.
+- What a website is made of, and its two halves: the **frontend** and the **backend**.
+- What a **dev server** is, why its terminal has to stay open, and what **Vite** is.
 - The difference between **dev** and **build**.
-- The usual steps for getting any JavaScript project running.
+- A step-by-step **checklist for getting any project running**, and what goes wrong at each step.
 - You'll make your own tiny server, start it with `npm run dev`, and talk to it.
 
-This lesson pulls together a lot of earlier ones: npm and package.json (*Packages*), processes, ports and localhost (*Programs, processes and ports*), and PATH (*Environment variables and PATH*). Check the "Before this lesson" box at the top if any of those are shaky.
+This lesson pulls together a lot of earlier ones: npm and package.json (*Packages*), processes, ports and localhost (*Programs, processes and ports*), and PATH and `.env` files (*Environment variables and PATH*). Check the "Before this lesson" box at the top if any of those are shaky.
 
 ## It's just a shortcut
 
@@ -167,7 +205,7 @@ When you type `npm run dev`, npm does exactly this:
 2. Looks in `"scripts"` for the name `dev`.
 3. Runs the command it finds there: in this case, `vite`.
 
-That's it. The names are just conventions that most projects follow, not magic words. If a project's instructions (usually in a file called `README.md`) say `npm run dev` and you get this:
+That's it. The names are just conventions that most projects follow, not magic words. A project's instructions usually live in a file called **`README.md`**, the **README** ("read me"), in the project's main folder. If the README says `npm run dev` and you get this:
 
 ```text
 npm error Missing script: "dev"
@@ -183,36 +221,149 @@ npm does one extra helpful thing: when it runs a script, it lets the command use
 In the project's package.json, in the `"scripts"` section, next to the name `serve`.
 </details>
 
-## The usual routine
+## Starting a new project: npm init
 
-For almost any JavaScript project you download:
+Every project you download already has a package.json. But when **you** start a project from nothing, there isn't one yet, so npm can't do anything. **`npm init`** creates it.
 
-```text
-npm install      ← once, to download the packages into node_modules
-npm run dev      ← every time you want to work on it
+On its own, `npm init` asks you questions one at a time: the project's name, its version, a description, and so on. Adding **`-y`** ("yes") skips the questions and accepts a sensible default for each. You'll run this in the task:
+
+```powershell
+npm.cmd init -y
 ```
 
-Remember from *Packages*: `node_modules` isn't shared along with the code, because it's huge and can be rebuilt. So when you download a project, you get its package.json and lockfile, but **no packages**. If you skip `npm install` and go straight to `npm run dev`, you'll get errors saying packages or commands can't be found.
+It writes a `package.json` in the current folder, and prints it. You'll see something like this (yours may have a few more lines):
 
-(If the project has a `package-lock.json`, `npm ci` is even better than `npm install`, because it installs exactly the locked versions.)
+```json
+{
+  "name": "npm-lesson",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "license": "ISC"
+}
+```
+
+| Line | What it means |
+| --- | --- |
+| `"name"` | The project's name. `-y` uses the folder's name. |
+| `"version"` | The project's own version number, starting at 1.0.0. |
+| `"main"` | Which file is the starting point. You can ignore it for now. |
+| `"scripts"` | npm scripts. There's one placeholder `test` script that just prints an error. You'll add a `dev` script next to it. |
+| `"license"` | The legal terms for sharing the code. ISC is a common default. |
+
+That's all `npm init` does: it makes one file. It doesn't download anything, and there's no node_modules yet, because the project doesn't depend on any packages yet.
+
+<details>
+<summary>Quick check: you're in a folder with no package.json and run `npm run dev`. What do you expect?</summary>
+
+An error, because npm can't find a package.json in that folder, so there are no scripts to run. You'd run `npm init -y` first, then add a `dev` script.
+</details>
+
+## What a website is made of
+
+Before dev servers make sense, you need a picture of what a website actually is.
+
+When you open a website, your browser sends a request to a server, and the server sends back **files**. Mostly three kinds:
+
+- **A page file**, saying what's on the page: the headings, the paragraphs, the buttons. (It's written in a language called HTML, which you'll write your first lines of in the Git module, next. You don't need it now.)
+- **Style files**, saying how it looks: the colors, the fonts, where things sit.
+- **JavaScript files**, saying what happens when you do things: click a button, type in a box. You learned in *Kinds of programs* that browsers can run JavaScript. This is where that happens.
+
+The browser downloads these files and turns them into the page you see. Every time you see a page, that's what happened behind the scenes.
+
+You've been watching this happen all along. The page you're reading right now came from Groundwork's server, the process in the black window. Your browser asked it for the files at `localhost`, it sent them, and your browser drew this page.
+
+## Frontend and backend
+
+Most apps that run in a browser have two halves.
+
+**The frontend** is everything that runs **in the visitor's browser**: those page, style and JavaScript files, and what they do. It's the part you see and click.
+
+**The backend** is everything that runs **on the server**: a program that answers requests, saves data, does checks that must be trusted, and talks to other services. You never see it directly. You only see its answers.
+
+Groundwork has both. Here's what happens when you pass a task:
+
+1. **Frontend:** the JavaScript in this page notices all the checks passed, and sends a request to the server: "task passed".
+2. **Backend:** Groundwork's server, in the black window, receives that request and saves your progress in a file on your computer.
+3. **Backend:** it sends a response back: "saved".
+4. **Frontend:** the page shows the green "✓ passed" tag.
+
+A restaurant is a fair comparison. The frontend is the dining room: the menu, the tables, what the customer sees. The backend is the kitchen: it does the real work, keeps the stock, and the customer never walks in. (Where it breaks down: in a website, the "dining room" is delivered to your house. More on that below.)
+
+| | Frontend | Backend |
+| --- | --- | --- |
+| Where it runs | In the visitor's browser | On a server |
+| What it does | Shows things, reacts to clicks | Stores data, does trusted checks, talks to other services |
+| In Groundwork | This page, its buttons and editor | The process in the black window |
+| Can visitors read its code? | **Yes.** It's downloaded to their computer | No. It stays on the server |
+
+That last row matters a lot. Frontend code is downloaded to every visitor's computer, so anyone can open it and read it, or change how it behaves on their own computer. So:
+
+- **Checks that must be trusted**, like "is this password right?" or "has this person paid?", happen on the backend.
+- **Secrets**, like API keys, live on the backend, in its environment variables. Never in frontend code.
+
+Many projects have separate code, and a separate server program, for each half. When you work on the project, you run both, on different ports: for example, the frontend on port 5173 and the backend on port 3000. Groundwork is like this: when developers work on Groundwork itself, its `npm run dev` starts both.
+
+The tiny server you'll build in the task is a backend with no frontend at all: it just answers every request with a line of text.
+
+<details>
+<summary>Quick check: a developer puts the company's payment API key in a JavaScript file that the browser downloads. What's wrong?</summary>
+
+That file is frontend code, so it's downloaded to every visitor's computer, and anyone can read the key in it. The key belongs on the backend, in an environment variable.
+</details>
 
 ## What a dev server does
 
-Most `dev` scripts start a **development server**, or **dev server**. It's a server program, like Groundwork's, running on your own computer, that serves the website you're working on at an address like:
+While developers build a website, they need to see it in a browser, and keep seeing it as they change things. Something has to hand the frontend files to the browser. That something is a **development server**, or **dev server**: a server program, running on your own computer, just for working on the code.
+
+Most `dev` scripts start one. When it's ready, it prints the address to open:
 
 ```text
-http://localhost:5173
+  VITE v6.3.5  ready in 412 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  press h + enter to show help
 ```
 
-You know how to read that now: `localhost` means this computer, and `5173` is the port the dev server is listening on. You open that address in your browser to see the site.
+You can read that now:
+
+- `VITE v6.3.5` is the dev server program and its version. (More on Vite in a moment.)
+- `ready in 412 ms` means it's started. 412 milliseconds is under half a second.
+- `Local: http://localhost:5173/` is where to look: `localhost` is this computer, and `5173` is the port it's listening on. Open that address in your browser to see the site.
+- `press h + enter` means it can take keyboard commands in this window. You can ignore it.
 
 While it runs, a dev server:
 
 - **Watches the project's files** for changes.
-- **Updates the browser the moment you save a change.** Edit some text, press save, and the page in your browser changes by itself a second later. This is called **hot reload**.
+- **Updates the browser the moment you save a change.** Say you change a heading from "Welcome" to "Hello" in a page file and press save. About a second later, the page in your browser says "Hello", without you pressing anything. This is called **hot reload**.
 - **Shows detailed error messages**, meant for developers, when something's wrong.
 
-A popular tool for this is **Vite** (said "veet", French for "quick"). When a package.json says `"dev": "vite"`, Vite is the dev server.
+### Vite
+
+**Vite** (said "veet", French for "quick") is the most common dev server for website projects today. It's a package, like any other, so a project that uses it lists it in package.json's devDependencies:
+
+```json
+"devDependencies": {
+  "vite": "^6.3.5"
+}
+```
+
+It's a devDependency because it's only needed while **working on** the project. Visitors never run Vite. Many projects also have a settings file for it, called `vite.config.js` or `vite.config.ts`. Groundwork's own folder has one, because Groundwork is built with Vite.
+
+Vite has two jobs, and you've already seen both in the scripts at the top:
+
+- `vite` starts the dev server, with hot reload.
+- `vite build` makes the finished files for publishing. (That's the "build" below.)
+
+You'll meet other tools that do similar jobs, like webpack, or Next.js, which includes its own. You don't need them now. The idea is the same: `npm run dev` starts a dev server, whichever tool provides it.
+
+<details>
+<summary>Quick check: how could you tell whether a project you downloaded uses Vite, without running anything?</summary>
+
+Open its package.json. Look for `vite` in devDependencies, or in the scripts. A `vite.config.js` or `vite.config.ts` file in the main folder is another clue.
+</details>
 
 ### Why the terminal has to stay open
 
@@ -246,15 +397,6 @@ To publish a website, you run a **build**: usually `npm run build`. A build take
 
 Groundwork works the same way. On its first start, `start.bat` ran a build into a `dist` folder. Then it started a small server that hands those finished files to your browser.
 
-## Frontend and backend
-
-You'll often hear that a project has two halves:
-
-- The **frontend** is the part that runs **in the browser**: the pages, buttons and everything you see and click.
-- The **backend** is the part that runs **on a server**: it stores data, checks passwords, talks to other services, and answers the frontend's requests.
-
-Many projects have a dev server for each half, on different ports: for example, Vite serving the frontend on port 5173, and a backend server on port 3000. Groundwork is like this. When developers work on Groundwork itself, its `npm run dev` starts both.
-
 ## Your own tiny server
 
 In the task, you'll write a server in one line of JavaScript. You're not expected to write code like this yet. But you can read it, piece by piece:
@@ -273,17 +415,72 @@ require("http")
 | `.listen(4399, "127.0.0.1", ...)` | "Start listening on port 4399, for this computer only." |
 | `() => console.log("Listening...")` | "Once it's listening, print a message." |
 
-You'll also use two new commands:
+You'll also use:
 
-- **`npm.cmd init -y`** creates a new, empty `package.json` in the current folder. `init` means start a new project, and `-y` means "yes to all the default answers".
-- **`npm.cmd pkg set scripts.dev="node server.js"`** adds a script called `dev` to package.json without you editing the file by hand.
+- **`npm.cmd init -y`**, from earlier in this lesson, to create the package.json.
+- **`npm.cmd pkg set scripts.dev="node server.js"`**, which adds a script called `dev` to package.json without you editing the file by hand.
 
 And to talk to your server from a second window:
 
 - **curl** is a program, included with Windows, that sends a request to a web address and shows (or saves) the response. It's like a browser with no window. In PowerShell, type `curl.exe`, because plain `curl` means something different there. You'll use curl much more in Stage 2.
 
+## Getting a project running: the checklist
+
+"Can you get this project running on your computer?" is one of the most common tasks in software. Almost every JavaScript project follows the same steps. Here they are in order, with the error you'll see if you skip one.
+
+**1. Read the README.** It often lists exactly the steps below, plus anything unusual about this project. Five minutes reading saves an hour of guessing.
+
+**2. Check you have the right version of Node.** Type `node --version`. The README often says which version the project needs, such as "Node 20 or newer".
+*If you skip it:* strange errors during install or start-up that mention syntax or "unsupported engine".
+
+**3. Install the packages,** with `npm ci` if there's a `package-lock.json`, otherwise `npm install`. This creates node_modules. Downloading the code didn't include its packages.
+*If you skip it:* the next step fails with something like this, because Vite isn't installed yet:
+
+```text
+'vite' is not recognized as an internal or external command, operable program or batch file.
+```
+
+**4. Look at the scripts** in package.json, so you know what `dev`, `build` and the others really run, and which ones exist.
+*If you skip it:* `Missing script: "dev"` when the project calls it `start`.
+
+**5. Set the environment variables it needs.** Many projects need settings like API keys, which are secret, so they aren't shared with the code. Instead, the project includes an example file, often called `.env.example`, with the names filled in and the values left blank:
+
+```text
+PAYMENT_API_KEY=
+DATABASE_URL=
+```
+
+You copy it to a file called `.env`, then fill in the real values, which someone on the team gives you. (You learned about `.env` files in *Environment variables and PATH*.)
+*If you skip it:* the app may start, then fail with an error like `Missing PAYMENT_API_KEY`, or a page that never loads its data.
+
+**6. Run it** with `npm run dev`, and open the address it prints, such as `http://localhost:5173`.
+*If it fails:* "port already in use" means something else is already on that port. You learned how to find and stop it in *Programs, processes and ports*.
+
+**7. Leave that window open.** Open a second terminal for anything else.
+
+Here's what a typical README looks like, and how the steps map onto it:
+
+```text
+## Getting started
+Requires Node 20+.
+
+    npm ci
+    cp .env.example .env    # then fill in your API key
+    npm run dev
+
+Open http://localhost:5173
+```
+
+That's steps 2, 3, 5 and 6. (`cp` is Bash's copy command, from *Bash basics*. In PowerShell, `Copy-Item .env.example .env` does the same.) Steps 1, 4 and 7 are on you.
+
+<details>
+<summary>Quick check: you downloaded a project, ran `npm run dev`, and got "'vite' is not recognized". Which step did you skip?</summary>
+
+Step 3, installing the packages. Vite is one of the project's packages, so it isn't there until `npm ci` or `npm install` puts it in node_modules.
+</details>
+
 <ConsultantNote>
-"Can you get this project running?" is a common first task with a new client. You now know the checklist: the right Node version, install the packages (`npm ci` or `npm install`), check which scripts package.json has, set any environment variables the project needs (often from a `.env` file), then `npm run dev`. When it fails, the error usually points at one of those steps.
+"Can you get this project running?" is a common first task with a new client. Work through the checklist in order, and when something fails, the error usually points straight at one step. If the README is missing steps, write them down as you go: the next person will thank you.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -293,12 +490,13 @@ And to talk to your server from a second window:
 | **npm script** | A named command in package.json's `"scripts"` section |
 | **`npm run <name>`** | Runs the script with that name |
 | **README** | A project's instructions file, usually `README.md` |
+| **`npm init -y`** | Creates a new package.json, accepting the default answers |
+| **Frontend** | The part of an app that runs in the visitor's browser: what you see and click |
+| **Backend** | The part of an app that runs on a server: stores data, does trusted checks, keeps secrets |
 | **Dev server** | A server on your own computer for working on a website |
 | **Hot reload** | The browser updating by itself when you save a change |
-| **Vite** | A popular dev server and build tool |
+| **Vite** | A popular package that provides a dev server (`vite`) and a build (`vite build`) |
 | **Build** | Producing finished, optimized files ready to publish |
 | **`dist`** | The usual name of the folder a build writes to |
-| **Frontend** | The part of an app that runs in the browser |
-| **Backend** | The part of an app that runs on a server |
-| **`npm init -y`** | Creates a new package.json |
+| **`.env.example`** | A shared list of the settings a project needs, with blank values, to copy into `.env` |
 | **curl** | Sends a request to a web address from the terminal |

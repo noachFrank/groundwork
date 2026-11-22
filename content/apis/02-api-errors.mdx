@@ -3,8 +3,8 @@ id: api-errors
 title: "When APIs say no: errors in practice"
 order: 2
 topic: software-talking
-minutes: 55
-summary: What each common error status really means, and what your code should do about each one. Covers fixing the request, logging in again, waiting and retrying, or giving up and telling someone, plus timeouts and connections that never happen.
+minutes: 85
+summary: What each common error status really means, and what your code should do about each one. Covers fixing the request, logging in again, waiting and retrying, or giving up and telling someone, plus timeouts and connections that never happen. You'll cause every kind of failure on purpose and read what comes back.
 connectivity: offline
 prerequisites:
   - id: rest-design
@@ -16,9 +16,9 @@ prerequisites:
   - id: http
     need: helpful
     why: The status families come back here in detail.
-revision: 1
+revision: 2
 teaches: [client-vs-server-errors, status-401-403, status-409-422, status-5xx, error-body, retryable-errors, request-timeout, requests-exceptions, raise-for-status]
-uses: [status-code, status-families, http, api, json, response-body, requests-get, status-code-attr, response-json-py, keyword-arguments, connection-refused, connection-timeout, reverse-proxy, load-balancer, idempotent, try-except, specific-except, error-exposure, silent-bug, function, return-statement, dictionary, if-statement, elif-else, and-or-not, comparison-operators, in-operator, list, run-and-check]
+uses: [status-code, status-families, http, http-header, api, api-key-header, json, response-body, requests-get, status-code-attr, response-json-py, keyword-arguments, connection-refused, connection-timeout, reverse-proxy, load-balancer, idempotent, put-vs-patch, try-except, specific-except, traceback, error-exposure, silent-bug, function, return-statement, dictionary, dict-key-access, if-statement, elif-else, and-or-not, comparison-operators, in-operator, list, run-and-check, curl, curl-output-file, practice-folder, powershell, ps-variable, convertfrom-json, pipe]
 predict:
   id: p1
   type: mcq
@@ -31,6 +31,65 @@ predict:
   answer: 1
   why: 5xx codes mean the problem was on the server's side, and 503 in particular means "temporarily". It's worth retrying after a pause. A 4xx means your request needs to change, and sending the same thing again will fail the same way.
 tasks:
+  - id: error-tour
+    type: terminal
+    title: Cause every kind of failure, and read it
+    instructions: |
+      Before writing code that handles errors, you'll cause each kind on purpose and read exactly what comes back: a 4xx that's your fault, a 5xx with Retry-After, a real 422 and 400 with error bodies, a 401 and a 403 on the same order, a timeout, and a connection that never happens.
+
+      You'll use curl's `-s`, `-i`, `-o`, `-H`, `-d` and `-X` (from *Designing REST APIs*), plus two new ones explained in this lesson: `--max-time` and `--stderr`. Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir errors-lesson; cd errors-lesson
+      - text: "The practice API's `/status/CODE` answers with any status you ask for. Ask for a 404. Read the status line, then the error body: a code and a message."
+        command: curl.exe -s -i -o status-404.txt http://localhost:4314/status/404; Get-Content status-404.txt
+      - text: "Now a 503. Look for the `retry-after: 5` header: the server is saying how many seconds to wait before trying again."
+        command: curl.exe -s -i -o status-503.txt http://localhost:4314/status/503; Get-Content status-503.txt
+      - text: "Next, real errors from real mistakes. Create an order of your own to experiment on, and keep its address in `$url`."
+        command: >-
+          Set-Content order.json '{"customer": "Sam", "item": "Pen", "total": 3}'; $order = curl.exe -s -H "Content-Type: application/json" -H "X-API-Key: practice-key" -d "@order.json" http://localhost:4314/orders | ConvertFrom-Json; $url = "http://localhost:4314/orders/" + $order.id; $url
+      - text: "Send a status the API doesn't know: \"lost\". The JSON is fine, but the data isn't valid, so it's a 422. The error body lists the statuses it does accept."
+        command: >-
+          Set-Content lost.json '{"status": "lost"}'; curl.exe -s -i -o bad-status.txt -X PATCH -H "Content-Type: application/json" -H "X-API-Key: practice-key" -d "@lost.json" $url; Get-Content bad-status.txt
+      - text: "Send broken JSON: `shipped` without its quotes. The server can't even read it, so it's a 400 Bad Request."
+        command: >-
+          Set-Content broken.json '{"status": shipped}'; curl.exe -s -i -o broken.txt -X PATCH -H "Content-Type: application/json" -H "X-API-Key: practice-key" -d "@broken.json" $url; Get-Content broken.txt
+      - text: "Try to change read-only order 101 **without** the key. It's 401: the API doesn't know who you are."
+        command: >-
+          Set-Content patch.json '{"status": "shipped"}'; curl.exe -s -i -o order-101-no-key.txt -X PATCH -H "Content-Type: application/json" -d "@patch.json" http://localhost:4314/orders/101; Get-Content order-101-no-key.txt
+      - text: "The same request **with** the key. Now it's 403: the API knows who you are, and still says no, because that order is read-only. Logging in again wouldn't help."
+        command: >-
+          curl.exe -s -i -o order-101-key.txt -X PATCH -H "Content-Type: application/json" -H "X-API-Key: practice-key" -d "@patch.json" http://localhost:4314/orders/101; Get-Content order-101-key.txt
+      - text: "Now a server that's too slow. `/slow?seconds=4` takes 4 seconds to answer, and `--max-time 2` tells curl to give up after 2. There's no status code at all, just curl's own error. `-S` shows errors even with `-s`, and `--stderr` saves them in a file."
+        command: >-
+          curl.exe -sS --max-time 2 --stderr timeout.txt "http://localhost:4314/slow?seconds=4"; Get-Content timeout.txt
+      - text: "Last, a port where nothing is listening. Again there's no status code: the connection never happened."
+        command: curl.exe -sS --stderr refused.txt http://localhost:4389/nothing-here; Get-Content refused.txt
+    checks:
+      - path: errors-lesson/status-404.txt
+        contains: There is nothing at this address
+        hint: Run the /status/404 step, with -i and -o status-404.txt.
+      - path: errors-lesson/status-503.txt
+        contains: "retry-after: 5"
+        hint: Run the /status/503 step with -i, so the headers are saved too.
+      - path: errors-lesson/bad-status.txt
+        contains: "isn't a status this API knows"
+        hint: Run the step that creates an order and sets $url first, then the lost.json step, in the same window.
+      - path: errors-lesson/broken.txt
+        contains: 400 Bad Request
+        hint: Run the broken.json step in the same window as the $url step.
+      - path: errors-lesson/order-101-no-key.txt
+        contains: 401 Unauthorized
+        hint: Run the order 101 step without the X-API-Key header.
+      - path: errors-lesson/order-101-key.txt
+        contains: 403 Forbidden
+        hint: Run the order 101 step with the X-API-Key header.
+      - path: errors-lesson/timeout.txt
+        contains: timed out
+        hint: Run the /slow step with --max-time 2 and --stderr timeout.txt. Keep the address in double quotes.
+      - path: errors-lesson/refused.txt
+        contains: Failed to connect
+        hint: Run the last step, for port 4389, with -sS and --stderr refused.txt.
   - id: careful-client
     type: python
     title: Write a careful API call
@@ -67,7 +126,7 @@ tasks:
       print(get_json(BASE + "/orders/102"))
       print(get_json(BASE + "/status/404"))
       print(get_json(BASE + "/status/503"))
-      print(get_json("http://localhost:4399/nothing-here"))
+      print(get_json("http://localhost:4389/nothing-here"))
     tests:
       - name: should_retry says yes to temporary problems
         code: |
@@ -91,8 +150,8 @@ tasks:
           assert got == {"ok": False, "status": 503, "retry": True}, f"Got {got}."
       - name: no connection at all is handled, not a crash
         code: |
-          got = get_json("http://localhost:4399/nothing-here")
-          assert got == {"ok": False, "status": None, "retry": True}, f"Nothing listens on 4399, so catch requests.ConnectionError. Got {got}."
+          got = get_json("http://localhost:4389/nothing-here")
+          assert got == {"ok": False, "status": None, "retry": True}, f"Nothing listens on 4389, so catch requests.ConnectionError. Got {got}."
       - name: a slow server times out after 2 seconds
         code: |
           got = get_json(BASE + "/slow?seconds=4")
@@ -201,6 +260,51 @@ recall:
     type: self
     prompt: What's the difference between 502 and 504?
     modelAnswer: Both come from a server in the middle, like a reverse proxy or load balancer. 502 Bad Gateway means the server behind it gave a broken answer or refused the connection, often because the app crashed. 504 Gateway Timeout means the server behind it didn't answer in time, often because it's overloaded or stuck.
+  - id: r5
+    type: mcq
+    prompt: 'You send `{"status": "lost"}` and get 422. You send `{"status": shipped}` (no quotes around shipped) and get 400. Why the different codes?'
+    options:
+      - The first is valid JSON with a value the API doesn't accept (422). The second isn't valid JSON at all, so the server can't even read it (400)
+      - They mean the same thing
+      - 422 is a server error
+      - The second one needed an API key
+    answer: 0
+    why: 400 is "I can't understand this request". 422 is "I understand it, but the data in it isn't acceptable". Both need you to fix the request.
+  - id: r6
+    type: mcq
+    prompt: Your code logs only "Request failed with 422". What should it log as well, and why?
+    options:
+      - The error body, because it usually says exactly what was wrong, like which field or value
+      - Nothing, the code says it all
+      - The API key, so support can test it
+      - The time of day
+    answer: 0
+    why: The status says which kind of failure. The error body says what to fix. Never log keys, though.
+  - id: r7
+    type: mcq
+    prompt: "`requests.get(url, timeout=5)` gets a 404 answer. Does it raise an exception?"
+    options:
+      - No. A 404 is an answer, so you get a normal response with status_code 404. Exceptions are for no answer at all, unless you call raise_for_status()
+      - Yes, every error status raises an exception
+      - Only if the body is empty
+      - Yes, requests.Timeout
+    answer: 0
+    why: requests raises ConnectionError and Timeout when no answer arrives. An error status is still an answer. raise_for_status() turns 4xx and 5xx into an HTTPError if you want that.
+  - id: r8
+    type: short
+    prompt: Which exception does requests raise when nothing is listening at the address, so it can't connect?
+    accept: ['connectionerror']
+    answerText: requests.ConnectionError
+  - id: r9
+    type: mcq
+    prompt: A nightly script gets a 500 for one order. It retries 3 times with a growing wait, and it's still 500. What's best?
+    options:
+      - Stop retrying that order, log it with the error body, carry on with the others, and alert a person
+      - Retry every second all night
+      - Change the request randomly until it works
+      - Delete the order
+    answer: 0
+    why: 500 is worth a few careful retries, because it might be a passing problem. If it keeps failing, it's probably a bug on the server, and a person needs to know.
 cards:
   - id: families
     front: "4xx vs. 5xx: whose problem, and should you retry?"
@@ -214,6 +318,21 @@ cards:
   - id: timeout
     front: Why should every API call have a timeout?
     back: Without one, a stuck server can make your code wait forever, freezing a page or a whole job. With one, you get an error you can handle.
+  - id: auth-codes
+    front: 401 vs. 403?
+    back: "401: the API doesn't know who you are. Fix or add the credentials. 403: it knows who you are, and you're not allowed. Logging in again won't help."
+  - id: error-body
+    front: What's an error body, and what do you do with it?
+    back: "The JSON details sent with an error status, like a message saying \"lost\" isn't a status this API knows. Log it along with the status, because it usually says exactly what to fix."
+  - id: no-answer
+    front: requests.Timeout vs. requests.ConnectionError?
+    back: "Timeout: the server didn't answer within your timeout=. ConnectionError: couldn't connect at all, like nothing listening on that port. Both mean no status code."
+  - id: raise
+    front: What does response.raise_for_status() do?
+    back: Raises requests.HTTPError if the status is 4xx or 5xx, and does nothing on success. Use it when any error status should stop the code.
+  - id: retryable
+    front: Which failures are worth retrying, after a wait?
+    back: 429, the 5xx codes (500, 502, 503, 504), and no answer at all (timeouts, couldn't connect). Not other 4xx, which fail the same way every time.
 testOut:
   - id: t1
     type: mcq
@@ -242,6 +361,8 @@ docs:
     url: https://requests.readthedocs.io/en/latest/user/quickstart/#errors-and-exceptions
   - title: "Requests: Timeouts"
     url: https://requests.readthedocs.io/en/latest/user/quickstart/#timeouts
+  - title: "MDN: Retry-After"
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After
 videos: []
 ---
 
@@ -254,8 +375,21 @@ When an API call fails, your code has to decide what to do about it. The status 
 - **Error bodies**: the details that come with an error.
 - **Timeouts**, and requests that never get an answer at all.
 - Python's **requests exceptions** and **`raise_for_status()`**.
+- Which errors are **worth retrying**, and how.
 
-## Whose problem is it?
+In the first task you'll cause every one of these on purpose with curl and read what comes back. In the second, you'll write Python that handles them.
+
+## Three ways a request can end
+
+Before the codes, the big picture. When your code sends a request, one of three things happens:
+
+1. **An answer, and it worked.** A 2xx status, and a body you can use.
+2. **An answer, and it says no.** A 4xx or 5xx status, usually with an error body explaining why. The server got your request and refused it, or failed while handling it.
+3. **No answer at all.** You never get a status code, because the request never reached a program that could answer, or the answer didn't come back in time.
+
+Each needs different handling, and the rest of this lesson takes them in turn. Keep the difference between 2 and 3 in mind: an error **status** is still an answer.
+
+## Whose problem is it? Client and server errors
 
 You met the status families in *HTTP*. Here's what they mean for **your code**:
 
@@ -265,9 +399,21 @@ You met the status families in *HTTP*. Here's what they mean for **your code**:
 | **4xx** | **Yours**: something about the request | Fix the request. Sending the same thing again will fail the same way |
 | **5xx** | **The server's**, at least for now | Wait a bit and try again, carefully |
 
-That's the main idea. **Client errors** (4xx) need a change from you. **Server errors** (5xx) might go away on their own. One exception: **429 Too Many Requests** is a 4xx, but it means "slow down", so waiting and retrying is right. It gets its own lesson, *Pagination and rate limits*.
+4xx codes are called **client errors**, because the **client** (the program sending the request, which is your code) has to change something. 5xx codes are **server errors**: your request may have been perfectly fine, and something went wrong on the other side.
+
+That difference decides the most important question: **should my code try again?** Sending a broken request again gets the same refusal, every time. Sending a good request again, a little later, to a server that was having a bad moment, often works.
+
+One exception: **429 Too Many Requests** is a 4xx, but it means "slow down", so waiting and retrying is right. It gets its own lesson, *Pagination and rate limits*.
+
+<details>
+<summary>Quick check: your code gets 400, and tries again straight away with exactly the same request. What happens?</summary>
+
+It gets 400 again. A 4xx means the request itself is the problem, so the same request fails the same way. Something in it has to change first.
+</details>
 
 ## The 4xx codes you'll meet
+
+Here's the whole family at a glance. The next two sections look closely at the ones that cause the most confusion.
 
 | Code | Means | Your code should… |
 | --- | --- | --- |
@@ -276,11 +422,55 @@ That's the main idea. **Client errors** (4xx) need a change from you. **Server e
 | **403 Forbidden** | "I know who you are, and you're not allowed" | Don't retry. You need more permission |
 | **404 Not Found** | Nothing at that address | Check the id or address, or treat it as "doesn't exist" |
 | **405 Method Not Allowed** | The address exists, but not for that method | Check the docs: maybe it's PATCH, not PUT |
-| **409 Conflict** | Clashes with the current state, like a duplicate or an edit to an old version | Fetch the latest and decide |
+| **409 Conflict** | Clashes with the current state, like a duplicate | Fetch the latest and decide |
 | **415 Unsupported Media Type** | The body's format isn't accepted, often a missing `Content-Type: application/json` | Fix the header |
 | **422 Unprocessable Content** | Understood, but the data isn't valid, like an unknown status | Fix the data |
 
-The 401 versus 403 difference trips people up. 401 is about **who you are** (authentication), and 403 is about **what you may do** (authorization). You'll go deeper into both in the next lesson.
+## 401 and 403: who you are, and what you may do
+
+### Two different questions
+
+A protected API asks two separate questions about every request:
+
+1. **Who are you?** Did the request bring a key, a token or a login that the API recognizes?
+2. **Are you allowed to do this?** Now that it knows who you are, does that identity have permission for this action, on this thing?
+
+**401 Unauthorized** is the answer when question 1 fails. Despite its name, it means "I don't know who you are": no credentials, or ones it doesn't accept.
+
+**403 Forbidden** is the answer when question 1 passes and question 2 fails: "I know exactly who you are, and you still can't do this."
+
+Think of an office building. 401 is the guard at the front door saying "I need to see your badge". 403 is the badge reader on the server room saying "your badge works, but not for this room".
+
+### Both, on the same request
+
+The practice API lets you see both on the same order. Orders 101 to 103 are read-only. Try to change order 101 **without** the key:
+
+```text
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+...
+{"error":"Missing or wrong API key. Send the header X-API-Key: practice-key"}
+```
+
+(`...` marks header lines left out here. You'll see them all in the task.)
+
+Now the exact same request **with** the key:
+
+```text
+HTTP/1.1 403 Forbidden
+content-type: application/json
+...
+{"error":"Orders 101 to 103 are read-only in the practice API, so other lessons keep working. Create your own order with POST /orders, then change that one."}
+```
+
+The key answered question 1, so the 401 went away. But question 2 still fails, because nobody may change that order.
+
+### What your code should do
+
+- On **401**, the credentials are the problem. A person might need to log in again, or a script's key might have expired or been changed. Retrying with the same key won't help, and hammering an API with bad credentials can get you blocked. Alert someone.
+- On **403**, better credentials of the same kind won't help either. Someone needs to grant more permission, or this simply isn't allowed.
+
+The next lesson, *Proving who's calling*, is all about the "who are you" part.
 
 <details>
 <summary>Quick check: you're logged in, but get 403 when trying to delete another user's order. Will logging in again help?</summary>
@@ -288,47 +478,232 @@ The 401 versus 403 difference trips people up. 401 is about **who you are** (aut
 No. 403 means the server knows who you are and has decided you're not allowed. You'd need different permissions.
 </details>
 
+## 400, 409 and 422: something about the data
+
+### 400: I can't read this
+
+**400 Bad Request** means the server couldn't make sense of the request at all. A common cause is broken JSON. Here, `shipped` is missing its quotes, so it isn't valid JSON:
+
+```json
+{"status": shipped}
+```
+
+Real answer from the practice API:
+
+```text
+HTTP/1.1 400 Bad Request
+...
+{"error":"The body must be a JSON object"}
+```
+
+### 422: I can read it, but the data isn't acceptable
+
+**422 Unprocessable Content** means the request was perfectly readable, but something in it isn't valid. Here the JSON is fine, but "lost" isn't a status the API knows:
+
+```json
+{"status": "lost"}
+```
+
+```text
+HTTP/1.1 422 Unprocessable Entity
+...
+{"error":"\"lost\" isn't a status this API knows. Use one of: processing, shipped, delivered, cancelled"}
+```
+
+(422's official name changed from "Unprocessable Entity" to "Unprocessable Content" in 2022. Some servers, like this one, still print the old name. It's the same code. The `\"` inside the message is how JSON writes a double quote inside text.)
+
+The difference between 400 and 422 is like a paper form. 400 is a form so smudged the clerk can't read it. 422 is a form they can read perfectly, where you've written "Febtober" as the month.
+
+### 409: that clashes with how things are now
+
+**409 Conflict** means the request is fine on its own, but it clashes with the **current state** of things on the server. Common examples:
+
+- Creating invoice number 1001, when invoice 1001 already exists.
+- Signing up with an email address that's already registered.
+- Saving changes to a document that someone else changed since you opened it.
+
+The practice API has no real duplicates to trip over, but `/status/409` shows you its answer:
+
+```text
+HTTP/1.1 409 Conflict
+...
+{"error":{"code":409,"message":"This conflicts with the current state, for example a duplicate."}}
+```
+
+What should code do with a 409? Not resend the same thing. Usually: fetch the current state (does invoice 1001 already exist, and is it the one I meant to create?), then decide.
+
+<details>
+<summary>Quick check: a sign-up form sends an email address that's already registered. 400, 409 or 422?</summary>
+
+409 Conflict. The request is readable and the email is a valid email address, but it clashes with what already exists on the server.
+</details>
+
 ## The 5xx codes, and the server in the middle
 
-| Code | Means |
-| --- | --- |
-| **500 Internal Server Error** | Something crashed inside the app. Often a bug |
-| **502 Bad Gateway** | A server in the middle (a reverse proxy or load balancer) got a broken answer from the app behind it, or couldn't connect. Often the app has crashed or is restarting |
-| **503 Service Unavailable** | Overloaded, or down for maintenance. Often comes with a **Retry-After** header saying how many seconds to wait |
-| **504 Gateway Timeout** | The server in the middle gave up waiting for the app behind it |
+### The picture
 
-502 and 504 come from the proxies and load balancers in the previous module. When you see them, the app behind is in trouble, not the proxy.
+In the networks module you met **reverse proxies** and **load balancers**: servers that sit in front of the real app and pass requests along. Most real APIs look like this:
+
+```text
+your code  →  load balancer or reverse proxy  →  the app  →  its database
+```
+
+When something goes wrong behind the front door, the **5xx** code tells you roughly where:
+
+| Code | Means | Usually sent by |
+| --- | --- | --- |
+| **500 Internal Server Error** | Something crashed inside the app. Often a bug | The app itself |
+| **502 Bad Gateway** | The server in the middle got a broken answer from the app, or couldn't connect to it. Often the app has crashed or is restarting | The proxy or load balancer |
+| **503 Service Unavailable** | Overloaded, or down for maintenance | Either. Often with a **Retry-After** header |
+| **504 Gateway Timeout** | The server in the middle gave up waiting for the app | The proxy or load balancer |
+
+So when you see 502 or 504, the proxy is fine. It's the messenger, telling you that the app behind it is in trouble.
+
+### What a 503 looks like
+
+Real answer from the practice API's `/status/503`:
+
+```text
+HTTP/1.1 503 Service Unavailable
+content-type: application/json
+retry-after: 5
+...
+{"error":{"code":503,"message":"The server is overloaded or down for maintenance. Try again later."}}
+```
+
+The `retry-after: 5` header is the server saying "try again in 5 seconds". You'll use it properly in *Pagination and rate limits*.
+
+<details>
+<summary>Quick check: you call an API and get 504. Is the load balancer broken?</summary>
+
+Probably not. 504 means the load balancer (or proxy) waited for the app behind it, and the app didn't answer in time. The app is the one in trouble.
+</details>
 
 ## Read the error body
 
-A good API sends a JSON **error body** with details, for example:
+### The problem
+
+A status code tells you **which kind** of failure. It doesn't tell you **what** to fix. "422" alone could be any field, any value. Someone has to go digging.
+
+### What an error body is
+
+Most APIs send a JSON **error body** along with the error status, with the details. You've seen several already. Notice that they don't all have the same shape, even within the practice API:
 
 ```json
-{"error": {"code": 422, "message": "\"lost\" isn't a status this API knows. Use one of: processing, shipped, delivered, cancelled"}}
+{"error":"\"lost\" isn't a status this API knows. Use one of: processing, shipped, delivered, cancelled"}
 ```
 
-The shape differs between APIs, so check their documentation. But always **log the body** along with the status. "422" on its own sends someone digging, while the message often says exactly what to fix.
+```json
+{"error":{"code":404,"message":"There is nothing at this address."}}
+```
+
+In the first, `error` is the message itself. In the second, `error` is an object holding a `code` and a `message`. Other APIs use `errors` (a list), `detail` or `message`. The API's documentation tells you its shape.
+
+### Reading it in Python
+
+You read an error body exactly like any other body, with `.json()`:
+
+```python
+response = requests.get(BASE + "/status/404")
+print(response.status_code)
+print(response.json())
+print(response.json()["error"]["message"])
+```
+
+Real output, from Groundwork's Python editor:
+
+```text
+404
+{'error': {'code': 404, 'message': 'There is nothing at this address.'}}
+There is nothing at this address.
+```
+
+The rule: always **log the body** along with the status. "Request failed: 422" sends someone digging for an hour. "Request failed: 422, lost isn't a status this API knows" tells them the fix in seconds.
 
 <Callout kind="warn" title="200 with an error inside">
 Some badly designed APIs answer `200 OK` with `{"error": "card declined"}`. Code that only checks the status thinks it worked. If you're stuck with such an API, check the body too, and mention it in your review.
 </Callout>
 
+<details>
+<summary>Quick check: why log the error body, not just the status code?</summary>
+
+The status says which kind of failure. The body usually says exactly what was wrong, like which field or value, so whoever reads the log knows what to fix.
+</details>
+
 ## When there's no answer at all
+
+### Two ways to get nothing
 
 Sometimes there's no status code, because no answer ever arrives:
 
-- **Couldn't connect**: the server isn't running (connection refused), the name doesn't resolve, or a firewall is in the way.
-- **Too slow**: the server accepted the connection but is taking forever.
+- **Couldn't connect.** Nothing is listening at that address and port (connection refused, from *Addresses and ports*), the name doesn't resolve, or a firewall is in the way.
+- **Too slow.** The connection worked and the server took the request, but it's taking forever to answer.
 
-By default, `requests` will wait **forever** for a slow server, and a stuck API can freeze your whole program. Always set a **timeout**, in seconds:
+Here's each, for real, with curl. A port where nothing is listening:
+
+```text
+PS> curl.exe -sS http://localhost:4389/nothing-here
+curl: (7) Failed to connect to localhost:4389 after 1 ms: Could not connect to server
+```
+
+And the practice API's `/slow?seconds=4`, which deliberately takes 4 seconds, with curl told to give up after 2:
+
+```text
+PS> curl.exe -sS --max-time 2 "http://localhost:4314/slow?seconds=4"
+curl: (28) Operation timed out after 2001 milliseconds with 0 bytes received
+```
+
+Neither starts with `HTTP/1.1` and a status. These are curl's own messages, because nothing came back. The new curl options:
+
+| Part | What it does |
+| --- | --- |
+| `-S` | Show errors, even though `-s` hides the progress. `-sS` is the usual pair |
+| `--max-time 2` | Give up if the whole request takes longer than 2 seconds |
+| `--stderr timeout.txt` | Used in the task: save curl's error messages in a file, so you can keep them |
+
+### Why you must always set a timeout
+
+How long would curl have waited without `--max-time`? As long as it took. Python's `requests` is the same: **by default, it waits forever** for a slow server. A stuck API can freeze a web page, or a nightly job, with no error and no end.
+
+So every request in real code should have a **timeout**: the longest you're willing to wait, in seconds. In Python, it's a keyword argument:
 
 ```python
 response = requests.get(url, timeout=5)
 ```
 
-## Catching these in Python
+If no answer comes within 5 seconds, `requests` stops waiting and raises an exception, which you can catch and handle. That's the next section.
 
-`requests` raises **exceptions** for the no-answer cases, and you catch them with `try` and `except`, as in *Reading errors and tracebacks*:
+<details>
+<summary>Quick check: a request times out. What's its status code?</summary>
+
+It hasn't got one. A timeout means no answer arrived, so there's no status. Your code gets an exception instead.
+</details>
+
+## Catching these in Python: requests exceptions
+
+### What you see if you don't catch them
+
+When there's no answer, `requests` can't give you a response, so it raises an **exception** instead, as you met in *Reading errors and tracebacks*. Uncaught, it stops the program. Here's the real output from Groundwork's editor for a script that calls `/slow?seconds=4` with `timeout=2`:
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 5, in <module>
+requests.Timeout: No answer from http://localhost:4314/slow?seconds=4 within 2 seconds
+```
+
+And for a port where nothing is listening:
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 10, in <module>
+requests.ConnectionError: Could not connect to http://localhost:4389/nothing-here
+```
+
+(Real Python on your own computer prints a longer, messier message, but the exception names are the same.)
+
+### Catching them
+
+You catch them with `try` and `except`, naming the specific errors you expect:
 
 ```python
 try:
@@ -339,22 +714,88 @@ except requests.ConnectionError:
     ...  # couldn't connect at all
 ```
 
-- **`requests.Timeout`**: the timeout ran out.
-- **`requests.ConnectionError`**: couldn't connect.
-- To catch either with one `except`, list them in brackets: `except (requests.ConnectionError, requests.Timeout):`
+- **`requests.Timeout`**: the timeout ran out before an answer arrived.
+- **`requests.ConnectionError`**: couldn't connect at all.
+- To catch either with one `except`, list them in brackets: `except (requests.ConnectionError, requests.Timeout):`. The task does that, because both mean the same thing for it: no answer, try later.
 
-Note that an error **status** like 404 is **not** an exception. The request worked, and the server answered "no". If you'd like error statuses to become exceptions too, call **`response.raise_for_status()`**. It raises `requests.HTTPError` for any 4xx or 5xx, and does nothing otherwise. Use it when any error should stop the code. When different errors need different handling, as in the task, check `.status_code` yourself.
+(The `...` is Python's way of writing "nothing here yet". Real code would return something there, or log it.)
+
+### An error status is not an exception
+
+This surprises people: a **404 is not an exception**. The request worked. The server answered, and its answer was "no". `requests` hands you a normal response with `status_code` 404, and it's your code's job to look at it. That's why the task checks `.status_code` after the `try`.
+
+<details>
+<summary>Quick check: `requests.get(url, timeout=5)` gets a 503 answer. Which except block runs?</summary>
+
+Neither. A 503 is an answer, so no exception is raised. The code carries on with a response whose status_code is 503.
+</details>
+
+## raise_for_status(): turning error statuses into exceptions
+
+Sometimes you want **any** error status to stop the code, the way a missing file would. Checking `.status_code` after every call is tedious and easy to forget. So responses have a method that does it for you: **`response.raise_for_status()`**.
+
+- If the status is 4xx or 5xx, it raises **`requests.HTTPError`**.
+- Otherwise it does nothing, and the code carries on.
+
+```python
+try:
+    response = requests.get(BASE + "/status/503", timeout=5)
+    response.raise_for_status()
+    print("Got the data:", response.json())
+except requests.HTTPError as error:
+    print("The API said no:", error)
+    print("Its message:", error.response.json()["error"]["message"])
+```
+
+Real output:
+
+```text
+The API said no: 503 Server Error for url: http://localhost:4314/status/503
+Its message: The server is overloaded or down for maintenance. Try again later.
+```
+
+Line by line:
+
+- `response.raise_for_status()` sees the 503 and raises an HTTPError, so the `print("Got the data:"...)` line never runs.
+- `except requests.HTTPError as error:` catches it. `as error` gives the exception a name, so you can look inside it.
+- `error.response` is the response that caused it, so you can still read the error body.
+
+When should you use it? When any error should simply stop this piece of work, `raise_for_status()` is short and hard to forget. When **different** errors need **different** handling, as in the task (retry a 503, don't retry a 404), check `.status_code` yourself.
+
+<details>
+<summary>Quick check: what does `raise_for_status()` do on a 201 Created?</summary>
+
+Nothing. 201 is a 2xx success, so no exception is raised and the code carries on.
+</details>
 
 ## Retrying sensibly
 
-For retryable errors (429, 500, 502, 503, 504, and no answer), the usual approach is:
+### Which errors are worth retrying
+
+Put everything together, and the **retryable errors** are the ones where the same request might work a little later:
+
+| Retry, after a wait | Don't retry as-is |
+| --- | --- |
+| 429 (too many requests) | 400, 401, 403, 404, 405, 409, 415, 422 |
+| 500, 502, 503, 504 | |
+| No answer: timeouts and connection errors | |
+
+500 is on the left, but only just: it's often a bug, which won't fix itself. A few careful retries are fine. If it keeps failing, stop and tell someone.
+
+### How to retry
 
 1. **Wait** before trying again. If there's a `Retry-After` header, wait that long.
 2. **Wait longer** after each failure, so a struggling server gets breathing room.
-3. **Give up** after a few tries, and report it.
-4. Be careful retrying a **POST**. It isn't idempotent, so if the first attempt actually worked, a retry could create a duplicate.
+3. **Give up** after a few tries, and report it, with the status and the error body.
+4. Be careful retrying a **POST**. It isn't idempotent (from *Designing REST APIs*), so if the first attempt actually worked and only the answer got lost, a retry could create a duplicate.
 
 You'll write the waiting part in *Pagination and rate limits*. Stage 4 covers the rest properly.
+
+<details>
+<summary>Quick check: which of these should a script retry: 404, 422, 503, a timeout?</summary>
+
+The 503 and the timeout. 404 and 422 are about the request itself, so they'd fail the same way again.
+</details>
 
 <ConsultantNote>
 "How does it handle errors?" is one of the most revealing questions about any integration. Scripts that ignore status codes, wait forever with no timeout, or retry everything (including 401s, all night) are extremely common, and they fail silently: orders quietly stop syncing and nobody notices for a week. Good error handling, plus an alert when it gives up, is often the difference between a minor blip and a lost month of data.
@@ -366,10 +807,11 @@ You'll write the waiting part in *Pagination and rate limits*. Stage 4 covers th
 | --- | --- |
 | **Client vs. server errors** | 4xx: fix your request. 5xx: the server's problem, maybe temporary |
 | **401 vs. 403** | Who are you? / You're not allowed |
-| **409 / 422** | Clashes with the current state / the data isn't valid |
-| **502 / 503 / 504** | Bad answer from behind the proxy / overloaded / no answer in time |
-| **Error body** | The JSON details that come with an error status |
+| **400 / 409 / 422** | Can't read it / clashes with the current state / readable, but the data isn't valid |
+| **500 / 502 / 503 / 504** | A crash in the app / bad answer from behind the proxy / overloaded / no answer in time from behind the proxy |
+| **Error body** | The JSON details that come with an error status. Always log it |
 | **Retryable errors** | 429 and 5xx, and no answer at all |
 | **Timeout** | The longest to wait for an answer. Always set one |
 | **requests.Timeout / ConnectionError** | No answer in time / couldn't connect |
-| **raise_for_status()** | Turns a 4xx or 5xx status into an exception |
+| **raise_for_status()** | Turns a 4xx or 5xx status into a requests.HTTPError exception |
+| **`--max-time`, `-S`, `--stderr`** | curl: give up after N seconds / show errors / save errors to a file |

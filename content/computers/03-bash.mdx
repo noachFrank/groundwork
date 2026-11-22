@@ -3,16 +3,16 @@ id: bash-basics
 title: "Bash: the language of servers"
 order: 3
 topic: how-computers-run-software
-minutes: 55
-summary: Most servers run Linux and are controlled with Bash. The commands you need to recognize, how they map to PowerShell, and the ways Bash can bite.
+minutes: 85
+summary: Most servers run Linux and are controlled with Bash. What a server and an operating system are, the commands you need to recognize, how they map to PowerShell, how Linux differs from Windows, and the ways Bash can bite.
 connectivity: offline
 prerequisites:
   - id: the-terminal
     need: essential
-    why: How commands, options and errors work, and what a shell is.
-revision: 2
+    why: How commands, options, errors and shells work.
+revision: 3
 teaches: [server-computer, operating-system, linux, bash, bash-commands, linux-paths, case-sensitive, hidden-files, sudo, rm-no-undo, wildcard, shell-variable, log-file, config-file-intro, fail-stop, ssh]
-uses: [terminal, command, command-parts, shell, path, absolute-path, home-folder, script, comment, read-before-run]
+uses: [terminal, command, command-parts, shell, path, absolute-path, relative-path, home-folder, current-directory, file, folder, file-extension, powershell, practice-folder, reading-errors, ctrl-c, redirect, pipe, script, comment, read-before-run]
 predict:
   id: p1
   type: mcq
@@ -25,6 +25,38 @@ predict:
   answer: 1
   why: Terminals generally have no Recycle Bin. That's why it pays to read a delete command carefully before pressing Enter, on Windows too.
 tasks:
+  - id: linux-differences
+    type: terminal
+    title: See the Linux traps from the Windows side
+    instructions: |
+      You don't have a Linux computer to practise on yet, and that's fine. Each Linux trap in this lesson has a Windows side you can see right now. You'll make a few files, then watch Windows behave differently from Linux, delete with a wildcard, and see a failed `cd` carry on regardless.
+
+      Everything happens inside your practice folder. Do every step in the same PowerShell window.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir bash-lesson; cd bash-lesson
+      - text: "Make four small files. Notice `Logo.txt` has a capital L, and one file is called `.env`, starting with a dot."
+        command: Set-Content Logo.txt "I am the logo"; Set-Content .env "PORT=3000"; Set-Content app.log "Server started"; Set-Content old.log "Old messages"
+      - text: "Case: ask for `logo.txt` with a small l. Windows finds `Logo.txt` anyway, because Windows ignores case. On Linux, this would fail with `No such file or directory`."
+        command: Get-Content logo.txt
+      - text: "Hidden files: list the folder. `.env` is listed like any other file. On Linux, a plain `ls` would hide it, because its name starts with a dot."
+        command: Get-ChildItem
+      - text: "Wildcards: before deleting with `*`, look at what it matches. `*.log` means \"any name ending in .log\". It matches two files, not just the old one."
+        command: Get-ChildItem *.log
+      - text: "Now delete with the same wildcard. The full path makes sure it can only ever delete inside bash-lesson, even if you were somewhere else. Then save the list of what's left, and show it. Both .log files are gone, including app.log, which you might have wanted to keep."
+        command: Remove-Item $HOME\Groundwork-Practice\bash-lesson\*.log; Get-ChildItem | Out-File after-delete.txt; Get-Content after-delete.txt
+      - text: "No undo: open the Recycle Bin. The two .log files aren't there. Deleting from a terminal skips the Recycle Bin, on Windows and on Linux. Close the Recycle Bin window when you've looked."
+        command: explorer.exe shell:RecycleBinFolder
+      - text: "A failed step that carries on: try to go into a folder called `releases`, which doesn't exist, then ask where you are and save it. Read the red error, then the answer: you're still in bash-lesson. The command after the failed `cd` ran anyway, in the old folder. If it had been a delete, it would have deleted here."
+        command: cd releases; Get-Location | Out-File where-am-i.txt; Get-Content where-am-i.txt
+    checks:
+      - path: bash-lesson/after-delete.txt
+        contains: Logo.txt
+        notContains: app.log
+        hint: "Make the four files first, then run the `Remove-Item ...\\*.log; Get-ChildItem | Out-File after-delete.txt` step, inside the bash-lesson folder."
+      - path: bash-lesson/where-am-i.txt
+        contains: bash-lesson
+        hint: "Run the `cd releases; Get-Location | Out-File where-am-i.txt` step while you're in the bash-lesson folder. The red error is expected."
   - id: deploy-script
     type: flaw
     title: The deploy script that deleted the wrong thing
@@ -32,7 +64,7 @@ tasks:
     instructions: |
       A small company uses this Bash script to put a new version of their website live. It worked every day for months. Then one day, after someone tidied up the server's folders, it deleted the home folder of the person who ran it.
 
-      Which line made that possible? (`cd` changes folder, `rm -rf *` deletes everything in the current folder, and `cp -r` copies.)
+      Which line made that possible? Think about the `tidy.sh` example in the Learn section, and the failed `cd` you saw in the first task. (`cd` changes folder, `rm -rf *` deletes everything in the current folder, and `cp -r` copies.)
     code: |
       #!/bin/bash
       # Put the new version of the website live
@@ -45,13 +77,16 @@ tasks:
     flawLines: [5]
     lineNotes:
       "1": This first line just says "run me with Bash". It's normal.
+      "2": A comment, for humans. Bash ignores it.
       "3": Storing the folder in a variable is good practice.
       "4": This only prints a message.
-      "6": This line does the damage, but it's only dangerous because of where it runs. What decides which folder it's in?
+      "6": This line does the damage, but it's only dangerous because of where it runs. Which line decides which folder it's in, and what happens if that line fails?
       "7": Copying the new files in is the point of the script.
       "8": This prints "Deployed!" even when things went wrong, which is misleading, but it's not what deleted the files.
     explanation: |
       If the `releases` folder no longer exists, `cd` fails, prints an error, and **the script carries on anyway**, still in whatever folder it started in. Usually that's the user's home folder. Then `rm -rf *` deletes everything there.
+
+      Line 6 does the deleting, but line 6 is only wrong because line 5 was allowed to fail silently. The bug is trusting `cd` to work.
 
       The fix is to stop if `cd` fails: `cd "$APP_DIR/releases" || exit 1`. Many scripts also start with `set -e`, which stops the script at the first failed command. Putting the path in quotes protects against spaces, too.
 
@@ -61,7 +96,7 @@ tasks:
     title: Reading a server's instructions
     instructions: A client sends you instructions their old developer left. Work out what each line does.
     scenario: |
-      The note says: "To check the website on the server, log in, then run: `cd /var/www/shop`, `ls -la`, `cat config.yml`, and `tail -f logs/app.log`. Never run anything with sudo unless you know what it does."
+      The note says: "To check the website on the server, log in with `ssh deploy@shop-server`, then run: `cd /var/www/shop`, `ls -la`, `cat config.yml`, and `tail -f logs/app.log`. Never run anything with sudo unless you know what it does."
     questions:
       - prompt: What does `ls -la` do?
         choices:
@@ -103,7 +138,7 @@ recall:
     why: "`ls` lists files. (PowerShell also accepts `ls`, as a short name.)"
   - id: r2
     type: short
-    prompt: Which Bash command shows the contents of a file?
+    prompt: 'Which Bash command shows the contents of a file, like PowerShell''s Get-Content?'
     accept: ['\bcat\b', '\bless\b', '\bmore\b', '\bhead\b', '\btail\b']
     answerText: cat (or less, head, tail)
   - id: r3
@@ -115,20 +150,117 @@ recall:
   - id: r4
     type: self
     prompt: Why should a script stop when a step like `cd` fails?
-    modelAnswer: Because later steps assume the earlier ones worked. If cd fails, the script is in the wrong folder, and a later command like a delete then acts on the wrong files.
+    modelAnswer: Because later steps assume the earlier ones worked. If cd fails, the script is still in the wrong folder, and a later command like a delete then acts on the wrong files.
+  - id: r5
+    type: mcq
+    prompt: What is a server?
+    options:
+      - A very fast laptop
+      - A computer whose job is to provide something, like a website, to other computers, usually around the clock
+      - A program that only runs on Windows
+      - The internet itself
+    answer: 1
+    why: Servers usually sit in data centers with no screen, and people control them remotely by typing commands.
+  - id: r6
+    type: mcq
+    prompt: Which of these is an operating system?
+    options: [Bash, Linux, Chrome, PowerShell]
+    answer: 1
+    why: Linux, like Windows and macOS, is the main program that runs a computer. Bash and PowerShell are shells, programs that run on top of it.
+  - id: r7
+    type: mcq
+    prompt: 'Which is a Linux path?'
+    options: ['C:\var\www\shop', '/var/www/shop', 'var:\www\shop', '\\var\www\shop']
+    answer: 1
+    why: Linux paths use forward slashes and have no drive letter. Everything starts from / (the root).
+  - id: r8
+    type: mcq
+    prompt: You run `ls` in a project folder on a server, and don't see the `.env` file you know is there. Why?
+    options:
+      - It was deleted
+      - Files starting with a dot are hidden. `ls -a` shows them
+      - ls only shows folders
+      - .env files only exist on Windows
+    answer: 1
+    why: On Linux, a name starting with a dot means "hidden". Many settings files are named this way.
+  - id: r9
+    type: mcq
+    prompt: 'Before running `rm *.log`, what''s a safe way to check what it would delete?'
+    options:
+      - There isn't one
+      - Run `ls *.log` first. It uses the same wildcard but only lists
+      - Run it twice
+      - Add sudo
+    answer: 1
+    why: The wildcard means the same in any command. Swapping rm for ls (or echo) shows exactly what would be deleted, without deleting it.
+  - id: r10
+    type: mcq
+    prompt: 'A script has `NAME = shop` and Bash says "NAME: command not found". Why?'
+    options:
+      - NAME is a reserved word
+      - Bash variables need no spaces around the =. With spaces, Bash thinks NAME is a command
+      - Variables must be lower case
+      - The script needs sudo
+    answer: 1
+    why: '`NAME=shop` sets a variable. `NAME = shop` tries to run a command called NAME.'
+  - id: r11
+    type: mcq
+    prompt: Something on the server broke at 9:16 this morning. Where's the first place to look?
+    options:
+      - The program's log file
+      - The Recycle Bin
+      - The config file
+      - The ssh command
+    answer: 0
+    why: Programs write what they're doing, including errors, with times, into log files. `tail` shows the newest lines.
+  - id: r12
+    type: mcq
+    prompt: What does `ssh deploy@shop-server` do?
+    options:
+      - Deletes the server
+      - Connects your terminal to the computer called shop-server, as the user deploy, so what you type runs there
+      - Downloads the website
+      - Makes you an administrator
+    answer: 1
+    why: After ssh connects, the prompt changes to the server's, and every command runs on the server, not your laptop.
+  - id: r13
+    type: mcq
+    prompt: 'What is a config file?'
+    options:
+      - A log of errors
+      - A file holding a program's settings, like which port to use or what the shop is called
+      - A deleted file
+      - A Bash script
+    answer: 1
+    why: Programs read their config file when they start. Change the file, restart the program, and its behavior changes.
 cards:
   - id: bash-cmds
     front: "Bash: list files, change folder, where am I, show a file, delete?"
     back: "`ls`, `cd`, `pwd`, `cat`, `rm`. Add `-r` to rm for folders, and be careful."
   - id: sudo
     front: What does `sudo` do?
-    back: Runs a command as the superuser (administrator). Needed sometimes, dangerous always.
+    back: Runs a command as the superuser (administrator, called root). Needed sometimes, dangerous always. It asks for your password first.
   - id: case-sensitive
     front: What's different about file names on Linux?
     back: They're case-sensitive. Paths use forward slashes `/`, and there's no drive letter. Everything starts from `/`.
   - id: fail-stop
     front: How do you stop a Bash script when a step fails?
-    back: "`set -e` at the top, or `command || exit 1` after a risky step."
+    back: "`set -e` at the top, or `command || exit 1` after a risky step. Without either, Bash prints the error and carries on."
+  - id: server-os
+    front: What's a server, and what's an operating system?
+    back: A server is a computer that provides something to other computers, around the clock. An operating system (Windows, macOS, Linux) is the main program that runs a computer. Most servers run Linux.
+  - id: hidden-wildcard
+    front: What do a leading dot and `*` mean on Linux?
+    back: "A name starting with a dot (`.env`) is hidden from plain `ls`. `*` matches any letters, so `rm *` means everything in the current folder."
+  - id: shell-var
+    front: How do you set and use a variable in Bash?
+    back: "`NAME=value` with no spaces around the =, then `$NAME` to use it. A misspelled variable is silently empty."
+  - id: logs-config
+    front: What's a log file, and what's a config file?
+    back: A log is where a program writes down what it's doing and what went wrong, with times. A config file holds its settings. `tail -f` watches a log live.
+  - id: ssh
+    front: What does `ssh user@server` do?
+    back: Connects your terminal to another computer over the network. Until you type exit, everything you type runs on that computer.
 testOut:
   - id: t1
     type: mcq
@@ -155,34 +287,127 @@ docs:
     url: https://www.gnu.org/software/bash/manual/bash.html
   - title: "Ubuntu: The Linux command line for beginners"
     url: https://ubuntu.com/tutorials/command-line-for-beginners
+  - title: "Microsoft: OpenSSH for Windows overview"
+    url: https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_overview
 videos: []
 ---
 
 ## In this lesson
 
 - What a **server** and an **operating system** are, and why most servers run **Linux**.
+- How you reach a server's **Bash** prompt, with `ssh`, and how to read that prompt.
 - The Bash commands you'll see most, side by side with the PowerShell ones you know.
-- How Linux is different from Windows, in ways that cause real bugs.
+- How Linux is different from Windows: paths, capital letters, hidden files, and the administrator account.
+- Deleting with no undo, and the `*` wildcard.
+- Variables, log files and config files, the things you'll meet on every server.
 - How to read a short Bash script, and the one question that catches its most dangerous mistakes.
 
-You don't need to master Bash now. The goal is to **recognize** the common commands and know where the dangers are.
+You don't need to master Bash now. The goal is to **recognize** the common commands and know where the dangers are. You won't type Bash in this lesson's task, because you don't have a Linux computer yet. Instead, you'll see each Linux trap from the Windows side, where you can try it safely.
 
-## Servers and operating systems
+## Servers
 
-Two words first, because the rest of the lesson depends on them.
+### The problem servers solve
 
-A **server** is a computer whose job is to provide something to other computers, usually all day and all night. When you open a website, your browser asks a server somewhere for the page, and the server sends it back. Servers are usually kept in big buildings called data centers, with no screen or keyboard attached. People control them remotely, by typing commands.
+When you open a shop's website, the page has to come from somewhere. It can't come from the shop owner's laptop: that gets switched off at night, carried around, and closed when the battery dies. The website needs a computer that's always on, always connected, and doing nothing else.
 
-An **operating system** is the main program that runs a computer: it starts when the computer turns on, manages files and memory, and lets other programs run. Windows is an operating system. So is macOS on Macs, Android on most phones, and **Linux**.
+That's a **server**: a computer whose job is to provide something to other computers, usually all day and all night. When you open a website, your browser asks a server somewhere for the page, and the server sends it back. Email, online games and the apps on your phone all talk to servers too.
 
-**Linux** is a free operating system that runs most of the world's servers. It's popular because it's free, stable, and easy to control entirely by typing. Linux servers are controlled through a shell called **Bash**. Macs use a very similar shell called zsh.
+### What a server looks like
 
-So documentation, tutorials and AI answers are full of Bash commands, and sooner or later a client will ask you to look at a Linux server.
+Mostly, a server is an ordinary computer with the screen, keyboard and mouse taken away. Servers are kept in big buildings called **data centers**, in rows of tall metal racks, with good power and fast internet. Nobody sits in front of them.
+
+So people control them **remotely**, from their own laptop, by typing commands. That's why the terminal matters so much: on a server, typing is often the **only** way in.
+
+<details>
+<summary>Quick check: a shop's website is "down". Is it the shop owner's laptop that's broken?</summary>
+
+Almost certainly not. The website lives on a server somewhere else. The owner's laptop is just one of many computers that visit it.
+</details>
+
+## Operating systems and Linux
+
+### What an operating system is
+
+An **operating system** is the main program that runs a computer. It starts when the computer turns on, and everything else runs on top of it. It:
+
+- Keeps track of files and folders on the disk.
+- Shares out the computer's memory and processor between the programs that are running.
+- Lets programs talk to the screen, keyboard, network and so on.
+
+Windows is an operating system. So is macOS on Macs, Android on most phones, and **Linux**.
+
+Programs are made for a particular operating system. A Windows program, a `.exe`, won't run on a Mac. That's why "what does it run on?" is always worth asking.
+
+### Why most servers run Linux
+
+**Linux** is a free operating system that runs most of the world's servers. It's popular for servers because:
+
+- **It's free.** A company running a thousand servers pays nothing for the operating system.
+- **It's stable.** Linux servers often run for months without a restart.
+- **It can be controlled entirely by typing.** It doesn't need a screen or mouse at all, which suits a computer nobody sits in front of.
+
+So documentation, tutorials and AI answers are full of Linux commands, and sooner or later a client will ask you to look at a Linux server.
 
 <details>
 <summary>Quick check: is Linux a program you run on Windows, or an operating system?</summary>
 
 An operating system, like Windows. It's what runs most servers. (There are ways to run Linux programs on Windows too, but Linux itself is an operating system.)
+</details>
+
+## Bash, and getting to it with ssh
+
+### Bash is Linux's shell
+
+In the last lesson you met **shells**: the programs that read your commands. On Linux, the usual shell is **Bash**. It plays the same part PowerShell plays on your laptop. (Macs use a very similar shell called zsh. Almost everything in this lesson works there too.)
+
+A Bash prompt looks like this:
+
+```text
+sam@shop-server:~$
+```
+
+Read it left to right:
+
+| Part | Means |
+| --- | --- |
+| `sam` | You're logged in as the user sam. |
+| `@shop-server` | On the computer called shop-server. |
+| `:~` | In this folder. `~` is your home folder. |
+| `$` | "Ready for a command", like PowerShell's `>`. |
+
+The prompt tells you **which computer** you're typing on. That matters, because it's easy to forget.
+
+### ssh: a terminal on another computer
+
+How do you get a Bash prompt on a server in a data center? With **ssh**, which connects your terminal to another computer over the network. Windows has it built in, so it works from PowerShell:
+
+```powershell
+ssh sam@shop-server
+```
+
+| Part | Means |
+| --- | --- |
+| `ssh` | The program that makes the connection. (Short for "secure shell": everything sent is scrambled so nobody in between can read it.) |
+| `sam` | The user name to log in as, on the server. |
+| `@shop-server` | The server's name or address. |
+
+What happens next:
+
+1. ssh asks for sam's password on the server (or uses a key file instead, which you'll meet much later).
+2. The prompt changes from `PS C:\Users\sam>` to `sam@shop-server:~$`.
+3. From then on, **every command you type runs on the server**, not on your laptop. Delete a file now, and it's deleted on the server.
+4. `exit` closes the connection, and you're back at your own PowerShell prompt.
+
+If the server can't be reached, ssh says so. Here's the real message when nothing answers:
+
+```text
+ssh: connect to host shop-server port 22: Connection refused
+```
+
+<details>
+<summary>Quick check: you've been working over ssh for an hour. You type `rm notes.txt`. Which computer loses the file?</summary>
+
+The server. Until you type exit, everything you type runs there. Check the prompt if you're ever unsure which computer you're on.
 </details>
 
 ## PowerShell and Bash side by side
@@ -202,62 +427,254 @@ Bash commands are short, often just two or three letters. Here they are next to 
 | Print a message | `Write-Host "hi"` | `echo "hi"` |
 | Show the end of a file, and keep watching it | `Get-Content log -Wait` | `tail -f log` |
 
-Bash options work the same way you've seen. Several single-letter options can be squashed together, so `ls -la` means `ls -l -a`: `-l` for the long, detailed listing and `-a` for all files, including hidden ones.
+Bash options work the same way you've seen, with a dash. Several single-letter options can be squashed together, so `ls -la` means `ls -l -a`: `-l` for the long, detailed listing and `-a` for all files, including hidden ones.
+
+### What they print
+
+Here's a real Bash session in a small project folder, `shop`. First, plain `ls` and `cat`:
+
+```text
+sam@shop-server:~/shop$ ls
+config.yml  logs
+sam@shop-server:~/shop$ cat config.yml
+name: shop
+```
+
+`ls` just prints names. `cat` prints what's inside a file, here a one-line settings file.
+
+Now `ls -la`, the version you'll see most in instructions:
+
+```text
+sam@shop-server:~/shop$ ls -la
+total 2
+drwxr-xr-x 1 sam sam  0 Nov 22 17:56 .
+drwxr-xr-x 1 sam sam  0 Nov 22 17:56 ..
+-rw-r--r-- 1 sam sam 10 Nov 22 17:56 .env
+-rw-r--r-- 1 sam sam 11 Nov 22 17:56 config.yml
+drwxr-xr-x 1 sam sam  0 Nov 22 17:56 logs
+```
+
+Each line is one file or folder. You only need three parts of it:
+
+- **The first letter**: `d` means a folder (directory). `-` means an ordinary file.
+- **The number before the date**: the size, in bytes (characters, roughly). `.env` is 10 bytes.
+- **The name**, at the end. Notice `.env` and the `.` and `..` you know from paths. Plain `ls` didn't show them. More on that below.
+
+The `rwx` letters say who's allowed to read, write and run each file. The two `sam`s say who owns it. You can ignore both for now.
+
+<details>
+<summary>Quick check: in `ls -la` output, how do you tell a folder from a file?</summary>
+
+The first character of the line. `d` is a folder, `-` is a file.
+</details>
 
 ## What's different on Linux
 
 ### Paths
 
-- Linux uses **forward slashes**, and has **no drive letters**. Everything starts from `/`, called the **root**. A path looks like `/var/www/shop`.
-- Your home folder is usually `/home/your-name`, and `~` is the shortcut for it, just like in PowerShell.
+The idea of a path is the same as on Windows. The way it's written is different:
+
+| | Windows | Linux |
+| --- | --- | --- |
+| Separator | Backslash `\` | Forward slash `/` |
+| Where it starts | A drive letter: `C:\` | The **root**, `/`. There are no drive letters. |
+| A website's files | `C:\inetpub\shop` | `/var/www/shop` |
+| Your home folder | `C:\Users\sam` | `/home/sam` |
+| Shortcut for home | `~` or `$HOME` | `~` |
+
+So `/var/www/shop` reads: "start at the root, go into var, then www, then shop". It's an absolute path, because it starts from `/`. A path without the leading slash, like `logs/app.log`, is relative, starting from the current folder, just as on Windows. `.` and `..` mean the same as before.
+
+<details>
+<summary>Quick check: is `logs/app.log` an absolute or a relative path on Linux?</summary>
+
+Relative. It doesn't start with `/`, so it starts from whatever folder you're in.
+</details>
 
 ### Case matters
 
-On Linux, `Logo.png` and `logo.png` are **two different files**. Windows treats them as the same file.
+On Linux, `Logo.png` and `logo.png` are **two different files**. A name is **case-sensitive**: capital and small letters count as different. Windows ignores case, and treats them as the same file.
 
-This causes a classic bug. A website works perfectly on a developer's Windows laptop, where the code asks for `Logo.png` but the file is called `logo.png`. Windows doesn't care. Then it goes on a Linux server, and the image is suddenly "not found".
+You'll see this in the task. On Windows, asking for `logo.txt` finds `Logo.txt`. On Linux, the same request fails:
+
+```text
+sam@shop-server:~$ cat logo.txt
+cat: logo.txt: No such file or directory
+```
+
+This causes a classic bug. A website works perfectly on a developer's Windows laptop, where the code asks for `Logo.png` but the file is called `logo.png`. Windows doesn't care. Then it goes on a Linux server, and the image is suddenly "not found". Nobody changed anything, and it's broken. Now you'll know where to look.
+
+<details>
+<summary>Quick check: the error says "No such file or directory", but you can see the file in the folder. What do you check first?</summary>
+
+The capital letters, letter by letter. On Linux, `Report.pdf` and `report.pdf` are different names.
+</details>
 
 ### Hidden files
 
-Files whose names start with a dot, like `.env` or `.git`, are **hidden** on Linux. Plain `ls` doesn't show them. `ls -a` does. Many important settings files are hidden like this.
+On Linux, any file or folder whose name starts with a dot, like `.env` or `.git`, is **hidden**. Plain `ls` leaves it out. `ls -a` shows it:
 
-### Scripts
+```text
+sam@shop-server:~/shop$ ls
+config.yml  logs
+sam@shop-server:~/shop$ ls -a
+.  ..  .env  config.yml  logs
+```
 
-Bash scripts usually end in `.sh`. Their first line often looks like this:
+Same folder, two different answers. The dot isn't about secrecy. It just keeps settings files out of the way in everyday listings. But many important files are named like this, so when something "isn't there", try `ls -a`.
+
+Windows doesn't work this way. In the task, `.env` shows up in an ordinary `Get-ChildItem` listing. (Windows has its own "hidden" setting, but it has nothing to do with dots.)
+
+### sudo and root
+
+Linux has one all-powerful account, called **root**. Root can read, change or delete anything on the computer, including the files Linux itself needs to run. Ordinary users like sam can't, which protects the system from mistakes and from harmful programs.
+
+Some jobs genuinely need that power, such as installing software for the whole server. For those, you put **`sudo`** in front of a command. It means "do this as root". Linux asks for your own password first, as a moment to think:
+
+```text
+sam@shop-server:~$ sudo apt install nginx
+[sudo] password for sam:
+```
+
+(`apt install` installs software on many Linux servers. You don't need to know it yet.)
+
+Without sudo, the same kind of command is refused, with a message ending in `Permission denied`. That refusal is the safety net doing its job. With sudo, there is no safety net: a mistake can damage the whole server. So any command starting with `sudo` deserves a second look, and "just add sudo" is never a fix you should accept without knowing why it was refused.
+
+<details>
+<summary>Quick check: a tutorial's command fails with "Permission denied", and someone tells you to put sudo in front. What should you think about first?</summary>
+
+Why it was refused, and what exactly the command will do with full power. sudo may be the right answer, but it removes every protection, so read the command carefully first.
+</details>
+
+## Deleting with no undo
+
+### The problem
+
+On your laptop, deleting a file with the mouse moves it to the Recycle Bin, and you can get it back. That safety net comes from File Explorer, not from the disk. Terminals don't use it.
+
+`rm` deletes immediately. There's no Recycle Bin and no undo. Unless there's a backup, the file is gone. The same is true of `Remove-Item` in PowerShell: in the task, you'll delete two files and then open the Recycle Bin to see they're not there.
+
+<Callout kind="warn" title="No Recycle Bin">
+`rm -rf folder` deletes a folder and everything in it: `-r` means "and everything inside" (recursive) and `-f` means "don't ask, just do it" (force). It asks for no confirmation. Read any delete command twice before pressing Enter.
+</Callout>
+
+### The wildcard `*`
+
+A **wildcard** is a symbol that stands for "any letters". The main one is `*`:
+
+| Pattern | Matches |
+| --- | --- |
+| `*` | Everything in the current folder |
+| `*.log` | Every name ending in `.log` |
+| `report*` | Every name starting with `report` |
+
+You met it in the last lesson, in `Get-Command *-Item`. In a list command it's handy. In a delete command it's dangerous, because it matches whatever is there, including things you forgot about. `rm -rf *` deletes everything in the **current** folder, so it's only safe if you're completely sure which folder that is.
+
+The safe habit: **look before you delete**. The wildcard means the same in any command, so swap the delete for a list first. Here's what `*` matched in the shop folder:
+
+```text
+sam@shop-server:~/shop$ echo *
+config.yml logs
+sam@shop-server:~/shop$ ls *.yml
+config.yml
+```
+
+If that's what you meant to delete, then run the `rm`. In the task you'll do exactly this on Windows: list `*.log`, see it matches two files, not one, then delete.
+
+<details>
+<summary>Quick check: you're about to run `rm *.txt`. What do you run first?</summary>
+
+`ls *.txt`, to see exactly which files it matches. And `pwd`, to check which folder you're in.
+</details>
+
+## Variables
+
+### The problem
+
+A script might use the same folder name ten times: `/var/www/shop`, over and over. If the folder moves, you have to change it in ten places, and missing one breaks the script.
+
+### How they work
+
+A **variable** is a name that stores a value, so you write the value once and use it many times. In Bash you set one with `NAME=value`, and use it by putting `$` in front of the name:
+
+```text
+sam@shop-server:~$ APP_DIR=/var/www/shop
+sam@shop-server:~$ echo "Deploying to $APP_DIR"
+Deploying to /var/www/shop
+```
+
+Bash swapped `$APP_DIR` for its value before running `echo`. The same works anywhere in a command, so `cd $APP_DIR/releases` goes into `/var/www/shop/releases`.
+
+### Two ways it goes wrong
+
+**Spaces around the `=`.** Bash is strict here:
+
+```text
+sam@shop-server:~$ APP_DIR = /var/www/shop
+APP_DIR: command not found
+```
+
+With spaces, Bash reads `APP_DIR` as the name of a command to run, with `=` and the path as its arguments. There's no command called APP_DIR, so it fails.
+
+**A misspelled name.** This one is worse, because there's no error at all:
+
+```text
+sam@shop-server:~$ echo "Deploying to $APP_DR"
+Deploying to
+```
+
+`APP_DR` was never set, so Bash quietly uses nothing. A script that then runs `cd $APP_DR/releases` really runs `cd /releases`, a completely different folder. Remember this one: you'll see the same trap in PowerShell later in the course.
+
+<details>
+<summary>Quick check: what does `echo $NAME` print if NAME was never set?</summary>
+
+Nothing: an empty line. No error. That's why a typo in a variable name is so easy to miss.
+</details>
+
+## When a step fails
+
+### Bash carries on
+
+This is the most important part of reading a script. A **script** is a list of commands saved in a file, run from top to bottom, from *When AI is confidently wrong*. Bash scripts usually end in `.sh`, and their first line often looks like this:
 
 ```bash
 #!/bin/bash
 ```
 
-That line tells Linux "run this file with Bash". After that, Bash comments start with `#`, the same as in the PowerShell script you saw in *When AI is confidently wrong*.
+That line tells Linux "run this file with Bash". After it, lines starting with `#` are comments, for humans.
 
-### sudo
+By default, **if a command in a Bash script fails, Bash prints an error and carries straight on with the next line**. It doesn't stop.
 
-`sudo` in front of a command runs it as the all-powerful administrator account, called **root**. Some jobs need it, like installing software. But root can change or delete anything, so a mistake made with sudo can damage the whole server. Any command starting with `sudo` deserves a second look.
-
-## Deleting with no undo
-
-<Callout kind="warn" title="No Recycle Bin">
-`rm` deletes immediately. There's no Recycle Bin and no undo. `rm -rf folder` deletes a folder and everything in it: `-r` means "and everything inside" (recursive) and `-f` means "don't ask, just do it" (force). Read any delete command twice.
-</Callout>
-
-Be especially wary of `*`, called a **wildcard**. It means "everything here". `rm -rf *` deletes everything in the **current** folder. That's only safe if you're completely sure which folder that is.
-
-## Reading a Bash script
-
-In the task you'll read a short script that puts a new version of a website live. Two more pieces of Bash will help.
-
-**Variables.** A **variable** is a name that stores a value, so you can write the value once and use it many times. In Bash you set one with `NAME=value`, no spaces around the `=`, and use it by putting `$` in front:
+Here's a real example. This harmless script, `tidy.sh`, is meant to go into a folder and report where it is:
 
 ```bash
+#!/bin/bash
 APP_DIR=/var/www/shop
-echo "Deploying to $APP_DIR"     # prints: Deploying to /var/www/shop
-cd $APP_DIR/releases             # goes into /var/www/shop/releases
+echo "Going to $APP_DIR/releases"
+cd $APP_DIR/releases
+echo "Now in: $(pwd)"
+echo "Finished!"
 ```
 
-**What happens when a step fails.** This is the important part. By default, if a command in a Bash script fails, Bash prints an error and **carries straight on** with the next line. It doesn't stop.
+(`$(pwd)` means "put the output of pwd here".) The `releases` folder doesn't exist. Here's what running it prints:
 
-That's fine for harmless commands, and dangerous for scripts where later steps depend on earlier ones. Imagine a script that goes into a folder with `cd`, then deletes everything there. If the `cd` fails, the script is still in whatever folder it started in, and the delete happens **there**.
+```text
+sam@shop-server:~$ bash tidy.sh
+Going to /var/www/shop/releases
+tidy.sh: line 4: cd: /var/www/shop/releases: No such file or directory
+Now in: /home/sam
+Finished!
+```
+
+Read it line by line:
+
+1. The first `echo` runs.
+2. The error: `tidy.sh: line 4:` says which file and line, `cd:` which command, then the problem.
+3. **The script carried on anyway.** It's still in `/home/sam`, where it started, not in `releases`.
+4. It even says "Finished!", as if all was well.
+
+Now imagine line 5 said `rm -rf *` instead of `echo`. It would have deleted everything in `/home/sam`. In the task, you'll see PowerShell behave the same way: a failed `cd`, then the next command running in the old folder.
+
+### Making a script stop
 
 Two common ways to make a script stop instead:
 
@@ -266,26 +683,67 @@ set -e                    # at the top: stop at the first command that fails
 cd "$APP_DIR" || exit 1   # after one risky step: "or else, stop"
 ```
 
-`||` means "if the command on the left failed, run the one on the right". `exit 1` ends the script and reports failure.
+- `set -e` changes Bash's behavior for the whole script.
+- `||` means "if the command on the left failed, run the one on the right". `exit 1` ends the script and reports failure.
+
+Here's the same script with `set -e` added as its second line:
+
+```text
+sam@shop-server:~$ bash tidy-safe.sh
+Going to /var/www/shop/releases
+tidy-safe.sh: line 5: cd: /var/www/shop/releases: No such file or directory
+```
+
+It stopped at the failed `cd`. No "Now in", no "Finished!", and nothing after the failure ran.
 
 The question that catches most script bugs, in any language: **"what happens if this step fails?"**
 
 <details>
 <summary>Quick check: a script runs `cd /var/www/site`, then `rm -rf *`. The folder doesn't exist. What gets deleted?</summary>
 
-Everything in whatever folder the script was already in, because `cd` failed and the script carried on.
+Everything in whatever folder the script was already in, because `cd` failed and the script carried on. The `rm` line looks guilty, but the real bug is that nothing stopped the script when `cd` failed.
 </details>
 
 ## Logs and settings files
 
-Two kinds of file you'll meet on every server:
+Two kinds of file you'll meet on every server.
 
-- A **log file** is a file where a program writes down what it's doing as it runs: each request, each warning, each error, usually with a time. When something breaks, the log is the first place to look. `tail -f app.log` shows the newest lines and keeps showing new ones as they arrive. Press **Ctrl+C** to stop watching.
-- A **config file** (configuration file) holds a program's settings, like which port to use or where its data is. They often end in `.yml`, `.json`, `.ini` or `.conf`. You'll learn to read these formats later in this module.
+### Log files
+
+A server runs with nobody watching. When something goes wrong at 3 in the morning, how does anyone find out what happened? The program writes it down as it goes.
+
+A **log file** is a file where a program writes down what it's doing as it runs: each request, each warning, each error, usually with a date and time. Here are the last two lines of a shop's log, shown with `tail`:
+
+```text
+sam@shop-server:~/shop$ tail -n 2 logs/app.log
+2026-11-22 09:15:40 INFO  GET /products 200
+2026-11-22 09:16:03 ERROR Could not connect to the database
+```
+
+Each line is one event: when, how serious (`INFO` is routine, `ERROR` means something failed), and what. The second line tells you exactly what broke, and when.
+
+- `tail -n 2 file` shows the last 2 lines. Plain `tail` shows the last 10. The newest events are at the bottom, so that's usually where you want to look.
+- `tail -f file` shows the newest lines and then **keeps watching**, printing new lines as the program writes them. It never stops by itself. Press **Ctrl+C** to stop watching.
+
+When something breaks, the log is the first place to look.
+
+### Config files
+
+A program needs settings: which port to listen on, what the shop is called, where its data lives. These could be written into the program's code, but then changing one would mean changing the code.
+
+So programs keep them in a **config file** (short for configuration file), a file holding a program's settings. The program reads it when it starts. Change the file and restart the program, and its behavior changes, without touching the code. The tiny `config.yml` above, with `name: shop`, is one.
+
+Config files often end in `.yml`, `.json`, `.ini` or `.conf`, and many have names starting with a dot, so they're hidden. You'll learn to read these formats properly in *Settings files: JSON, YAML and .env*.
+
+<details>
+<summary>Quick check: the shop's website shows the wrong shop name. Is that more likely a log file problem or a config file problem?</summary>
+
+A config file problem. The name is a setting. The log would tell you what the program did, but the config file is where the name comes from.
+</details>
 
 ## Where you'll use Bash
 
-- **Logging in to a server.** `ssh user@server` connects you to another computer over the network and gives you a Bash prompt on it. Whatever you type then runs on the server, not your laptop.
+- **Logging in to a server**, with `ssh`, as above.
 - **Git Bash.** It comes with Git, which you'll install in the Git module, and gives you Bash on your own Windows laptop.
 - **Automated jobs.** Services that build and publish code automatically mostly run Bash scripts.
 
@@ -298,15 +756,19 @@ When you audit a client's setup, deploy scripts are worth reading. Scripts that 
 | Word | Meaning |
 | --- | --- |
 | **Server** | A computer that provides something, like a website, to other computers, usually around the clock |
+| **Data center** | A building full of servers |
 | **Operating system** | The main program that runs a computer: Windows, macOS, Linux |
 | **Linux** | A free operating system that runs most servers |
 | **Bash** | The shell used on Linux. Mac's zsh is very similar. |
+| **ssh** | Connects your terminal to another computer over the network |
+| **`ls`, `cd`, `pwd`, `cat`, `cp`, `mv`, `rm`, `echo`** | Bash's list, change folder, where am I, show file, copy, move, delete, print |
 | **Root (`/`)** | The top of the folder tree on Linux. Also the name of the administrator account. |
 | **Case-sensitive** | Treating capital and small letters as different. Linux file names are. |
-| **Hidden file** | On Linux, a file whose name starts with a dot |
-| **sudo** | Runs a command as the administrator. Powerful and risky. |
-| **Wildcard `*`** | Means "everything" in a command |
+| **Hidden file** | On Linux, a file whose name starts with a dot. `ls -a` shows it. |
+| **sudo** | Runs a command as root, the administrator. Powerful and risky. |
+| **Wildcard `*`** | Means "any letters" in a name. On its own, everything in the folder. |
 | **Variable** | A name that stores a value. In Bash: `NAME=value`, used as `$NAME`. |
-| **Log file** | A file where a program writes down what it's doing |
+| **`set -e`, `\|\| exit 1`** | Ways to make a Bash script stop when a step fails |
+| **Log file** | A file where a program writes down what it's doing, including errors |
+| **`tail -f`** | Shows the end of a file and keeps watching it. Ctrl+C stops it. |
 | **Config file** | A file holding a program's settings |
-| **ssh** | Connects to another computer's terminal over the network |

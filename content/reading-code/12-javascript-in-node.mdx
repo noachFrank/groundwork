@@ -3,7 +3,7 @@ id: javascript-in-node
 title: "JavaScript outside the browser: Node, files and async"
 order: 12
 topic: reading-code
-minutes: 65
+minutes: 90
 summary: Run JavaScript from the terminal with Node, read an API, write a file, and understand async and await, the reason JavaScript code looks the way it does.
 connectivity: offline
 prerequisites:
@@ -19,9 +19,12 @@ prerequisites:
   - id: python-dicts-data
     need: helpful
     why: What an API is, and reading JSON data.
-revision: 2
+  - id: errors-and-tracebacks
+    need: helpful
+    why: Reading Python tracebacks, which Node's stack traces resemble.
+revision: 3
 teaches: [browser-vs-node, devtools-console, node-require, fs-module, fetch-fn, async-code, promise, await-keyword, async-function, response-json, stack-trace, econnrefused, set-content-lines]
-uses: [nodejs, javascript-lang, browser, browser-runs-js, console-log, js-function, const-let, js-object, js-dot-access, js-array, reduce-method, arrow-function, template-literal, api-intro, json, request-response, server-program, port, localhost, ip-127, curl, path-variable, terminal, powershell, ps-replace, pipe, practice-folder, traceback, import-module, file-write, error-message]
+uses: [nodejs, javascript-lang, browser, browser-runs-js, console-log, js-function, const-let, js-object, js-dot-access, js-array, reduce-method, arrow-function, template-literal, api-intro, json, json-loads, request-response, server-program, port, localhost, ip-127, curl, path-variable, terminal, powershell, ps-replace, pipe, practice-folder, traceback, read-bottom-up, import-module, file-write, error-message, node-modules]
 predict:
   id: p1
   type: mcq
@@ -38,28 +41,31 @@ tasks:
     type: terminal
     title: A Node script that reads an API and writes a report
     instructions: |
-      You'll use: `require`, `fetch`, `async` and `await`, and reading a stack trace, all from this lesson, plus `reduce` from the last one.
+      You'll use: `require` and `fs`, `fetch`, `async` and `await`, `response.json()`, reading a stack trace, and writing several lines with `Set-Content`, all from this lesson, plus `reduce` from *JavaScript arrays*.
 
       You'll write a real JavaScript program, run it with Node, and have it talk to a practice API: a small server that Groundwork runs on port 4314 and that answers with JSON. Keep Groundwork open.
 
-      The `Set-Content` step writes several lines at once: each piece in quotes, separated by commas, becomes one line of the file.
+      Then you'll break it twice on purpose, so you've seen the two errors you'll meet most with code like this.
     steps:
-      - text: Open PowerShell, go to your practice folder, make a folder for this lesson, and put Groundwork's Node on PATH.
+      - text: Open PowerShell, go to your practice folder, make a folder for this lesson, and put Groundwork's Node on PATH for this window.
         command: cd $HOME\Groundwork-Practice; mkdir node-lesson; cd node-lesson; $env:PATH = "{{nodeDir}};" + $env:PATH
-      - text: Look at what the practice API returns, a list of orders in JSON.
+      - text: Look at what the practice API returns, a list of orders in JSON. This is exactly what your script will receive.
         command: curl.exe http://localhost:4314/orders
-      - text: Write the script. It fetches the orders, adds up their totals, prints a summary, and writes a report file.
+      - text: "Write the script. Each piece in single quotes, separated by commas, becomes one line of `report.js`. Copy the whole command: it's one long line."
         command: |-
           Set-Content report.js 'const fs = require("fs");', '', 'async function main() {', '  const response = await fetch("http://localhost:4314/orders");', '  const orders = await response.json();', '  const total = orders.reduce((sum, order) => sum + order.total, 0);', '  console.log("Orders:", orders.length, "Total:", total);', '  fs.writeFileSync("summary.txt", "Total of all orders: " + total + "\n");', '}', '', 'main();'
-      - text: Read the script before you run it. Say each line in plain English.
+      - text: Read the script before you run it. Say each line in plain English, using the line-by-line list in the Learn section if you get stuck.
         command: Get-Content report.js
-      - text: Run it.
+      - text: "Run it. You should see `Orders: 3 Total: 247` (more, if you've added orders in a later lesson)."
         command: node report.js
-      - text: Read the report it wrote.
+      - text: Read the report it wrote. Your script made this file with `fs.writeFileSync`.
         command: Get-Content summary.txt
-      - text: Now break it on purpose. Change the port to one where nothing is listening, run it, and read the error. Look for "fetch failed" and, further down, ECONNREFUSED, meaning connection refused.
+      - text: "Break it on purpose, first way: make a copy with the first `await` removed, and run that. Read the error from the top: `TypeError: response.json is not a function`, pointing at line 5. Without `await`, `response` is a promise, not the reply, and a promise has no `.json`."
         command: |-
-          (Get-Content report.js) -replace '4314', '4399' | Set-Content broken.js; node broken.js
+          (Get-Content report.js) -replace 'await fetch', 'fetch' | Set-Content nowait.js; node nowait.js
+      - text: "Second way: make a copy that uses a port where nothing is listening, and run it. Look for `TypeError: fetch failed` at the top, then `[cause]` and `ECONNREFUSED`, meaning connection refused."
+        command: |-
+          (Get-Content report.js) -replace '4314', '4389' | Set-Content broken.js; node broken.js
     checks:
       - path: node-lesson/report.js
         contains: await fetch
@@ -67,6 +73,9 @@ tasks:
       - path: node-lesson/summary.txt
         contains: Total of all orders
         hint: Run `node report.js` while Groundwork is running. Node must be on PATH, from the first step, in the same window.
+      - path: node-lesson/nowait.js
+        contains: "= fetch("
+        hint: This is created by the step that starts with `(Get-Content report.js) -replace 'await fetch'`. Run it in the node-lesson folder.
 recall:
   - id: r1
     type: mcq
@@ -97,6 +106,60 @@ recall:
     type: self
     prompt: What does ECONNREFUSED tell you, and what would you check?
     modelAnswer: The computer at that address answered, but nothing was listening on that port, so the connection was refused. I'd check the server is actually running, and that the port and address in the code are right.
+  - id: r5
+    type: mcq
+    prompt: '`console.log(fetch("http://localhost:4314/orders"))` prints `Promise { <pending> }`. What does that mean?'
+    options:
+      - The request failed
+      - fetch gave back a promise straight away, and its answer hasn't arrived yet
+      - The server is busy
+      - console.log can't print objects
+    answer: 1
+    why: A slow operation gives back a promise immediately, as a stand-in for the answer. You need await to get the answer itself.
+  - id: r6
+    type: mcq
+    prompt: In a Node stack trace, where's the error's name and message?
+    options:
+      - At the very bottom, like Python
+      - Near the top, above the "at ..." lines, and the first "at" line is where it happened
+      - It isn't shown
+      - Only in the last "at" line
+    answer: 1
+    why: Node puts the error first, then lists where it happened, newest first. Python does the opposite, with the error on the last line.
+  - id: r7
+    type: mcq
+    prompt: '`const orders = response.json();` and then `orders.reduce(...)` fails with "orders.reduce is not a function". What''s missing?'
+    options:
+      - A semicolon
+      - await before response.json(), which is slow too and gives a promise
+      - require("fs")
+      - The port number
+    answer: 1
+    why: Reading the body takes time too, so response.json() gives a promise. Without await, orders is that promise, not the array.
+  - id: r8
+    type: mcq
+    prompt: "In PowerShell, `Set-Content notes.txt 'one', 'two'` makes a file with..."
+    options:
+      - One line, "one two"
+      - Two lines, "one" and "two"
+      - An error
+      - The text "'one', 'two'"
+    answer: 1
+    why: The commas make a list of pieces, and Set-Content writes each piece as its own line.
+  - id: r9
+    type: mcq
+    prompt: 'What does `const fs = require("fs");` do?'
+    options:
+      - Downloads a package called fs from the internet
+      - Loads Node's built-in file system module and stores it in a variable called fs
+      - Creates a file called fs
+      - Checks that a file exists
+    answer: 1
+    why: require loads a module. "fs" is built into Node, so nothing is downloaded. After this line, fs.writeFileSync and fs.readFileSync are available.
+  - id: r10
+    type: self
+    prompt: Where can you run a line of JavaScript in a browser, and how do you open it?
+    modelAnswer: The browser's console, part of its developer tools. Press F12 on any page, then click the Console tab. You type JavaScript and press Enter, and it also shows the page's errors.
 cards:
   - id: node
     front: What's the difference between JavaScript in the browser and in Node?
@@ -110,6 +173,21 @@ cards:
   - id: econnrefused
     front: What does ECONNREFUSED mean?
     back: Connection refused. Nothing is listening on that address and port, so the server is down or the port is wrong.
+  - id: promise
+    front: What is a promise?
+    back: "What a slow operation gives back straight away, meaning \"I'll have the answer later\". Printed, it looks like `Promise { <pending> }`. Use `await` to get the answer."
+  - id: stack-trace
+    front: How do you read a Node stack trace?
+    back: "From the top. The error name and message come first. The first `at` line that names your file is where it happened, as file:line:column. Lines starting `node:internal` are Node's own code: skip them."
+  - id: require-fs
+    front: How does a Node script write and read a file?
+    back: "`const fs = require(\"fs\");` loads the module. `fs.writeFileSync(name, text)` writes (replacing what was there). `fs.readFileSync(name, \"utf8\")` reads it back as text."
+  - id: set-content-lines
+    front: How do you write several lines into a file with one PowerShell command?
+    back: "`Set-Content file.txt 'line one', 'line two'`. Each quoted piece, separated by commas, becomes its own line."
+  - id: devtools
+    front: How do you open the browser's JavaScript console?
+    back: Press F12 (developer tools), then click the Console tab. Type JavaScript and press Enter. It also shows the page's errors.
 testOut:
   - id: t1
     type: mcq
@@ -132,20 +210,32 @@ docs:
     url: https://nodejs.org/en/learn/getting-started/introduction-to-nodejs
   - title: "MDN: How to use promises"
     url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Async_JS/Promises
+  - title: "MDN: Using the Fetch API"
+    url: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch
+  - title: "Node.js: File system (fs)"
+    url: https://nodejs.org/api/fs.html
 videos: []
 ---
 
 ## In this lesson
 
-- The difference between JavaScript in a browser and JavaScript in Node.
-- How a Node program uses built-in tools, like reading and writing files.
-- How JavaScript **waits** for slow things, like a reply from another program, without freezing: **promises**, `async` and `await`.
-- How to read a Node error.
-- You'll write a script that asks an API for data, adds it up, and writes a report.
+- The difference between JavaScript in a browser and JavaScript in Node, and how to try both.
+- How a Node program loads built-in tools with **`require`**, and uses one, **`fs`**, to write and read files.
+- How JavaScript **waits** for slow things, like a reply from another program, without freezing: **promises**, **`async`** and **`await`**.
+- How to ask an API for data with **`fetch`** and turn its reply into JavaScript data with **`response.json()`**.
+- How to read a Node error, called a **stack trace**, including the famous **ECONNREFUSED**.
+- How to write a whole file from one PowerShell command.
+
+You'll finish by writing a script that asks Groundwork's practice API for orders, adds them up, and writes a report, and then by breaking it in two ways on purpose.
 
 ## One language, two homes
 
-JavaScript started in the browser, where it makes pages interactive. **Node.js** lets the same language run as an ordinary program on a computer or server. You've been running Node since *Code, languages, and the programs that run them*, and Groundwork itself is a Node program.
+JavaScript started in the browser, where it makes pages interactive. **Node.js** lets the same language run as an ordinary program on a computer or server. You've been running Node since *Code, languages, and the programs that run them*, and Groundwork itself is a Node program: the black window is Node running Groundwork's server.
+
+Here's the picture underneath. JavaScript on its own can only do arithmetic, text, lists, objects, functions and so on. Everything that touches the outside world comes from the program that **runs** the JavaScript:
+
+- A **browser** runs JavaScript and gives it tools for the **page**: changing text, reacting to clicks, showing things. It does **not** give it your files. Any website can run JavaScript on your computer, so a website that could read your Documents folder would be a disaster.
+- **Node** runs JavaScript and gives it tools for the **computer**: files, the network, starting servers. It's a program you chose to run, like Python, so it's trusted like one. But there's no page.
 
 | | Browser JavaScript | Node.js |
 | --- | --- | --- |
@@ -154,23 +244,135 @@ JavaScript started in the browser, where it makes pages interactive. **Node.js**
 | Can read and write your files | No, for your safety | Yes |
 | Used for | Websites and web apps | Servers, APIs, tools and scripts |
 
-Want to try browser JavaScript right now? In your browser, press **F12** to open the **developer tools**, click the **Console** tab, type `2 + 2` and press Enter. Every browser has a JavaScript console built in, and developers use it all the time to test things and read errors.
+So the same line of code can work in one and fail in the other. In a browser, `document` means "this page", and `document.title` is the page's title. Here's a two-line file run with Node:
 
-## Getting Node's built-in tools
+```javascript
+console.log(2 + 2);
+console.log(document.title);
+```
 
-Like Python's `import`, Node can load extra modules. The older, very common way is `require`:
+```text
+4
+C:\Users\sam\Groundwork-Practice\node-lesson\page.js:2
+console.log(document.title);
+            ^
+
+ReferenceError: document is not defined
+```
+
+The first line works: arithmetic is plain JavaScript. The second fails, because Node has no page, so it has no `document`. **ReferenceError** is JavaScript's version of Python's NameError: "I don't know that name." It works the other way round too: Node's file tools don't exist in a browser.
+
+<details>
+<summary>Quick check: a script reads a file from the computer and adds up some numbers. Can it run as JavaScript inside a web page?</summary>
+
+Not as it is. Adding numbers is plain JavaScript and works anywhere, but reading a file from the computer needs Node's file tools, which a browser doesn't give a web page.
+</details>
+
+### Trying JavaScript in the browser: the console
+
+Every browser has **developer tools** built in: panels for looking inside the page you're on. One of them, the **console**, lets you type a line of JavaScript and run it straight away.
+
+Try it now, on this very page:
+
+1. Press **F12**. (On a laptop you may need **Fn + F12**. Or right-click the page and choose **Inspect**.) A panel opens, at the side or bottom.
+2. Click the **Console** tab at the top of that panel.
+3. Click in the console, type `2 + 2`, and press Enter. It answers `4`.
+4. Type `document.title` and press Enter. It answers with this page's title, in quotes: the same thing the browser shows on the tab.
+5. Type `require("fs")` and press Enter. You get a red error saying `require is not defined`. That's the browser keeping your files safe: `require` is a Node tool.
+
+Close the panel with F12 again. Nothing you type there changes Groundwork or your files. It only lasts until you reload the page.
+
+Developers use the console all the time: to test a line quickly, and above all to **read errors**. When a web page misbehaves, the reason is often a red error message in the console. Later, when a client says "the button does nothing", opening the console is one of the first things you'll do.
+
+<Callout kind="warn" title="Pasting into the console">
+If you paste into the console, the browser may warn you and ask you to type `allow pasting` first. That's on purpose: scammers trick people into pasting code that steals their accounts. Only run code there that you understand, and never paste something a stranger sent you.
+</Callout>
+
+<details>
+<summary>Quick check: a client's website "does nothing" when they click Save. Where in the browser could you look for an error?</summary>
+
+The console, in the developer tools: press F12, then click Console. Errors from the page's JavaScript appear there in red.
+</details>
+
+## Getting Node's built-in tools: require
+
+Node comes with many built-in **modules**, bundles of extra tools, just like Python comes with `json`. They aren't loaded until you ask, so a script only carries what it uses. In Python you wrote `import json`. In Node, the older and still very common way is **`require`**:
 
 ```javascript
 const fs = require("fs");
-fs.writeFileSync("summary.txt", "Total of all orders: 304\n");
 ```
 
-- `require("fs")` loads Node's built-in **file system** module and stores it as `fs`.
-- `fs.writeFileSync(name, text)` writes text into a file, replacing what's there, like Python's `open(name, "w")`.
+| Part | Meaning |
+| --- | --- |
+| `require("fs")` | "Load the module called fs and give it to me." |
+| `const fs =` | Store what it gives back in a variable called `fs`, so you can use it below. |
 
-(Newer code often writes `import fs from "fs"` instead. Same idea.)
+After that line, everything the module offers is reached with a dot: `fs.writeFileSync`, `fs.readFileSync`, and so on. The variable name is your choice, but everyone calls it `fs`, the module's name.
 
-## Asking another program for data
+`require` finds modules in two places. Built-in ones like `fs` come with Node, so nothing is downloaded. Packages you've installed with npm live in the project's `node_modules` folder, from the npm lesson, and `require` looks there next.
+
+If you misspell the name, Node can't find it and stops before doing anything else:
+
+```text
+Error: Cannot find module 'fss'
+Require stack:
+- C:\Users\sam\Groundwork-Practice\node-lesson\typo.js
+```
+
+"Cannot find module" almost always means a typo, or a package that hasn't been installed yet with `npm install`.
+
+(Newer code often writes `import fs from "fs"` instead. It's the same idea with different words, and it's closer to Python's `import`.)
+
+<details>
+<summary>Quick check: does `require("fs")` need the internet?</summary>
+
+No. `fs` is built into Node. Only packages from npm need downloading, and that happens once, with `npm install`, not when `require` runs.
+</details>
+
+## Reading and writing files: fs
+
+**`fs`** stands for **file system**: the part of the computer that keeps files in folders. It's how a Node program saves results and reads data. Here's a script that writes a file, then reads it back:
+
+```javascript
+const fs = require("fs");
+fs.writeFileSync("note.txt", "First line\n");
+const text = fs.readFileSync("note.txt", "utf8");
+console.log(text);
+```
+
+Line by line:
+
+1. Load the fs module, as above.
+2. **`fs.writeFileSync(name, text)`** writes the text into a file called `note.txt`, in the folder you ran Node from. If the file exists, its contents are **replaced**, like Python's `open(name, "w")`. `\n` means "new line", as in Python.
+3. **`fs.readFileSync(name, "utf8")`** reads the whole file back. `"utf8"` says "give it to me as text". (Without it you get raw bytes, which look like numbers.)
+4. Print what was read.
+
+It prints:
+
+```text
+First line
+
+```
+
+The empty line after it is the `\n` from the file, plus the new line console.log always adds.
+
+"**Sync**" at the end of the names means **synchronous**: the program waits right there until the file is fully written or read, then carries on. For a small script that's simplest. You'll see in a moment why waiting can be a problem, and the other way JavaScript has of doing it.
+
+If you read a file that isn't there, you get Node's version of "file not found":
+
+```text
+Error: ENOENT: no such file or directory, open 'C:\Users\sam\Groundwork-Practice\node-lesson\sumary.txt'
+```
+
+**ENOENT** is short for "error: no entry", an old Unix way of saying "no such file". The path at the end shows exactly which file Node looked for. Here, `summary` is misspelled.
+
+<details>
+<summary>Quick check: you run `fs.writeFileSync("summary.txt", "Hello\n")` twice. How many lines of "Hello" does summary.txt have?</summary>
+
+One. writeFileSync replaces the file's contents each time, like Python's "w" mode.
+</details>
+
+## Asking another program for data: fetch
 
 In the Python dictionaries lesson you met the idea of an **API**: a program that offers data to other programs, usually as JSON. Groundwork runs a small practice API on your computer, on port 4314. You can see what it gives with curl, from the npm lesson:
 
@@ -178,79 +380,380 @@ In the Python dictionaries lesson you met the idea of an **API**: a program that
 curl.exe http://localhost:4314/orders
 ```
 
-From JavaScript, **`fetch`** does the same job: it sends a request to a web address and gets the response. But a request takes time, and that raises a question.
+```text
+[{"id":101,"customer":"Ada","item":"Keyboard","total":49,"status":"shipped"},{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"},{"id":103,"customer":"Ada","item":"USB cable","total":9,"status":"delivered"}]
+```
+
+That's a JSON array of three order objects, all on one line. Each order has an `id`, a `customer`, an `item`, a `total` and a `status`.
+
+From JavaScript, **`fetch`** does curl's job. You give it a web address. It sends a request there, exactly like curl or your browser's address bar does, and gets back the **response**: the reply, with its status code (200 for OK) and its body (the JSON text).
+
+```javascript
+fetch("http://localhost:4314/orders")
+```
+
+`fetch` is built into both browsers and Node, so you don't need `require` for it. But the reply takes time to arrive: the request has to travel to the server, the server has to work out an answer, and the answer has to travel back. That raises a question.
 
 ## Waiting without freezing
 
-Some things take time: a network request, reading a big file, asking a database. Imagine a web page that froze completely every time it waited for data, or a server that could only help one visitor at a time because it was stuck waiting. JavaScript avoids that.
+### The problem
 
-Instead of waiting, a slow operation immediately gives back a **promise**: an object that says "I don't have the answer yet, but I'll have it later." The program can get on with other things meanwhile.
+Some things take time: a network request, reading a big file, asking a database. Usually that's a few milliseconds. Sometimes, when a server is slow or far away, it's seconds.
+
+Now imagine JavaScript simply stopped and waited, the way `readFileSync` does, every time it asked for something:
+
+- In a **browser**, the whole page would freeze while it waited. No scrolling, no clicking, no typing, until the answer came.
+- On a **server**, one visitor's slow request would block everyone else. While it waited for a database, nobody else's page would load.
+
+JavaScript runs your code on a single track, one line at a time, so stopping to wait would stop **everything**. It needs a way to start a slow job and carry on with other work while the job finishes.
+
+### The picture: a buzzer at a counter
+
+Think of ordering at a busy café that hands you a buzzer. You don't stand at the counter blocking the queue until your coffee is ready. You get the buzzer straight away, sit down, and get on with things. When the buzzer goes, you collect your coffee.
+
+JavaScript does the same. A slow operation doesn't make the program wait. It **starts** the job, and immediately hands back a **promise**: the buzzer. The program carries on. When the job finishes, the promise gets its answer.
+
+### Promises
+
+A **promise** is an object that says "I don't have the answer yet, but I'll have it later." `fetch` returns one. You can see it for yourself by printing what `fetch` gives back, without waiting:
+
+```javascript
+const response = fetch("http://localhost:4314/orders");
+console.log(response);
+```
+
+```text
+Promise { <pending> }
+```
+
+**Pending** means "still waiting for the answer". The request has been sent, but `response` isn't the reply. It's the buzzer. A promise ends up one of two ways: it gets an answer (it's **fulfilled**), or the job fails (it's **rejected**, with an error, as you'll see with ECONNREFUSED below).
+
+So the question becomes: how do you get the answer **out** of a promise?
+
+<details>
+<summary>Quick check: right after `const p = fetch(url);`, has the server answered yet?</summary>
+
+Almost certainly not. `fetch` hands back the promise straight away, before the reply arrives. The answer comes later.
+</details>
 
 ### await: wait for a promise, the readable way
 
-`await` means "pause **this function** here until the promise has its answer, then carry on with the answer". Everything else in the program keeps running.
+**`await`** means "pause **this function** here until the promise has its answer, then carry on, with the answer". Put it in front of anything that gives a promise:
+
+```javascript
+const response = await fetch("http://localhost:4314/orders");
+```
+
+Now `response` is the real reply, not the buzzer. The code reads top to bottom, just like code that doesn't wait, which is why `await` is so popular.
+
+The important words are "this function". Only the function with the `await` in it pauses. The rest of the program carries on. You can see that in the order things print. Here's a small script:
 
 ```javascript
 async function main() {
-  const response = await fetch("http://localhost:4314/orders");  // wait for the reply
-  const orders = await response.json();                          // wait for the body, as JavaScript data
-  console.log(orders.length);
+  console.log("Asking...");
+  const response = await fetch("http://localhost:4314/orders");
+  console.log("Status:", response.status);
+  const orders = await response.json();
+  console.log(orders.length, "orders");
+}
+
+main();
+console.log("main() has started, and this line runs straight away");
+```
+
+It prints:
+
+```text
+Asking...
+main() has started, and this line runs straight away
+Status: 200
+3 orders
+```
+
+Follow it step by step:
+
+1. `main();` starts the function. It prints `Asking...`.
+2. It reaches `await fetch(...)`. The request is sent, and `main` **pauses** there.
+3. Because main is paused, the program carries on **after** the `main();` line, and prints "main() has started...". Nothing froze.
+4. The reply arrives. `main` picks up where it paused. `response.status` is `200`, meaning OK.
+5. It waits again for the body, then prints `3 orders`.
+
+That's waiting without freezing, in four lines of output.
+
+### If you forget await
+
+Forgetting `await` is one of the most common JavaScript bugs. Nothing complains at the line itself: you just get the promise instead of the answer, and things go wrong a line or two later. In the task you'll make this mistake on purpose:
+
+```javascript
+const response = fetch("http://localhost:4314/orders");   // no await
+const orders = await response.json();
+```
+
+```text
+TypeError: response.json is not a function
+```
+
+`response` is a promise, and a promise has no `.json`. "**something is not a function**" right after a fetch, a database call or a file read is very often a missing `await` on the line before.
+
+<details>
+<summary>Quick check: what's in `response` if you forget the `await` before `fetch(...)`?</summary>
+
+A promise, not the response. `response.json()` then fails with "response.json is not a function".
+</details>
+
+### async: the functions allowed to wait
+
+You can only use `await` inside a function marked **`async`**:
+
+```javascript
+async function main() {
+  ...
+}
+```
+
+`async` in front of `function` says "this function waits for slow things, so it may pause". Forget it, and Node refuses to run the file at all, before any line runs:
+
+```text
+C:\Users\sam\Groundwork-Practice\node-lesson\noasync.js:2
+  const response = await fetch("http://localhost:4314/orders");
+                   ^^^^^
+
+SyntaxError: await is only valid in async functions and the top level bodies of modules
+```
+
+The `^^^^^` marks the `await` it objects to. The message says what's wrong in plain words: `await` is only allowed inside an async function. (The "top level bodies of modules" part is about a newer style of file. You can ignore it.) The fix is to add `async` before `function`.
+
+An async function also explains why `main()` returned straight away in the example above: calling an async function starts it, and hands back a promise of its own, a buzzer for "this whole function has finished". The caller doesn't wait unless it uses `await` too.
+
+<details>
+<summary>Quick check: why does a script like this end with a line that just says `main();`?</summary>
+
+Defining a function doesn't run it. `main();` calls it. Without that line, Node would read the definition and finish, without fetching anything.
+</details>
+
+### Reading the reply: response.json()
+
+The response from `fetch` isn't the data yet. It's an object describing the reply: its status, its headers, and a way to read its body. The body may still be arriving. To read it as JSON, there's one more slow step:
+
+```javascript
+const orders = await response.json();
+```
+
+**`response.json()`** reads the rest of the reply's body and turns the JSON text into JavaScript arrays and objects, like Python's `json.loads`. It's slow too, because the body may still be on its way, so it gives a promise, and needs its own `await`.
+
+Afterwards, `orders` is an ordinary array. `orders[0]` prints as:
+
+```text
+{
+  id: 101,
+  customer: 'Ada',
+  item: 'Keyboard',
+  total: 49,
+  status: 'shipped'
+}
+```
+
+That's a JavaScript object now, not text: you can use `orders[0].total`, `orders.length`, `reduce`, and everything else from the arrays lesson.
+
+Forget this second `await`, and you get the same kind of error as before, one line later:
+
+```text
+TypeError: orders.reduce is not a function
+```
+
+`orders` is a promise, not an array, so it has no `reduce`. So it's two waits, almost always together: one for the reply to arrive, one for its body.
+
+<details>
+<summary>Quick check: why two awaits, one for `fetch` and one for `response.json()`?</summary>
+
+Both are slow. The first waits for the reply to start arriving. The second waits for the whole body, and turns its JSON into JavaScript data.
+</details>
+
+## The whole script, line by line
+
+Here's the script you'll write in the task:
+
+```javascript
+const fs = require("fs");
+
+async function main() {
+  const response = await fetch("http://localhost:4314/orders");
+  const orders = await response.json();
+  const total = orders.reduce((sum, order) => sum + order.total, 0);
+  console.log("Orders:", orders.length, "Total:", total);
+  fs.writeFileSync("summary.txt", "Total of all orders: " + total + "\n");
 }
 
 main();
 ```
 
-Line by line:
+1. Load Node's file system module as `fs`.
+2. Define an async function called `main`, so it's allowed to `await`.
+3. Send a request to the practice API, and wait for the reply.
+4. Wait for the reply's body, as JavaScript data: an array of orders.
+5. Add up every order's total with `reduce`, from the arrays lesson, starting from 0.
+6. Print a summary. `console.log` with several values separated by commas prints them on one line, with spaces between, like Python's `print` with commas.
+7. Write the summary into `summary.txt`, replacing anything there.
+8. Last line: call `main`, so it all actually runs.
 
-1. `async function main()` defines a function that's allowed to use `await`. A function that uses `await` **must** be marked `async`.
-2. `await fetch(...)` sends the request and waits for the response.
-3. `await response.json()` waits for the rest of the reply and turns its JSON into JavaScript arrays and objects, like Python's `json.loads`.
-4. Now `orders` is a normal array, and you can use `.length`, `reduce`, and so on.
-5. `main();` on the last line calls the function. Without it, nothing would run: remember, defining a function doesn't run it.
-
-<details>
-<summary>Quick check: what's in `response` if you forget the `await` before `fetch(...)`?</summary>
-
-A promise, not the response. Things like `response.json()` then don't work as expected. Forgetting `await` is one of the most common JavaScript bugs.
-</details>
-
-You'll see `async` and `await` all over modern JavaScript, in browsers and in Node. When you read code that talks to anything outside itself, look for them.
-
-## console.log with several values
-
-`console.log("Orders:", orders.length, "Total:", total)` prints several values in one line, separated by spaces, like Python's `print` with commas.
-
-## Reading Node errors
-
-When something fails, Node prints an error and a **stack trace**: its version of Python's traceback. The layout differs, but you read it the same way: the error name and message first, then the lines showing where it happened.
+Run with `node report.js`, it prints:
 
 ```text
-TypeError: fetch failed
-    at ... report.js:4:26
-  [cause]: Error: connect ECONNREFUSED 127.0.0.1:4399
+Orders: 3 Total: 247
 ```
 
-- `TypeError: fetch failed`: the request didn't work.
-- `report.js:4:26`: in report.js, line 4, character 26.
-- `[cause]`: the reason underneath. `ECONNREFUSED` means **connection refused**: nothing was listening on port 4399 at 127.0.0.1. You learned exactly why that happens in *Programs, processes and ports*.
+and `summary.txt` contains `Total of all orders: 247`. (49 + 189 + 9 is 247. If you've added orders to the practice API in a later lesson, you'll see more.)
 
-In the task, you'll cause this error on purpose by pointing the script at the wrong port.
+The flow is: **practice API → fetch → response → response.json() → array → reduce → console and file**.
+
+## Writing a whole file from PowerShell
+
+To save typing, the task writes `report.js` with a single PowerShell command. You've used `Set-Content` to write one line. Give it **several** pieces, separated by commas, and each piece becomes its own line:
+
+```powershell
+Set-Content demo.txt 'first line', 'second line', 'console.log("hi\n")'
+Get-Content demo.txt
+```
+
+```text
+first line
+second line
+console.log("hi\n")
+```
+
+Three things to notice:
+
+- **The commas matter.** Forget one, and PowerShell doesn't know what the extra piece is for: `A positional parameter cannot be found that accepts argument 'second line'.`
+- **An empty piece, `''`, makes an empty line.** The task uses that to leave blank lines in the script, so it's easier to read.
+- **Single quotes keep the text exactly as typed.** The `\n` stays as a backslash and an n in the file. That's what you want: it's JavaScript's job, not PowerShell's, to turn `\n` into a new line when the script runs. The double quotes inside are also kept, so the JavaScript gets its strings.
+
+<details>
+<summary>Quick check: how many lines does `Set-Content x.txt 'a', '', 'b'` make?</summary>
+
+Three: "a", an empty line, and "b".
+</details>
+
+## Reading Node errors: the stack trace
+
+When something fails, Node prints an error and a **stack trace**: its version of Python's traceback. The same information is there: what went wrong, where, and how the program got there. But it's in a **different order**, so read it differently.
+
+Here's the real error from the task's first break, when `await` is missing:
+
+```text
+C:\Users\sam\Groundwork-Practice\node-lesson\nowait.js:5
+  const orders = await response.json();
+                                ^
+
+TypeError: response.json is not a function
+    at main (C:\Users\sam\Groundwork-Practice\node-lesson\nowait.js:5:33)
+    at Object.<anonymous> (C:\Users\sam\Groundwork-Practice\node-lesson\nowait.js:11:1)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47
+
+Node.js v24.22.2
+```
+
+(Your numbers after `node:internal` may differ a little with another version of Node. They don't matter.)
+
+**Read it from the top:**
+
+1. **The first lines** show the file and line where it broke, `nowait.js:5`, then a copy of that line, with a `^` under the exact spot: `response.json`.
+2. **The error line**: `TypeError: response.json is not a function`. The type of error, then the message. This is what went wrong.
+3. **The `at` lines** are the trail of function calls, **newest first**. `at main (...nowait.js:5:33)` means "inside the function main, in nowait.js, line 5, character 33". The next line says main was called from line 11, the `main();` line. (`Object.<anonymous>` is Node's name for "the main part of the file, not inside any function", like Python's `<module>`.)
+4. **Lines with `node:internal`** are Node's own code that runs your file. They're never your bug. Skip them.
+
+That's the opposite of Python. Python puts the error on the **last** line, with the newest call just above it. Node puts the error near the **top**, with the newest call first. In both, look for the error name and message, then the first line that names **your** file.
+
+<details>
+<summary>Quick check: in a Node stack trace, which `at` line usually points at your bug?</summary>
+
+The first `at` line that names your own file, usually the first one under the error message. Skip the `node:internal` lines: that's Node itself.
+</details>
+
+### ECONNREFUSED: nobody's there
+
+The task's second break points the script at port 4389, where nothing is listening. This is the real output:
+
+```text
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+[TypeError: fetch failed] {
+  [cause]: AggregateError [ECONNREFUSED]:
+      at internalConnectMultiple (node:net:1492:18)
+      at afterConnectMultiple (node:net:2161:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [
+      Error: connect ECONNREFUSED ::1:4389
+          at createConnectionError (node:net:2124:14)
+          at afterConnectMultiple (node:net:2154:16) {
+        errno: -4078,
+        code: 'ECONNREFUSED',
+        syscall: 'connect',
+        address: '::1',
+        port: 4389
+      },
+      Error: connect ECONNREFUSED 127.0.0.1:4389
+          at createConnectionError (node:net:2124:14)
+          at afterConnectMultiple (node:net:2154:16) {
+        errno: -4078,
+        code: 'ECONNREFUSED',
+        syscall: 'connect',
+        address: '127.0.0.1',
+        port: 4389
+      }
+    ]
+  }
+}
+
+Node.js v24.22.2
+```
+
+It looks alarming. Most of it is detail. Here's what matters, from the top:
+
+- The first three lines are Node's own code (`node:internal`), reporting that a promise failed and nobody handled it. Skip them.
+- **`[TypeError: fetch failed]`**: the error. The request didn't work. That's all it says, so look underneath for why.
+- **`[cause]`**: the reason underneath. Node errors can carry a cause, the deeper error that led to this one.
+- **`ECONNREFUSED`**: **connection refused**. Node knocked on port 4389 of this computer, and nothing was listening there to answer. You learned exactly why that happens in *Programs, processes and ports*.
+- It appears twice because `localhost` has two addresses, and Node tried both: `127.0.0.1`, which you know, and `::1`, a newer way of writing the same "this computer". Both refused.
+
+Notice what's **missing**: there's no line naming report.js or broken.js. The failure happened inside Node's networking code, after your function had paused at `await`. So with network errors, don't hunt for the line number. Read the cause. ECONNREFUSED always means the same two things to check:
+
+1. Is the server actually running? (For the practice API: is Groundwork open?)
+2. Are the address and port in the code right? (Here: 4389 instead of 4314.)
+
+<details>
+<summary>Quick check: your script says ECONNREFUSED 127.0.0.1:4314. What do you check first?</summary>
+
+That Groundwork, which runs the practice API on port 4314, is actually running, and that the port in the script is right. Refused means nothing was listening there.
+</details>
 
 <ConsultantNote>
-Most of a modern web app's backend is code like your script: receive a request, await a database or another API, reshape the data, send it back. Missing awaits, and unhandled failures like a fetch to a service that's down, are common causes of mysterious production errors.
+Most of a modern web app's backend is code like your script: receive a request, await a database or another API, reshape the data, send it back. Missing awaits, and unhandled failures like a fetch to a service that's down, are common causes of mysterious production errors. When a client forwards you an error with "ECONNREFUSED" in it, you already know the first question to ask: is the other service running, and is the address right?
 </ConsultantNote>
 
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
-| **Developer tools / console** | The browser's built-in tools, opened with F12, including a JavaScript console |
+| **Node.js** | A program that runs JavaScript outside the browser, with access to files and the network |
+| **Developer tools / console** | The browser's built-in tools, opened with F12. The console runs JavaScript and shows the page's errors. |
+| **ReferenceError** | JavaScript's "I don't know that name", like Python's NameError |
 | **`require`** | Loads a module in Node, like Python's import |
-| **`fs`** | Node's built-in module for reading and writing files |
-| **`fetch`** | Sends a request to a web address from JavaScript |
-| **Promise** | "I'll have the answer later": what slow operations give back straight away |
-| **`await`** | Waits for a promise's answer before carrying on |
+| **`fs`** | Node's built-in file system module, for reading and writing files |
+| **`fs.writeFileSync` / `fs.readFileSync`** | Write text into a file (replacing it) / read a file back as text |
+| **ENOENT** | Node's "no such file or directory" |
+| **`fetch`** | Sends a request to a web address from JavaScript, and gives a promise of the response |
+| **Promise** | "I'll have the answer later": what slow operations give back straight away. Printed, `Promise { <pending> }`. |
+| **`await`** | Pauses this function until a promise has its answer, then gives the answer |
 | **`async`** | Marks a function that's allowed to use await |
-| **`response.json()`** | Reads a response's JSON as JavaScript data |
-| **Stack trace** | Node's version of a traceback |
-| **ECONNREFUSED** | Connection refused: nothing listening on that port |
+| **`response.json()`** | Reads a response's JSON body as JavaScript data. Needs its own await. |
+| **Stack trace** | Node's version of a traceback. Error near the top, newest call first. |
+| **ECONNREFUSED** | Connection refused: nothing listening on that address and port |
+| **`Set-Content file 'a', 'b'`** | Writes each comma-separated piece as its own line |

@@ -3,16 +3,16 @@ id: the-terminal
 title: Getting comfortable in the terminal
 order: 2
 topic: how-computers-run-software
-minutes: 55
-summary: How a command is put together, the shortcuts that save you typing, pipes that connect commands, and how to read an error instead of panicking.
+minutes: 75
+summary: How a command is put together, the shortcuts that save you typing, pipes and redirects that connect commands, how to read an error instead of panicking, and which shell you're talking to.
 connectivity: offline
 prerequisites:
   - id: files-and-paths
     need: essential
     why: Introduces the terminal, PowerShell, paths and your first commands.
-revision: 2
+revision: 3
 teaches: [command-parts, verb-noun, tab-completion, command-history, ctrl-c, pipe, redirect, reading-errors, shell, process-list-intro]
-uses: [terminal, powershell, command, path, current-directory, file, error-message, practice-folder]
+uses: [terminal, powershell, command, path, absolute-path, relative-path, current-directory, file, folder, file-extension, error-message, practice-folder]
 predict:
   id: p1
   type: mcq
@@ -27,37 +27,70 @@ predict:
 tasks:
   - id: pipes-and-errors
     type: terminal
-    title: Commands, pipes and errors
+    title: Commands, pipes, redirects, errors and shells
     instructions: |
       Try the shortcuts as you go. They're what make the terminal fast. Press **Tab** to finish a word, and the **Up arrow** to bring back your last command.
+
+      Do every step in the **same** PowerShell window, inside the `terminal-lesson` folder. If you close the window by accident, open a new one and run the first step again before carrying on. Each step that saves a file also shows you what's in it, so you can see it worked before you move on.
     steps:
       - text: Open PowerShell and go to your practice folder, then make and enter a folder for this lesson.
         command: cd $HOME\Groundwork-Practice; mkdir terminal-lesson; cd terminal-lesson
+      - text: "Check where you are. The path should end in `terminal-lesson`. Groundwork looks for this task's files in that folder, so if it ends somewhere else, run the step above again."
+        command: Get-Location
       - text: "Try Tab completion: type `Get-Chi` and press **Tab**. PowerShell finishes it as `Get-ChildItem`. Press Enter to run it. (The folder is empty, so nothing prints.)"
-      - text: PowerShell commands are named "verb-noun". Find every command that works on items, like files, and save the list.
-        command: Get-Command *-Item | Out-File item-commands.txt
-      - text: Read that list. You'll recognize Copy-Item and Remove-Item.
-        command: Get-Content item-commands.txt
-      - text: "The `|` symbol is a **pipe**. It passes one command's result into the next. This takes every running program, sorts them by how much processor time they've used, keeps the top 5, and saves them."
-        command: Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 | Out-File top.txt
-      - text: "`>` is a shortcut that sends output to a file. This writes the word hello into greeting.txt."
-        command: '"hello" > greeting.txt'
-      - text: Now make a mistake on purpose. Read the red text. It names the command, the problem, and the path it couldn't find.
+      - text: "Try the history: press the **Up arrow** twice. `Get-Location` comes back. Press Enter to run it again. No typing needed."
+      - text: "PowerShell commands are named \"verb-noun\". Find every command whose name ends in `-Item`, save the list, and show it. The `*` means \"any letters here\", so `*-Item` matches Copy-Item, Remove-Item and the rest. You'll recognize a few from the last lesson."
+        command: Get-Command *-Item | Out-File item-commands.txt; Get-Content item-commands.txt
+      - text: "Now see the pipe at work, by contrast. First, list every running program **without** a pipe. A long list scrolls past: often 200 lines or more."
+        command: Get-Process
+      - text: "Same command, but piped into `Select-Object -First 5`, which keeps only the first five. Same list, cut down by the second command."
+        command: Get-Process | Select-Object -First 5
+      - text: "A longer pipe: sort the programs by how much processor time they've used, biggest first, keep the top 5, save them to a file, and show the file."
+        command: Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 | Out-File top.txt; Get-Content top.txt
+      - text: "Now redirect, also by contrast. `Get-Date` shows today's date and time on the screen."
+        command: Get-Date
+      - text: "Add `> now.txt` and run it again. This time **nothing appears**. The output went into the file instead of the screen."
+        command: Get-Date > now.txt
+      - text: "Prove it's in the file."
+        command: Get-Content now.txt
+      - text: "Write the word hello into a file with `>`, and show it."
+        command: '"hello" > greeting.txt; Get-Content greeting.txt'
+      - text: "See the trap with `>`: write \"first\" into a file, then \"second\" into the **same** file. Only \"second\" is left. `>` replaced everything, without asking."
+        command: '"first" > overwrite-test.txt; "second" > overwrite-test.txt; Get-Content overwrite-test.txt'
+      - text: "Now make a mistake on purpose. Read the red text: the first line names the command and the problem, and shows the full path it looked for."
         command: Get-Content does-not-exist.txt
-      - text: Ask for help on a command. If it offers to download the full help, press **N**, because the short version is enough.
+      - text: "A different kind of mistake: a misspelled command name. This error says \"is not recognized\", meaning PowerShell doesn't know any command by that name. Compare the two errors."
+        command: Get-Contnet greeting.txt
+      - text: "Start a command that never stops by itself. `ping` checks whether a computer answers, and `-t` means \"keep going until I stop you\". (`localhost` means this computer. A later lesson explains it.) A new line appears every second. Press **Ctrl+C** to stop it. You get the prompt back."
+        command: ping -t localhost
+      - text: Ask for help on a command. If it asks whether to download the full help, press **N**, because the short version is enough. Look for `-Force` in the list of options.
         command: Get-Help Copy-Item
+      - text: "Now switch shells. Type `cmd` to start Command Prompt, the older Windows shell, inside this window. Look at the prompt: the `PS` at the start has gone."
+        command: cmd
+      - text: "In cmd, the command for listing files is `dir`. You'll see your files, laid out differently from PowerShell."
+        command: dir
+      - text: "Try a PowerShell command in cmd. It fails with \"is not recognized as an internal or external command\", because cmd is a different shell with different commands."
+        command: Get-ChildItem
+      - text: "Leave cmd. The prompt starts with `PS` again: you're back in PowerShell."
+        command: exit
       - text: Clear the screen. Your files are untouched.
         command: cls
     checks:
       - path: terminal-lesson/item-commands.txt
         contains: Remove-Item
-        hint: This is created by the `Get-Command *-Item | Out-File item-commands.txt` step.
+        hint: "This is created by the `Get-Command *-Item | Out-File item-commands.txt` step. Run `Get-Location` first: you need to be in the terminal-lesson folder."
       - path: terminal-lesson/top.txt
         contains: ProcessName
-        hint: This is created by the long `Get-Process | ...` step. Check you copied all of it.
+        hint: "This is created by the long `Get-Process | Sort-Object ... | Out-File top.txt` step. Use the Copy button so you get all of it, and run it inside the terminal-lesson folder."
+      - path: terminal-lesson/now.txt
+        hint: "This is created by the `Get-Date > now.txt` step, inside the terminal-lesson folder."
       - path: terminal-lesson/greeting.txt
         contains: hello
-        hint: This is created by the `"hello" > greeting.txt` step.
+        hint: "This is created by the `\"hello\" > greeting.txt` step, inside the terminal-lesson folder."
+      - path: terminal-lesson/overwrite-test.txt
+        contains: second
+        notContains: first
+        hint: "This is created by the step that writes \"first\" and then \"second\" into overwrite-test.txt. Copy the whole line."
 recall:
   - id: r1
     type: mcq
@@ -83,7 +116,57 @@ recall:
   - id: r4
     type: self
     prompt: You see red error text in the terminal. What do you do with it?
-    modelAnswer: Read it, slowly. It usually says which command failed, what went wrong, and where, such as which file or line. Often the answer is right there. If not, copy the exact text and search for it or ask about it.
+    modelAnswer: Read it, slowly. The first line usually says which command failed and what went wrong, often with the exact path or name it was looking for. Often the answer is right there. If not, copy the exact text and search for it or ask about it.
+  - id: r5
+    type: mcq
+    prompt: 'You run `Get-Date > now.txt` and nothing appears on screen. What happened?'
+    options:
+      - The command failed
+      - The output went into the file now.txt instead of the screen
+      - The date was deleted
+      - PowerShell is still thinking
+    answer: 1
+    why: '`>` redirects output into a file. `Get-Content now.txt` shows it. Silence is normal when output goes to a file.'
+  - id: r6
+    type: mcq
+    prompt: 'You get "The term ''Get-Contnet'' is not recognized as the name of a cmdlet...". What''s wrong?'
+    options:
+      - The file doesn't exist
+      - The command name is misspelled, so PowerShell doesn't know any command called that
+      - The computer needs a restart
+      - You need to be an administrator
+    answer: 1
+    why: '"Not recognized" is about the command name. "Cannot find path" is about a file or folder. Telling them apart tells you where to look.'
+  - id: r7
+    type: mcq
+    prompt: What does `Get-Process` show?
+    options:
+      - The files in the current folder
+      - The programs running on the computer right now
+      - The commands you've typed
+      - Your internet connection
+    answer: 1
+    why: Each line is one running program, with its name in the ProcessName column and its ID number in the Id column.
+  - id: r8
+    type: mcq
+    prompt: 'Your prompt looks like `C:\Users\sam>` with no `PS` at the start, and `Get-ChildItem` is "not recognized". What''s going on?'
+    options:
+      - PowerShell is broken
+      - You're in a different shell, Command Prompt (cmd), which has different commands. Type exit to go back
+      - The folder is empty
+      - You need to press Tab
+    answer: 1
+    why: The terminal window is just a frame. The shell inside it decides which commands exist. PowerShell's prompt starts with PS.
+  - id: r9
+    type: mcq
+    prompt: You ran a long command a minute ago, with a typo near the end. What's the fastest way to fix it?
+    options:
+      - Type the whole thing again
+      - Press the Up arrow to bring it back, fix the typo, and press Enter
+      - Press Ctrl+C
+      - Close the window
+    answer: 1
+    why: The Up arrow steps back through the commands you've run in this window. You can edit one before running it again.
 cards:
   - id: anatomy
     front: What are the parts of `Copy-Item notes.txt backup.txt -Force`?
@@ -93,10 +176,19 @@ cards:
     back: Tab finishes a word. Up arrow brings back earlier commands. Ctrl+C stops the running command.
   - id: pipe-redirect
     front: "What's the difference between `|` and `>`?"
-    back: "`|` passes output into another command. `>` writes output into a file."
+    back: "`|` passes output into another command. `>` writes output into a file, replacing what was in it."
   - id: shells
     front: What are PowerShell, Command Prompt and Bash?
-    back: Different shells, the programs that read your commands. PowerShell is modern Windows. Command Prompt (cmd) is old Windows. Bash is Linux and Mac.
+    back: Different shells, the programs that read your commands. PowerShell is modern Windows (prompt starts with PS). Command Prompt (cmd) is old Windows. Bash is Linux and Mac.
+  - id: two-errors
+    front: '"Cannot find path" or "is not recognized": what does each mean?'
+    back: '"Cannot find path": the command exists, but the file or folder you named isn''t there (check the name and your current folder). "Is not recognized": there''s no command with that name (check the spelling).'
+  - id: verb-noun-card
+    front: How are PowerShell commands named, and which ones are safe to experiment with?
+    back: Verb-noun, like Get-ChildItem or Remove-Item. Get commands only look, so they're safe. Remove commands delete.
+  - id: get-process
+    front: What does `Get-Process` list, and which two columns matter most?
+    back: Every program running right now. ProcessName is the program's name, and Id is its ID number.
 testOut:
   - id: t1
     type: mcq
@@ -123,6 +215,8 @@ docs:
     url: https://learn.microsoft.com/en-us/powershell/scripting/learn/ps101/02-help-system
   - title: "Microsoft: about Pipelines"
     url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pipelines
+  - title: "Microsoft: about Redirection"
+    url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_redirection
 videos: []
 ---
 
@@ -130,15 +224,22 @@ videos: []
 
 - How every command is put together, so you can read ones you've never seen.
 - The keyboard shortcuts that make the terminal fast.
-- How to connect commands so one feeds the next.
+- How to see what's running on your computer.
+- How to connect commands so one feeds the next, and how to send output into a file.
 - How to read an error message calmly, instead of panicking.
-- What a **shell** is, and which ones you'll meet.
+- What a **shell** is, how to tell which one you're in, and which ones you'll meet.
 
 In the last lesson you typed your first commands. Now you'll learn the rules behind them.
 
 ## A command is a sentence
 
-Almost every command has the same shape. Look at this one:
+### The problem
+
+You'll meet hundreds of commands in setup guides, documentation and AI answers. You can't memorize them all. But you don't need to, because almost every command is built the same way. Once you know the shape, you can read a command you've never seen and make a good guess at what it does.
+
+### The shape
+
+Look at this one:
 
 ```text
 Copy-Item   notes.txt backup.txt   -Force
@@ -149,19 +250,47 @@ It has three kinds of parts:
 
 - The **command** is the verb: **what** to do. Here, copy a file.
 - **Arguments** say what to do it **to**. Here, copy `notes.txt` to `backup.txt`. Arguments are separated by spaces, which is why paths with spaces need quotes.
-- **Options** start with a dash and change **how** it's done. `-Force` means "overwrite backup.txt if it already exists". Options are also called **flags** or **parameters**. Some options take a value after them, like `-First 5`.
+- **Options** start with a dash and change **how** it's done. `-Force` means "overwrite backup.txt if it already exists". Options are also called **flags** or **parameters**. Some options take a value after them, like `-First 5`, which means "the first five".
+
+Without `-Force`, if backup.txt already exists, Copy-Item stops and leaves it alone. With `-Force`, it replaces it. Same command, same arguments, different behavior. That's what options are for.
 
 Reading a new command, ask three questions: what's the verb, what's it working on, and which options change its behavior?
+
+### Finding a command's options
+
+`Get-Help` followed by a command name shows what options that command takes. Here's the start of what it prints for Copy-Item:
+
+```text
+NAME
+    Copy-Item
+
+SYNTAX
+    Copy-Item [-Path] <string[]> [[-Destination] <string>] [-Container] [-Force] [-Filter <string>] [-Include
+    <string[]>] [-Exclude <string[]>] [-Recurse] [-PassThru] ...
+
+ALIASES
+    cpi
+    cp
+    copy
+```
+
+It looks dense, but you only need a little of it:
+
+- **SYNTAX** lists every option the command accepts. You can spot `-Force` and `-Recurse` in there.
+- Things in square brackets `[ ]` are optional. `<string>` means "you type some text here", like a file name.
+- **ALIASES** are short names for the same command. `cp` and `copy` do exactly what Copy-Item does.
+
+The first time you run `Get-Help`, PowerShell may ask whether to download the full help pages. Press **N**: the short version is enough. It then says it's "displaying only partial help", which is fine.
 
 <details>
 <summary>Quick check: in `Get-ChildItem Documents -Recurse`, what's the argument and what's the option?</summary>
 
-The argument is `Documents`, the folder to list. The option is `-Recurse`, which means "look inside folders inside it too".
+The argument is `Documents`, the folder to list. The option is `-Recurse`, which means "look inside folders inside it too". It starts with a dash, so it's the option.
 </details>
 
 ### Verb-noun names
 
-PowerShell names its commands **verb-noun**, joined with a dash:
+PowerShell names its commands **verb-noun**, joined with a dash. The verb says what kind of action it is, and the noun says what it acts on:
 
 | Verb | Examples |
 | --- | --- |
@@ -169,31 +298,133 @@ PowerShell names its commands **verb-noun**, joined with a dash:
 | Set (change or create something) | `Set-Content`, `Set-Location` |
 | Copy, Move, Remove | `Copy-Item`, `Move-Item`, `Remove-Item` |
 
-Once you know that, you can often guess a command's name. **Get** commands only look, so they're safe to experiment with. **Remove** commands delete.
+Once you know that, you can often guess a command's name, and you can tell how risky it is before you run it. **Get** commands only look, so they're safe to experiment with. **Remove** commands delete.
+
+You can even ask PowerShell for every command with a particular noun. In the task you'll run `Get-Command *-Item`. The `*` means "any letters here", so `*-Item` means "every command whose name ends in -Item". Here's what it prints:
+
+```text
+CommandType     Name                                               Version    Source
+-----------     ----                                               -------    ------
+Cmdlet          Clear-Item                                         3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Copy-Item                                          3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Get-Item                                           3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Invoke-Item                                        3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Move-Item                                          3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          New-Item                                           3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Remove-Item                                        3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Rename-Item                                        3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Set-Item                                           3.1.0.0    Microsoft.PowerShell.Management
+```
+
+The **Name** column is the interesting one. Every name is a verb, a dash, and `Item`. ("Cmdlet", said "command-let", is PowerShell's name for its built-in commands. You can ignore the other columns.)
 
 Many commands also have short names borrowed from older systems, like `ls` for `Get-ChildItem`, `cat` for `Get-Content`, and `pwd` for `Get-Location`. They do exactly the same thing.
 
-## The shortcuts that matter
+<details>
+<summary>Quick check: you've never seen `Remove-ItemProperty`. Is it safe to run just to see what happens?</summary>
 
-| Key | What it does |
+No. The verb is Remove, so it deletes something. Only Get commands are safe to try blind. Run `Get-Help Remove-ItemProperty` first to find out what it removes.
+</details>
+
+## Tab completion
+
+### The problem
+
+Commands and file names are long, and one wrong letter breaks them. `Get-ChildItem` is easy to mistype. A file called `quarterly-report-final-v2.txt` is worse.
+
+### How it works
+
+Type the first few letters of a command, file or folder name, then press **Tab**. PowerShell looks at what exists and finishes the name for you:
+
+- Type `Get-Chi`, press Tab, and it becomes `Get-ChildItem`.
+- Type `Get-Content gre`, press Tab, and it becomes `Get-Content .\greeting.txt`, if that file is in the current folder. (`.\` means "here, in this folder", from the last lesson.)
+- If several things match, press Tab again to cycle through them. Shift+Tab goes back.
+
+### When it doesn't complete
+
+If you press Tab and nothing happens, that's information too. It usually means nothing with that name is where you think it is: you're in a different folder, or the name starts differently. Check with `Get-Location` and `Get-ChildItem` before you go any further.
+
+<details>
+<summary>Quick check: you type `Get-Content rep` and press Tab, but nothing happens. What does that tell you?</summary>
+
+There's no file or folder starting with "rep" in the current folder. Either you're in the wrong folder, or the file is called something else. Tab just saved you from an error.
+</details>
+
+## Command history
+
+### The problem
+
+You often run nearly the same command twice: once with a typo, then fixed. Or you need to run the same check again after changing something. Typing it all again is slow, and you might make a new typo.
+
+### How it works
+
+PowerShell remembers every command you've run in this window. That list is your **command history**.
+
+- Press the **Up arrow** to bring back the last command. It appears at the prompt, not yet run.
+- Press Up again to go further back, and Down to come forward again.
+- Use the Left and Right arrows to move along the line and fix something, then press **Enter** to run it.
+
+The history belongs to the window. Close it, and a new window starts with an empty history (or close to it).
+
+<details>
+<summary>Quick check: you press Up and a command appears. Has it run again?</summary>
+
+No. It's just been put back at the prompt, ready for you to change or run. It runs only when you press Enter.
+</details>
+
+## Seeing what's running
+
+Every program running on your computer, the browser, Groundwork's black window, Windows' own background helpers, is listed by **`Get-Process`**. Here are the first five lines of what it prints:
+
+```text
+Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName
+-------  ------    -----      -----     ------     --  -- -----------
+    226      10     2936      12476              8804   0 AggregatorHost
+    359      20    13576      46104       0.63  24680   1 AppActions
+    480      23     7776      35760              8456   0 AppHelperCap
+    464      25    55868      81412       0.19   4484   1 ApplicationFrameHost
+    504      17    44284      29960       5.28   4396   0 audiodg
+```
+
+Each line is one running program. Three columns matter:
+
+| Column | What it means |
 | --- | --- |
-| **Tab** | Finishes the command or file name you've started typing. Press it again to cycle through other matches. |
-| **Up arrow** | Brings back your previous command, so you can run it again or fix a typo. Press it again to go further back. |
-| **Ctrl+C** | Stops whatever command is running. The terminal's emergency brake. |
-| `cls` | Clears the screen. Nothing is deleted, the window just gets tidy. |
-| **Right-click** | Pastes, in the PowerShell window. |
+| **ProcessName** | The program's name. They're in alphabetical order. |
+| **Id** | An ID number Windows gives each running program, so it can tell them apart. |
+| **CPU(s)** | How many seconds of the **processor's** time it has used. The processor is the chip that does the computer's actual work. |
 
-**Tab** also prevents typos. Type the first few letters of a file name and press Tab. If it doesn't complete, the file probably isn't where you think it is, and that's useful information too.
+You can ignore the other columns for now. They're about memory, in units most people never need.
 
-**Ctrl+C** in a terminal means "stop", not "copy". That surprises everyone at first. Some commands keep running until you stop them, and Ctrl+C is how.
+The full list is long, usually a couple of hundred lines, and your names will be different. Most are parts of Windows working quietly in the background. You'll come back to this list in *Programs, processes and ports*. For now it's a perfect example of output that's too long to read, which is where pipes come in.
+
+<details>
+<summary>Quick check: Groundwork's black window is open. Will it be in Get-Process's list?</summary>
+
+Yes. Everything running is in the list, including Groundwork. (It's called node, for reasons you'll see in a couple of lessons.)
+</details>
 
 ## Connecting commands
 
-Two symbols turn small commands into powerful ones.
+Two symbols turn small commands into powerful ones. First, a word you need for both: most commands produce **output**, the text or list they show when they run.
 
 ### The pipe: `|`
 
-Most commands produce some **output**: the text or list they show when they finish. The **pipe**, `|` (on most keyboards, Shift plus the backslash key), sends one command's output into the next command, instead of to the screen.
+#### The problem
+
+`Get-Process` prints hundreds of lines. You only want the top five. You could scroll, but there's a better way: hand the list to a second command that cuts it down.
+
+#### How it works
+
+The **pipe**, `|` (on most keyboards, Shift plus the backslash key), sends one command's output into the next command, instead of to the screen.
+
+```powershell
+Get-Process | Select-Object -First 5
+```
+
+`Get-Process` makes the full list. Instead of printing it, the pipe hands it to `Select-Object -First 5`, which keeps the first five and prints those. That's exactly the five-line output shown above.
+
+You can chain as many as you like:
 
 ```powershell
 Get-Process | Sort-Object CPU -Descending | Select-Object -First 5
@@ -201,70 +432,188 @@ Get-Process | Sort-Object CPU -Descending | Select-Object -First 5
 
 Read it left to right, like an assembly line:
 
-1. `Get-Process` lists every program running on the computer right now.
-2. `| Sort-Object CPU -Descending` sorts that list by how much processor time each one has used, biggest first.
-3. `| Select-Object -First 5` keeps only the first five.
+| Part | What it does |
+| --- | --- |
+| `Get-Process` | Lists every program running right now. |
+| `\| Sort-Object CPU -Descending` | Sorts that list by the CPU column. `-Descending` means biggest first. |
+| `\| Select-Object -First 5` | Keeps only the first five of the sorted list. |
 
-Each command does one small job. The pipe joins them into something bigger. You'll see a long pipe in the task below.
+The result: the five programs that have used the most processor time. Each command does one small job. The pipe joins them into something bigger. In the task you'll run `Get-Process` with and without a pipe, and see the difference.
+
+<details>
+<summary>Quick check: in `Get-Process | Select-Object -First 5`, where does Select-Object get its list from?</summary>
+
+From Get-Process, through the pipe. Select-Object doesn't look at your computer itself. It only works on what's handed to it.
+</details>
 
 ### Redirect: `>`
 
-`>` sends a command's output into a **file** instead of to the screen:
+#### The problem
+
+Output on the screen disappears as soon as you close the window. Sometimes you want to keep it: to read it later, to send it to someone, or so Groundwork can check your work.
+
+#### How it works
+
+`>` sends a command's output into a **file** instead of to the screen. This is called **redirecting** it.
 
 ```powershell
-"hello" > greeting.txt
+Get-Date              # shows: Sunday, November 22, 2026 6:00:39 PM
+Get-Date > now.txt    # shows: nothing at all
+Get-Content now.txt   # shows: Sunday, November 22, 2026 6:00:39 PM
 ```
 
-That writes the word hello into a new file called `greeting.txt`. Be careful: if the file already exists, `>` replaces everything in it.
+(The `#` and the words after it are notes for you, not part of the command.)
 
-`| Out-File name.txt` does the same job as `> name.txt`. You'll see both.
+The second line is the one that surprises people: **nothing appears**. That's not a failure. The output went into `now.txt`, so there was nothing left to show. `Get-Content` proves it's there.
+
+If the file doesn't exist, `>` creates it. Text works too: `"hello" > greeting.txt` writes the word hello into a new file.
+
+#### The trap: `>` replaces everything
+
+If the file already exists, `>` throws away everything in it first, without asking:
+
+```powershell
+"first" > overwrite-test.txt
+"second" > overwrite-test.txt
+Get-Content overwrite-test.txt    # shows only: second
+```
+
+"first" is gone for good. So before you redirect into a file, make sure it's not one you want to keep.
+
+#### Out-File
+
+`| Out-File name.txt` does the same job as `> name.txt`: the pipe hands the output to `Out-File`, which writes it into the file. You'll see both in this course. They're interchangeable.
 
 <details>
 <summary>Quick check: what's the difference between `|` and `>`?</summary>
 
-`|` passes output into another command. `>` writes output into a file.
+`|` passes output into another **command**. `>` writes output into a **file**, replacing whatever was in it.
+</details>
+
+## Stopping a command: Ctrl+C
+
+Most commands finish by themselves in a moment. Some don't. A few keep running until you stop them, on purpose: later in the course you'll run servers that wait all day for visitors. And sometimes a command just takes far longer than you expected.
+
+**Ctrl+C** stops whatever command is running in the window. In the task you'll try it on `ping -t localhost`, which checks over and over whether your computer answers, and never stops by itself. Each second, a line like this appears:
+
+```text
+Reply from ::1: time<1ms
+```
+
+Press Ctrl+C and the lines stop. ping prints a short summary and the prompt comes back, ready for your next command.
+
+Ctrl+C in a terminal means **stop**, not copy. That surprises everyone at first. To copy text from the PowerShell window, select it with the mouse, then right-click. To paste, right-click with nothing selected.
+
+<details>
+<summary>Quick check: a command has been running for five minutes and you want your prompt back. Should you close the window?</summary>
+
+Try Ctrl+C first. It stops the command and keeps the window, its current folder and its history. Closing the window works too, but you lose all that.
 </details>
 
 ## Reading errors
 
-When a command fails, PowerShell prints an error message in red. Red text isn't the computer shouting at you. It's a message, and usually a precise one:
+When a command fails, PowerShell prints an error message in red. Red text isn't the computer shouting at you. It's a message, and usually a precise one. Here's the full error from the task:
 
 ```text
-Get-Content : Cannot find path 'C:\Users\sam\Groundwork-Practice\does-not-exist.txt'
-because it does not exist.
+Get-Content : Cannot find path 'C:\Users\sam\Groundwork-Practice\terminal-lesson\does-not-exist.txt' because it does not exist.
+At line:1 char:1
++ Get-Content does-not-exist.txt
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\sam\Gr...s-not-exist.txt:String) [Get-Content], ItemNotFoundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
 ```
 
-Read it piece by piece:
+It looks like a lot, but nearly everything you need is on the **first line**:
 
-- **Which command failed:** `Get-Content`, at the start.
+- **Which command failed:** `Get-Content`, before the colon.
 - **What went wrong:** it "cannot find path".
-- **Where:** the exact path it tried.
+- **Where:** the exact path it tried. Notice it's an absolute path: PowerShell turned your relative `does-not-exist.txt` into a full address, starting from the current folder.
 
-So the fix is either to correct the file name, or to `cd` into the folder where the file really is. Most of the time, the answer is in the message.
+The rest is detail:
 
-A good habit for any error: read it slowly, once, all the way through. If it still makes no sense, copy the exact text and search for it, or ask about it using the four-part question from the *Asking good questions* lesson.
+- `At line:1 char:1`, and the line with the `~~~~` under it, point at the part of what you typed that failed. Useful when you typed several commands on one line.
+- `CategoryInfo` and `FullyQualifiedErrorId` are a summary for programs and for searching online. You can usually skip them.
 
-## Getting help on a command
+So the fix is either to correct the file name, or to `cd` into the folder where the file really is.
 
-`Get-Help` followed by a command name shows what that command does and which options it takes:
+### Two errors you'll see constantly
 
-```powershell
-Get-Help Copy-Item
+| The first line says | It means | Check |
+| --- | --- | --- |
+| `Cannot find path '...'` | The command is fine, but the **file or folder** isn't there | The spelling of the name, and your current folder (`Get-Location`) |
+| `The term '...' is not recognized as the name of a cmdlet...` | There's no **command** with that name | The spelling of the command |
+
+Here's the second one, from a typo in the task:
+
+```text
+Get-Contnet : The term 'Get-Contnet' is not recognized as the name of a cmdlet, function, script file, or operable
+program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
 ```
 
-The first time, it may offer to download fuller help pages. Press **N**: the short version is enough.
+It even tells you what to do: "Check the spelling of the name". (You'll see "is not recognized" again in a later lesson, for programs that are installed but that Windows can't find.)
+
+A good habit for any error: read it slowly, once, all the way through the first line. If it still makes no sense, copy the exact text and search for it, or ask about it using the four-part question from the *Asking good questions* lesson.
+
+<details>
+<summary>Quick check: you run `Get-Content notes.txt` and get "Cannot find path". You're sure the file exists. What's the most likely problem?</summary>
+
+You're in a different folder from the file. A relative name like `notes.txt` is looked for in the current folder. Run `Get-Location` to see where you are, then `cd` to the right folder, or give the full path.
+</details>
 
 ## Which shell is which?
 
-A **shell** is the program that reads the commands you type and runs them. The terminal window is just the frame. The shell inside it does the work. You'll meet three:
+### The terminal and the shell are different things
 
-| Shell | Where you'll see it |
+So far "the terminal" has meant the whole black window. Strictly, there are two parts:
+
+- The **terminal** is the window: it shows text and takes your typing.
+- The **shell** is the program inside it that reads your commands and runs them. It decides which commands exist and what they mean.
+
+When you opened PowerShell, you got a window with the PowerShell shell already running in it. But the same window can run a different shell. You'll do exactly that in the task, by typing `cmd`.
+
+### How to tell which shell you're in
+
+Look at the prompt:
+
+| Prompt | Shell |
 | --- | --- |
-| **PowerShell** | Modern Windows. What we use in this course. |
-| **Command Prompt** (also called cmd) | Older Windows. Still used by files ending in `.bat`, like Groundwork's `start.bat`. |
-| **Bash** | Linux and Mac computers, and most of the computers that run websites. That's the next lesson. |
+| `PS C:\Users\sam>` | **PowerShell**. Modern Windows. What we use in this course. |
+| `C:\Users\sam>` | **Command Prompt**, also called cmd. Older Windows. No `PS` at the start. |
+| `sam@server:~$` | **Bash**, on Linux and Mac computers, and most of the computers that run websites. That's the next lesson. |
 
-The ideas are the same everywhere: commands, arguments, options, pipes and errors. Only the command names differ.
+### What changes when you switch
+
+Each shell has its own commands. Here's cmd's `dir`, its version of listing files. (In the task you'll have more files by this point.)
+
+```text
+ Volume in drive C is Windows
+ Volume Serial Number is 1A2B-3C4D
+
+ Directory of C:\Users\sam\Groundwork-Practice\terminal-lesson
+
+11/22/2026  05:56 PM    <DIR>          .
+11/22/2026  05:56 PM    <DIR>          ..
+11/22/2026  05:56 PM                16 greeting.txt
+               1 File(s)             16 bytes
+               2 Dir(s)  165,747,712,000 bytes free
+```
+
+And here's what cmd says when you give it a PowerShell command:
+
+```text
+'Get-ChildItem' is not recognized as an internal or external command,
+operable program or batch file.
+```
+
+Same window, same folder, same files. Different shell, different commands. Typing `exit` leaves cmd and takes you back to PowerShell.
+
+You'll still meet cmd: files ending in `.bat`, like Groundwork's `start.bat`, are run by it. The ideas are the same everywhere: commands, arguments, options, pipes and errors. Only the command names differ.
+
+<details>
+<summary>Quick check: a guide tells you to type `dir`, and you're in PowerShell. Will it work?</summary>
+
+Yes, as it happens: PowerShell has `dir` as a short name for Get-ChildItem. But many cmd and Bash commands don't exist in PowerShell, and the other way round. When a guide's command is "not recognized", check which shell the guide was written for.
+</details>
 
 <ConsultantNote>
 Setup instructions, documentation and fixes are written as commands. A consultant who's comfortable in the terminal can follow any project's instructions, and can see exactly what a script is about to do before anyone runs it.
@@ -276,10 +625,17 @@ Setup instructions, documentation and fixes are written as commands. A consultan
 | --- | --- |
 | **Argument** | What a command works on, like a file name |
 | **Option / flag / parameter** | A dash-word that changes how a command works, like `-Force` |
-| **Verb-noun** | PowerShell's naming pattern, like `Get-ChildItem` |
+| **Verb-noun** | PowerShell's naming pattern, like `Get-ChildItem`. Get commands only look. |
+| **Alias** | A short name for a command, like `ls` for Get-ChildItem |
 | **Tab completion** | Pressing Tab to finish a name you've started typing |
+| **Command history** | The commands you've run in this window. Up arrow brings them back. |
 | **Ctrl+C** | Stops the running command |
+| **`Get-Process`** | Lists the programs running on the computer right now |
+| **Processor (CPU)** | The chip that does the computer's actual work |
 | **Output** | What a command shows when it runs |
 | **Pipe** (`\|`) | Sends one command's output into the next command |
-| **Redirect `>`** | Sends a command's output into a file |
-| **Shell** | The program that reads and runs your commands: PowerShell, cmd or Bash |
+| **Redirect `>`** | Sends a command's output into a file, replacing what was in it |
+| **`Out-File`** | Does the same as `>`, at the end of a pipe |
+| **"Cannot find path"** | The command is fine, but the file or folder isn't where it looked |
+| **"Is not recognized"** | There's no command with that name |
+| **Shell** | The program inside the terminal that reads and runs your commands: PowerShell, cmd or Bash |

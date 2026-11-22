@@ -3,8 +3,8 @@ id: ignore-and-history
 title: "Keeping secrets out, and reading history"
 order: 2
 topic: git-and-github
-minutes: 55
-summary: Using .gitignore so passwords and installed packages never get committed, and looking back through a project's history.
+minutes: 85
+summary: Using .gitignore so passwords and installed packages never get committed, styling your page with CSS, and looking back through a project's history.
 connectivity: offline
 prerequisites:
   - id: first-commits
@@ -16,9 +16,9 @@ prerequisites:
   - id: packages
     need: helpful
     why: Explains node_modules, the other thing every project ignores.
-revision: 2
+revision: 3
 teaches: [gitignore, secrets-in-history, git-ls-files, head-ref, commit-id, git-show, git-blame, css-intro]
-uses: [repository, commit, git-add, git-commit, git-status, git-log, git-diff, wildcard, hidden-files, comment, dotenv-file, secret, api-key, node-modules, virtual-env, dist-folder, build-step, html-tags, redirect, dot-paths, terminal]
+uses: [repository, commit, staging, git-add, git-commit, git-status, git-log, git-diff, git-config, wildcard, hidden-files, comment, dotenv-file, secret, api-key, node-modules, virtual-env, dist-folder, build-step, html-intro, html-tags, add-content, branch-intro, browser, redirect, dot-paths, terminal]
 predict:
   id: p1
   type: mcq
@@ -33,34 +33,50 @@ predict:
 tasks:
   - id: gitignore
     type: terminal
-    title: Ignore a secret, then explore the history
+    title: Ignore a secret, style the page, then explore the history
     instructions: |
-      This continues with the `my-site` repository from the last lesson.
+      This continues with the `my-site` repository from the last lesson. At the end, you'll make a second, throwaway repository to prove that Git never forgets a secret.
     steps:
       - text: Open PowerShell and go into your website's repository.
         command: cd $HOME\Groundwork-Practice\git-lesson\my-site
       - text: Create a pretend secrets file, like a real project's `.env`.
         command: Set-Content .env "API_KEY=pretend-secret-123"
-      - text: Look at the status. Git has noticed `.env` and would happily commit it. That's the danger.
+      - text: Look at the status. Git has noticed `.env` under **Untracked files**, and a `git add .` would happily stage it. That's the danger.
         command: git status
-      - text: Create a `.gitignore` file listing things Git should never track. Each line is a name or pattern.
-        command: Set-Content .gitignore ".env", "node_modules/"
+      - text: "Create a `.gitignore` file listing things Git should never track. The comma puts each name on its own line. Then show the file."
+        command: Set-Content .gitignore ".env", "node_modules/"; Get-Content .gitignore
       - text: Check the status again. `.env` has disappeared from the list, and only `.gitignore` is new.
         command: git status
+      - text: "Prove `.env` wasn't deleted. `Get-ChildItem -Force` lists it in the folder. `git status --ignored` adds a section listing files Git is deliberately ignoring, and `.env` is there."
+        command: Get-ChildItem -Force; git status --ignored
       - text: Commit the `.gitignore` itself, so everyone working on the project shares the same rules.
         command: git add .gitignore; git commit -m "Ignore secrets and installed packages"
-      - text: Add a stylesheet and commit it.
-        command: 'Set-Content style.css "h1 { color: teal; }"; git add style.css; git commit -m "Add a stylesheet"'
-      - text: Save the history, and the list of files Git actually tracks.
+      - text: "Make a stylesheet with one CSS rule, and add a line to the page that tells the browser to use it. Then check the status: one modified file and one new one."
+        command: "Set-Content style.css \"h1 { color: teal; }\"; Add-Content index.html '<link rel=\"stylesheet\" href=\"style.css\">'; git status"
+      - text: "Open the page in your browser, or refresh it if it's still open from the last lesson (File Explorer → Groundwork-Practice → git-lesson → my-site → double-click index.html). The heading is teal now. The paragraph isn't, because the rule only picks `h1`."
+      - text: Stage both files and commit them together, as one change.
+        command: git add .; git commit -m "Add a stylesheet"
+      - text: Save the history, and the list of files Git actually tracks. `.env` is in the folder but not in this list.
         command: git log --oneline > ..\history-2.txt; git ls-files > ..\tracked.txt; Get-Content ..\tracked.txt
-      - text: Look at an older commit. `HEAD` means "the latest commit", and `HEAD~1` means one before it. This shows what that commit changed.
+      - text: "Look at what the latest commit changed. `HEAD` means \"the latest commit, where you are now\". You'll see both files' changes, as `+` lines. Press **Q** if it fills the screen."
+        command: git show HEAD
+      - text: "Now the commit before it. `HEAD~1` means one before HEAD. `--stat` shows just which files changed, and how much."
         command: git show --stat HEAD~1
-      - text: "See who last changed each line of a file, and when. Press **Q** if it fills the screen."
+      - text: "See who last changed each line of the page, and in which commit. Each line starts with a commit ID: compare them with `Get-Content ..\\history-2.txt`."
         command: git blame index.html
+      - text: "Now the proof that Git never forgets. Go up a folder, make a throwaway repository called `secret-demo`, and commit a file with a pretend password in it."
+        command: cd ..; mkdir secret-demo; cd secret-demo; git init; Set-Content settings.txt "PASSWORD=pretend-123"; git add .; git commit -m "Add settings"
+      - text: "\"Fix\" the mistake: delete the file and commit the deletion. `git add .` stages deletions too. Then list the folder: it's empty."
+        command: Remove-Item settings.txt; git add .; git commit -m "Remove the password"; Get-ChildItem
+      - text: "Now ask Git to show the commit before the latest one, and save it. There's the password, in full, on a `+` line. Anyone with a copy of this repository can do the same."
+        command: git show HEAD~1 > ..\leaked.txt; Get-Content ..\leaked.txt
     checks:
       - path: git-lesson/my-site/.gitignore
         contains: .env
         hint: This is created by `Set-Content .gitignore ".env", "node_modules/"`, inside my-site.
+      - path: git-lesson/my-site/index.html
+        contains: style.css
+        hint: Run the step with `Add-Content index.html '<link rel="stylesheet" href="style.css">'` inside my-site.
       - path: git-lesson/tracked.txt
         contains: style.css
         notContains: .env
@@ -68,6 +84,9 @@ tasks:
       - path: git-lesson/history-2.txt
         contains: Ignore secrets
         hint: Commit the .gitignore with the message shown, then run the `git log --oneline > ..\history-2.txt` step.
+      - path: git-lesson/leaked.txt
+        contains: PASSWORD=pretend-123
+        hint: Inside secret-demo, make both commits (add settings.txt, then delete it), then run `git show HEAD~1 > ..\leaked.txt`.
 recall:
   - id: r1
     type: mcq
@@ -90,6 +109,57 @@ recall:
     type: self
     prompt: A secret got committed and pushed to GitHub. Is deleting it in a new commit enough? What should happen?
     modelAnswer: No. It's still in the history, and it may already have been copied. The secret must be treated as leaked, so change it (rotate the key or password) straight away. Cleaning it out of the history is a secondary step.
+  - id: r5
+    type: mcq
+    prompt: You add `.env` to .gitignore. What happens to the .env file in your folder?
+    options:
+      - It's deleted
+      - Nothing. It stays exactly as it was. Git just stops offering to track it
+      - It's moved into .git
+      - It's encrypted
+    answer: 1
+    why: .gitignore only changes what Git notices. `Get-ChildItem -Force` still lists the file, and `git status --ignored` shows Git is ignoring it.
+  - id: r6
+    type: mcq
+    prompt: A file is in your project folder, but `git ls-files` doesn't list it. What does that tell you?
+    options:
+      - The file is broken
+      - Git isn't tracking it. It's either new and not committed yet, or ignored
+      - It's hidden
+      - It's been deleted
+    answer: 1
+    why: git ls-files lists only the files Git is tracking, which is what's in the latest commit plus anything staged.
+  - id: r7
+    type: mcq
+    prompt: Your log shows `cb9398d Add a stylesheet`. What is `cb9398d`?
+    options:
+      - The time of the commit
+      - The start of the commit's unique ID, which you can use in commands like `git show cb9398d`
+      - A password
+      - The branch name
+    answer: 1
+    why: Every commit has a long unique ID. Git shows the first seven characters, which is enough to name it.
+  - id: r8
+    type: short
+    prompt: Which command shows what one commit changed, as + and - lines?
+    accept: ['git show']
+    answerText: git show (for example git show HEAD)
+  - id: r9
+    type: mcq
+    prompt: A line in your project looks wrong, and you want to know who changed it last and in which commit. Which command?
+    options: [git log, git blame file, git status, git ls-files]
+    answer: 1
+    why: git blame shows, for every line of a file, the commit that last changed it, the author and the date.
+  - id: r10
+    type: mcq
+    prompt: 'You write `h1 { color: teal; }` in style.css, but the heading stays black. What''s the most likely reason?'
+    options:
+      - CSS doesn't support teal
+      - The HTML page doesn't link to style.css, so the browser never loads it
+      - The file needs to be committed first
+      - You need to restart the computer
+    answer: 1
+    why: A stylesheet does nothing on its own. The page needs `<link rel="stylesheet" href="style.css">`, and the file name must match exactly.
 cards:
   - id: gitignore
     front: What is `.gitignore` for?
@@ -103,6 +173,21 @@ cards:
   - id: blame
     front: What does `git blame file` show?
     back: Who last changed each line of a file, in which commit, and when. Useful for understanding why code is the way it is.
+  - id: ignore-tracked
+    front: You added .env to .gitignore, but Git still shows it as modified. Why?
+    back: .gitignore only affects files Git isn't tracking yet. .env was already committed. `git rm --cached .env` stops tracking it, and the secret must still be changed.
+  - id: ls-files
+    front: What does `git ls-files` show?
+    back: Every file Git is tracking. Compare it with the folder to spot files that are ignored or not committed yet.
+  - id: commit-id
+    front: What is a commit ID?
+    back: A unique code for a commit, worked out from its contents. Git usually shows the first seven characters, like cb9398d, and you can use that in commands.
+  - id: git-show
+    front: What does `git show HEAD~1` show? And with `--stat`?
+    back: The commit before the latest one, with its message and every line it added or removed. `--stat` shows just the list of files and how many lines changed.
+  - id: css
+    front: 'What does `h1 { color: teal; }` mean, and how does a page use it?'
+    back: '"Make every h1 heading teal." It goes in a .css file, and the HTML page loads that file with `<link rel="stylesheet" href="style.css">`.'
 testOut:
   - id: t1
     type: mcq
@@ -121,45 +206,114 @@ docs:
     url: https://git-scm.com/docs/gitignore
   - title: "GitHub Docs: Ignoring files"
     url: https://docs.github.com/en/get-started/git-basics/ignoring-files
+  - title: "Pro Git book: Viewing the Commit History"
+    url: https://git-scm.com/book/en/v2/Git-Basics-Viewing-the-Commit-History
+  - title: "MDN: CSS basics"
+    url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Your_first_website/Styling_the_content
 videos: []
 ---
 
 ## In this lesson
 
 - Why some files must **never** go into Git, and how `.gitignore` keeps them out.
-- Why a secret committed once is a secret leaked forever.
-- How to read a project's history: who changed what, when, and why.
-- A first look at **CSS**, the language that styles web pages.
+- A first look at **CSS**, the language that styles web pages, and how a page loads it.
+- How to read a project's history: naming commits, seeing what each one changed, and who changed each line.
+- Why a secret committed once is a secret leaked forever. You'll prove it to yourself.
 
 ## Not everything belongs in Git
 
-Git is meant for the files **people write**. Some files in a project folder shouldn't be tracked at all:
+### The problem
+
+In the last lesson, `git add .` staged every change in the folder. That's handy, but it's also a trap. A real project folder holds files that must **never** be committed:
 
 | Never commit | Why |
 | --- | --- |
 | `.env` and other secret files | Anyone with the code would get the keys (from *Environment variables and PATH*) |
-| `node_modules/`, `.venv/` | Huge, and rebuilt from package.json or requirements.txt (from *Packages*) |
-| `dist/`, `build/` | Made by a build, not written by people |
+| `node_modules/`, `.venv/` | Huge, and rebuilt from package.json or requirements.txt by anyone who needs them (from *Packages, npm, pip and lockfiles*) |
+| `dist/`, `build/` | Made by a build, not written by people. They'd change with every build. |
 | Personal settings and junk | Like an editor's settings folder, or Windows' `Thumbs.db` |
+
+Git is meant for the files **people write**. Everything else either can be rebuilt, or must stay private.
+
+Here's what `git status` shows after you make a `.env` file in your repository, in the task:
+
+```text
+On branch main
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.env
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+Git sees `.env` and is offering to track it. One `git add .` and the next commit would include your secrets.
 
 ## .gitignore
 
-A file called **`.gitignore`**, in the top folder of the repository, lists names and patterns Git should ignore. Git then acts as if those files don't exist: they won't show up in `git status`, and `git add .` won't stage them.
+### What it is
+
+**`.gitignore`** is a plain text file, in the top folder of the repository, listing names and patterns Git should ignore. Git then acts as if those files don't exist: they don't show up in `git status`, and `git add .` skips them.
 
 ```text
+# Secrets
 .env
+
+# Installed packages
 node_modules/
+
+# Build output, and log files
 dist/
+*.log
 ```
 
-- Each line is a file or folder name.
-- A name ending in `/` means a folder and everything in it.
-- `*` works as a wildcard, as in Bash: `*.log` means every file ending in `.log`.
-- Lines starting with `#` are comments.
+The rules:
 
-The `.gitignore` file itself **is** committed, so everyone on the team shares the same rules.
+- **Each line is a file or folder name.** `.env` ignores any file called `.env`.
+- **A name ending in `/` means a folder** and everything in it. `node_modules/` ignores the whole folder, however many thousand files are inside.
+- **`*` is a wildcard**, as in *Bash: the language of servers*. `*.log` means every file whose name ends in `.log`.
+- **Lines starting with `#` are comments**, for people to read. Git ignores them.
 
-Notice its name starts with a dot, like `.env` and `.git`. That's the Linux tradition for settings files, which you met in the Bash lesson.
+Notice its name starts with a dot, like `.env` and `.git`: the Linux tradition for settings files. The name has to be exactly `.gitignore`. If Notepad saves it as `.gitignore.txt`, Git won't read it, and nothing is ignored. Making it with `Set-Content`, as the task does, avoids that.
+
+### What changes, and what doesn't
+
+After the task creates `.gitignore`, the same `git status` shows:
+
+```text
+On branch main
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.gitignore
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+`.env` has gone from the list. But it hasn't gone from your folder. `.gitignore` changes what Git **notices**, not what's on the disk. Ask Git to show ignored files too, and you'll see it's being ignored on purpose:
+
+```text
+PS> git status --ignored
+On branch main
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.gitignore
+
+Ignored files:
+  (use "git add -f <file>..." to include in what will be committed)
+	.env
+```
+
+The `.gitignore` file itself **is** committed, so everyone on the team shares the same rules. And it should be set up **before** the first commit that could include secrets. In the task, you create it before committing anything else.
+
+### The trap: it only works on files Git isn't tracking yet
+
+`.gitignore` stops Git **starting** to track a file. If a file was already committed, adding it to `.gitignore` does nothing: Git keeps tracking it. Here's a repository where `.env` was committed first and ignored afterwards. After changing `.env`, Git still reports it:
+
+```text
+Changes not staged for commit:
+	modified:   .env
+```
+
+The command `git rm --cached .env` tells Git to stop tracking the file while leaving it on disk. But that doesn't make the secret safe. It's already in an old commit, as you're about to see.
 
 <details>
 <summary>Quick check: you add `.env` to .gitignore. Is .env deleted?</summary>
@@ -167,52 +321,252 @@ Notice its name starts with a dot, like `.env` and `.git`. That's the Linux trad
 No. The file stays on your computer, exactly as it was. Git just stops noticing it, so it never gets committed.
 </details>
 
-<Callout kind="warn" title="Git never forgets">
-Git keeps every version, so a secret committed once stays in the history **even after you delete the file**. Anyone who can see the repository can look at that old commit. If a password or key is ever committed, especially to GitHub, **change it immediately**. Automated programs scan public repositories for keys within minutes.
-</Callout>
-
-That's why `.gitignore` should be set up **before** the first commit that could include secrets. In the task, you'll create it before committing anything else.
-
 ## A little CSS
 
-In the task you'll add a second file to your website: a **stylesheet**. Stylesheets are written in **CSS** (Cascading Style Sheets), the language that controls how a web page looks: colors, sizes, spacing and layout. HTML says what things **are**. CSS says how they **look**.
+### The problem
+
+In the task you'll add a second file to your website. HTML says what things **are**: this is a heading, that's a paragraph. But how should they **look**? What color, what size, how far apart? HTML on its own leaves that to the browser's plain defaults.
+
+That's the job of **CSS** (Cascading Style Sheets): the language that controls how a web page looks. CSS is written in a **stylesheet**, a plain text file ending in `.css`.
+
+### A CSS rule
 
 ```css
 h1 { color: teal; }
 ```
 
-That's one CSS rule. Read it as: "for every `h1` heading, make the text color teal". The part before the braces picks what to style. Inside the braces, each setting is a name, a colon, a value, and a semicolon.
+That's one CSS **rule**. Read it as: "for every `h1` heading, make the text color teal".
 
-That's all the CSS you need for this module. You'll learn more in Stage 3.
+```text
+h1    {   color   :   teal   ;   }
+│         │           │      │
+│         │           │      └─ a semicolon ends each setting
+│         │           └─ the value
+│         └─ the setting to change
+└─ which elements to style: here, every <h1>
+```
+
+The part before the curly braces picks **what** to style. Inside the braces, each setting is a name, a colon, a value and a semicolon. You can put several settings in one rule, and several rules in one file.
+
+### How the page finds the stylesheet
+
+Here's the part beginners miss: **a stylesheet does nothing on its own.** The browser opens `index.html`, not `style.css`. The HTML page has to tell the browser to fetch the stylesheet, with a `<link>` tag:
+
+```html
+<link rel="stylesheet" href="style.css">
+```
+
+| Part | Meaning |
+| --- | --- |
+| `<link>` | Connect another file to this page. It has no closing tag, because it wraps no text. |
+| `rel="stylesheet"` | The connection is a stylesheet (`rel` is short for relationship) |
+| `href="style.css"` | Which file: style.css, in the same folder as the page |
+
+So the chain is:
+
+```text
+browser opens index.html  →  finds the <link> tag  →  loads style.css  →  applies the rule  →  heading is teal
+```
+
+The words `rel="stylesheet"` and `href="style.css"` inside the tag are **attributes**: extra details that go inside an opening tag, written `name="value"`.
+
+In the task you'll add the link at the end of the page with `Add-Content`. On real sites it goes in a section at the top of the page, which you'll meet in Stage 3. The browser handles both.
+
+**If the heading doesn't change**, check the chain. Is the `<link>` line in index.html? Does `href` match the file name exactly? Is there a typo in the rule, like a missing `}`? Browsers don't show errors for CSS. A broken rule is just quietly skipped.
+
+<details>
+<summary>Quick check: you make a style.css with a rule in it, but forget the link tag. What does the page look like?</summary>
+
+Exactly the same as before. The browser only loads files the page asks for, so it never reads style.css.
+</details>
 
 ## Reading history
 
-The history is one of Git's most useful features, especially in someone else's project.
+The history is one of Git's most useful features, especially in someone else's project. To use it, you need a way to say **which** commit you mean.
 
-| Command | Shows |
-| --- | --- |
-| `git log --oneline` | Every commit, one per line, newest first |
-| `git show HEAD~1` | What one particular commit changed |
-| `git show --stat HEAD~1` | Just which files that commit changed, and how much |
-| `git diff` | Changes you haven't committed yet |
-| `git blame index.html` | Who last changed each line of a file, and in which commit |
-| `git ls-files` | Every file Git is tracking |
+### Commit IDs
 
-### Naming a commit
+Every commit has a unique ID: a long code of 40 letters and numbers, like `cb9398de38e4a278cec0aca9fde90f46a4d3a9b7`. Git works it out from everything in the commit: the files, the message, the author, the time and the commit before it. Change any of those, and you'd get a completely different ID. That's why yours will never match the ones in this lesson.
 
-Every commit has a unique ID: a long code of letters and numbers, usually shown shortened to its first seven characters, like `ca05569`. You'll see them at the start of each line in `git log --oneline`.
+Nobody types 40 characters. Git shows the first seven, like `cb9398d`, and accepts them in any command. That's the code at the start of each line in `git log --oneline`:
 
-There's also a handy nickname: **`HEAD`** means "the latest commit, where I am now". `HEAD~1` means one commit before that, `HEAD~2` two before, and so on. You can use either an ID or a HEAD name in commands like `git show`.
+```text
+cb9398d Add a stylesheet
+0b46d3b Ignore secrets and installed packages
+298f625 Add a line about me
+db418bb Add a first page
+```
+
+So `git show 298f625` means "show me the 'Add a line about me' commit".
+
+### HEAD
+
+Copying IDs gets tedious, and most of the time you care about recent commits. So Git has a nickname: **`HEAD`** means "the latest commit, where I am now". It moves forward each time you commit.
+
+You can count backwards from it with `~`:
+
+```text
+HEAD~3        HEAD~2              HEAD~1                 HEAD
+db418bb  ←    298f625        ←    0b46d3b           ←    cb9398d
+"Add a        "Add a line         "Ignore secrets..."     "Add a stylesheet"
+first page"   about me"                                    (you are here)
+```
+
+`HEAD~1` is one before HEAD, `HEAD~2` two before, and so on. You can use a HEAD name anywhere you'd use an ID.
+
+You saw a hint of this in the last lesson: `git log --oneline` marks the newest commit `(HEAD -> main)`. Read it as "you are here, on main".
 
 <details>
-<summary>Quick check: what does `git show HEAD~2` show?</summary>
+<summary>Quick check: you make a new commit. Does `HEAD~1` mean the same commit as it did before?</summary>
 
-What changed in the commit two before the latest one.
+No. HEAD moves to the new commit, so HEAD~1 is now the commit that used to be HEAD. HEAD names are relative to where you are. IDs never change.
 </details>
+
+### git show: what did one commit change?
+
+**`git show`** shows one commit: its details, then every line it added or removed, in the same format as `git diff`. Here's `git show HEAD` after the task's stylesheet commit:
+
+```text
+commit cb9398de38e4a278cec0aca9fde90f46a4d3a9b7
+Author: Sam Lee <sam@example.com>
+Date:   Sun Nov 22 17:59:52 2026 -0500
+
+    Add a stylesheet
+
+diff --git a/index.html b/index.html
+index 62070ea..4cd7ed1 100644
+--- a/index.html
++++ b/index.html
+@@ -1,2 +1,3 @@
+ <h1>My first page</h1>
+ <p>Made by me.</p>
++<link rel="stylesheet" href="style.css">
+diff --git a/style.css b/style.css
+new file mode 100644
+index 0000000..e6608d8
+--- /dev/null
++++ b/style.css
+@@ -0,0 +1 @@
++h1 { color: teal; }
+```
+
+- The top part is the same as in `git log`: full ID, author, date, message.
+- Then a diff for **each file** the commit touched. Here, two.
+- In index.html, two lines are unchanged (starting with a space) and one was added (`+`).
+- style.css says `new file mode`, and the old version is `/dev/null`, Linux's name for "nothing". The file didn't exist before this commit.
+
+For a quick summary instead of every line, add `--stat`:
+
+```text
+PS> git show --stat HEAD
+...
+ index.html | 1 +
+ style.css  | 1 +
+ 2 files changed, 2 insertions(+)
+```
+
+Each file, and how many lines were added (`+`) or removed (`-`).
+
+### git ls-files: what is Git actually tracking?
+
+Your folder and Git's idea of the project aren't always the same. Some files are ignored, and some are new and not committed yet. **`git ls-files`** lists exactly the files Git is tracking:
+
+```text
+PS> git ls-files
+.gitignore
+index.html
+style.css
+```
+
+Compare with the folder:
+
+```text
+PS> (Get-ChildItem -Force).Name
+.git
+.env
+.gitignore
+index.html
+style.css
+```
+
+`.env` is in the folder but not tracked: that's .gitignore working. (`.git` isn't tracked either. It's the history itself.) On a real project, `git ls-files` is how you check that no secret file ever got in.
+
+### git blame: who changed this line?
+
+**`git blame`** goes through a file line by line, and shows the commit that last changed each one:
+
+```text
+PS> git blame index.html
+^db418bb (Sam Lee 2026-11-22 17:56:10 -0500 1) <h1>My first page</h1>
+298f6258 (Sam Lee 2026-11-22 17:56:11 -0500 2) <p>Made by me.</p>
+cb9398de (Sam Lee 2026-11-22 17:59:52 -0500 3) <link rel="stylesheet" href="style.css">
+```
+
+Each line reads: the commit's ID, then in brackets the author, the date and time, and the line number, then the line itself. The `^` on the first one marks the very first commit in the history. (Blame shows eight characters of the ID instead of seven. The extra one doesn't matter: `298f625` and `298f6258` are the same commit.)
+
+Once you know which commit changed a line, `git show` with that ID shows the whole change and its message: often the "why" you were looking for. The name sounds harsh, but it's rarely about blaming anyone. It's about finding the context behind code.
 
 ### When output fills the screen
 
 Commands like `git log`, `git show` and `git blame` sometimes show more than fits on screen. Git then lets you scroll with the arrow keys or Space, and shows a `:` at the bottom. **Press Q to get back to the prompt.** Everyone gets stuck here once.
+
+<details>
+<summary>Quick check: what does `git show HEAD~2` show?</summary>
+
+What changed in the commit two before the latest one: its message, author and date, and every line it added or removed.
+</details>
+
+## A secret committed once is leaked forever
+
+### Why deleting it doesn't help
+
+Put together what you know. A commit is a snapshot, and Git keeps every snapshot forever. So what happens if a password gets committed, and then deleted in the next commit?
+
+The latest snapshot doesn't have it. But the **earlier** snapshot still does, and `git show` can display it. You'll do exactly this at the end of the task, in a throwaway repository. After committing a password file, then deleting it and committing again, the folder is empty and the latest commit looks innocent:
+
+```text
+PS> git show HEAD
+...
+    Remove the password
+
+diff --git a/settings.txt b/settings.txt
+deleted file mode 100644
+...
+-PASSWORD=pretend-123
+```
+
+Even the deletion commit shows the password, on the `-` line, because a diff shows what was removed. And one commit back, there it is in full:
+
+```text
+PS> git show HEAD~1
+commit 414f4982a53e73bf4ed58f4a76bacf75f7ef2c0c
+Author: Sam Lee <sam@example.com>
+Date:   Sun Nov 22 18:00:01 2026 -0500
+
+    Add settings
+
+diff --git a/settings.txt b/settings.txt
+new file mode 100644
+index 0000000..d3b40ce
+--- /dev/null
++++ b/settings.txt
+@@ -0,0 +1 @@
++PASSWORD=pretend-123
+```
+
+Anyone with a copy of the repository can run that command. Once a repository is shared, on GitHub for example, that's a lot of people, and you can't take their copies back.
+
+<Callout kind="warn" title="Git never forgets">
+A secret committed once stays in the history **even after you delete the file**. If a password or key is ever committed, especially to GitHub, **change it immediately**: make a new one and cancel the old one. Automated programs scan public repositories for keys within minutes. Removing it from the history is possible, but it's slow and fiddly, and it can't undo copies that were already made.
+</Callout>
+
+That's the real reason for `.gitignore`. It's not tidiness: it's making sure the secret can never get into a commit in the first place.
+
+<details>
+<summary>Quick check: a teammate committed an API key yesterday, noticed today, deleted it, and committed again. They say "it's fixed". What do you tell them?</summary>
+
+It isn't. The key is still in yesterday's commit, and anyone with the repository can see it with `git show`. The key has to be treated as leaked: cancel it and make a new one. Then add the file to .gitignore.
+</details>
 
 <ConsultantNote>
 On a security review, one of the first checks is searching a client's Git history for secrets, not just the current code. Tools exist for exactly this. Finding a live database password in a commit from three years ago is depressingly common.
@@ -223,10 +577,15 @@ On a security review, one of the first checks is searching a client's Git histor
 | Word | Meaning |
 | --- | --- |
 | **.gitignore** | A file listing what Git should never track |
+| **Ignored file** | A file in the folder that Git deliberately doesn't notice. `git status --ignored` lists them. |
 | **CSS** | The language that controls how web pages look |
 | **Stylesheet** | A `.css` file of style rules |
-| **Commit ID** | A commit's unique code, like `ca05569` |
+| **CSS rule** | Which elements to style, then settings in braces, like `h1 { color: teal; }` |
+| **`<link>`** | The HTML tag that tells the browser to load a stylesheet |
+| **Attribute** | An extra detail inside an opening tag, like `href="style.css"` |
+| **Commit ID** | A commit's unique code, like `cb9398d`, worked out from its contents |
 | **HEAD** | The latest commit, where you are now. `HEAD~1` is the one before. |
-| **`git show`** | Shows what a commit changed |
-| **`git blame`** | Shows who last changed each line of a file |
+| **`git show`** | Shows a commit's details and what it changed. `--stat` for just the file list. |
 | **`git ls-files`** | Lists every file Git is tracking |
+| **`git blame`** | Shows who last changed each line of a file, and in which commit |
+| **`/dev/null`** | Linux's name for "nothing". In a diff, it means the file didn't exist on that side. |

@@ -3,16 +3,16 @@ id: conflicts
 title: Merge conflicts, on purpose
 order: 4
 topic: git-and-github
-minutes: 50
-summary: What happens when two people change the same line. You'll cause a conflict deliberately and fix it, so the real ones never scare you.
+minutes: 75
+summary: What happens when two people change the same line. You'll cause a conflict deliberately, back out of it, then fix it, so the real ones never scare you.
 connectivity: offline
 prerequisites:
   - id: branches
     need: essential
     why: A conflict happens when merging branches.
-revision: 2
+revision: 3
 teaches: [merge-conflict, conflict-markers, resolve-conflict, merge-abort, ps-replace, notepad-from-terminal]
-uses: [branch, git-switch, git-merge, merge-commit, git-status, git-add, git-commit, commit-am, html-tags, head-ref, text-editor, pipe, terminal]
+uses: [branch, git-switch, git-merge, merge-commit, git-branch-delete, git-status, git-add, git-commit, git-diff, git-log, commit-am, staging, html-tags, head-ref, text-editor, pipe, terminal]
 predict:
   id: p1
   type: mcq
@@ -27,29 +27,41 @@ predict:
 tasks:
   - id: make-and-fix
     type: terminal
-    title: Cause a conflict, then resolve it
+    title: Cause a conflict, back out, then resolve it
     instructions: |
-      You'll change the page title in two different ways on two branches, then merge them. You'll fix the conflict by hand in Notepad.
+      You'll change the page title in two different ways on two branches, then merge them. You'll see the conflict, cancel it, cause it again, and then fix it by hand in Notepad.
     steps:
       - text: Open PowerShell and go into your website's repository.
         command: cd $HOME\Groundwork-Practice\git-lesson\my-site
+      - text: "First, see what `-replace` does on its own. This reads the page, swaps the words, and prints the result. The heading says \"Welcome to my site\"."
+        command: (Get-Content index.html) -replace 'My first page', 'Welcome to my site'
+      - text: "Now look at the actual file. It still says \"My first page\": the line above only printed a changed copy. Writing it back needs `| Set-Content index.html` on the end, as the next steps do."
+        command: Get-Content index.html
       - text: On a new branch, change the title to "Welcome to my site", and commit.
         command: git switch -c new-title; (Get-Content index.html) -replace 'My first page', 'Welcome to my site' | Set-Content index.html; git commit -am "Friendlier title"
       - text: Back on main, change the **same line** differently, and commit.
         command: git switch main; (Get-Content index.html) -replace 'My first page', 'My homepage' | Set-Content index.html; git commit -am "Rename the title"
       - text: Merge. Git reports a CONFLICT in index.html and stops halfway.
         command: git merge new-title
-      - text: Git's status lists the file under "Unmerged paths".
+      - text: Git's status says you're in the middle of a merge, and lists the file under "Unmerged paths" as "both modified".
         command: git status
-      - text: Open the file in Notepad.
+      - text: "Look inside the file. Git has written both versions of the title into it, between marker lines."
+        command: Get-Content index.html
+      - text: "Back out. `git merge --abort` cancels the merge. The status is clean again, and the file has main's title, with no markers, exactly as before you merged."
+        command: git merge --abort; git status; Get-Content index.html
+      - text: Merge again. The same conflict comes back. This time you'll resolve it.
+        command: git merge new-title
+      - text: Open the file in Notepad. The prompt comes back straight away, but don't run anything else until you've finished in Notepad.
         command: notepad index.html
-      - text: "In Notepad, you'll see both versions between markers: `<<<<<<<`, `=======` and `>>>>>>>`. Decide what the title should be. Combining them is fine, like `<h1>Welcome to my homepage</h1>`. **Delete all three marker lines** and the version you don't want, so one `<h1>` line is left. Save with Ctrl+S, and close Notepad."
+      - text: "In Notepad, you'll see both versions between markers: `<<<<<<<`, `=======` and `>>>>>>>`. Decide what the title should be. Combining them is fine, like `<h1>Welcome to my homepage</h1>`. **Delete all three marker lines** and the version you don't want, so one `<h1>` line is left. Leave the other lines alone. Save with Ctrl+S, and close Notepad."
       - text: Check the file looks right, with no markers left.
         command: Get-Content index.html
-      - text: Tell Git it's resolved by staging the file, then finish the merge.
-        command: git add index.html; git commit --no-edit
-      - text: Save the history.
-        command: git log --oneline > ..\conflict-log.txt; Get-Content ..\conflict-log.txt
+      - text: "Tell Git it's resolved by staging the file, and check the status. It says `All conflicts fixed but you are still merging`."
+        command: git add index.html; git status
+      - text: Finish the merge with a commit. `--no-edit` accepts the suggested message.
+        command: git commit --no-edit
+      - text: Save the history, then delete the merged branch.
+        command: git log --oneline > ..\conflict-log.txt; Get-Content ..\conflict-log.txt; git branch -d new-title
     checks:
       - path: git-lesson/my-site/index.html
         contains: "<h1>"
@@ -84,6 +96,46 @@ recall:
     type: self
     prompt: Why is a merge conflict not a sign that something went wrong?
     modelAnswer: It just means two people changed the same lines, which is normal when people work in parallel. Git refuses to guess which change is right and asks a person to decide. Nothing is lost, and both versions are shown.
+  - id: r5
+    type: mcq
+    prompt: Two branches both changed index.html, one the title on line 1 and the other the footer on line 20. What happens when you merge?
+    options:
+      - A conflict, because it's the same file
+      - Git merges it by itself, taking both changes, because they're on different lines far apart
+      - Git keeps only one change
+      - The merge is refused
+    answer: 1
+    why: Conflicts are about the same lines (or lines right next to each other), not the same file.
+  - id: r6
+    type: mcq
+    prompt: "You run `(Get-Content page.html) -replace 'Hi', 'Hello'`. The words change on screen, but the file still says Hi. Why?"
+    options:
+      - -replace is broken
+      - Nothing wrote the result back. You need `| Set-Content page.html` on the end
+      - The file is read-only
+      - You need to commit
+    answer: 1
+    why: -replace makes a changed copy of the text. Without Set-Content, that copy is only printed.
+  - id: r7
+    type: mcq
+    prompt: You run `notepad index.html`, then immediately `git add index.html` before saving in Notepad. What gets staged?
+    options:
+      - Your edits
+      - The file as it was on disk, still with the markers, because Notepad hadn't saved yet
+      - Nothing
+      - An empty file
+    answer: 1
+    why: PowerShell doesn't wait for Notepad. Save with Ctrl+S and close Notepad before running the next command.
+  - id: r8
+    type: mcq
+    prompt: In the middle of a conflict, you try `git switch other-branch`. What happens?
+    options:
+      - It switches
+      - Git refuses, because you're in the middle of a merge. Finish it or abort it first
+      - The conflict is resolved automatically
+      - The merge is committed
+    answer: 1
+    why: Git says "cannot switch branch while merging". `git merge --abort` gets you out if you're not ready to resolve it.
 cards:
   - id: conflict
     front: What is a merge conflict?
@@ -94,6 +146,15 @@ cards:
   - id: resolve
     front: How do you resolve a conflict?
     back: Edit the file to the version you want, remove the markers, `git add` the file, then `git commit`. Or `git merge --abort` to cancel.
+  - id: abort
+    front: What does `git merge --abort` do, and when can you use it?
+    back: Cancels a merge that stopped with a conflict, putting every file back exactly as before the merge. Use it any time before you commit the merge.
+  - id: replace
+    front: "What does `(Get-Content f) -replace 'a', 'b' | Set-Content f` do?"
+    back: Reads the file, swaps every a for b, and writes the result back to the same file. Without the Set-Content part, it only prints the changed copy.
+  - id: notepad
+    front: What's the catch with `notepad file` in PowerShell?
+    back: PowerShell doesn't wait. Edit, save with Ctrl+S, and close Notepad before running the next command, or Git sees the old file.
 testOut:
   - id: t1
     type: mcq
@@ -120,6 +181,8 @@ docs:
     url: https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging#_basic_merge_conflicts
   - title: "GitHub Docs: Resolving a merge conflict using the command line"
     url: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/addressing-merge-conflicts/resolving-a-merge-conflict-using-the-command-line
+  - title: "Microsoft: about Comparison Operators (-replace)"
+    url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_comparison_operators
 videos: []
 ---
 
@@ -127,22 +190,140 @@ videos: []
 
 - Why merges sometimes stop with a **conflict**, and why that's Git being careful, not broken.
 - How to read the strange markers Git puts in a file.
-- How to resolve a conflict, step by step.
+- How to back out of a conflict, and how to resolve one, step by step.
+- Two terminal skills the task needs: changing text in a file with `-replace`, and editing in Notepad.
 - How to make conflicts rarer.
 
 You'll cause a conflict deliberately in the task, so the first one you meet at work isn't scary.
 
+## Changing a file from PowerShell: -replace
+
+The task needs two branches that change the same line in different ways. Rather than editing by hand twice, it uses one line of PowerShell. You need to understand it before you run it.
+
+### The problem
+
+`Set-Content` replaces a whole file, and `Add-Content` adds to the end. Neither can change **one word in the middle** of a file. For that, you read the file, change the text, and write it back.
+
+### Taking it apart
+
+```powershell
+(Get-Content index.html) -replace 'My first page', 'My homepage' | Set-Content index.html
+```
+
+| Part | Meaning |
+| --- | --- |
+| `(Get-Content index.html)` | Read the file's lines. The brackets make PowerShell finish reading **before** the next part starts. |
+| `-replace 'My first page', 'My homepage'` | In every line, swap the words "My first page" for "My homepage". First what to find, then what to put instead. |
+| `\| Set-Content index.html` | Pipe the changed lines into Set-Content, which writes them back to the file |
+
+It flows left to right:
+
+```text
+read the file  →  changed copy of the text  →  write it back to the file
+Get-Content       -replace                     | Set-Content
+```
+
+### Seeing each part work
+
+The task runs it in pieces first. Without the last part, `-replace` just **prints** a changed copy:
+
+```text
+PS> (Get-Content index.html) -replace 'My first page', 'Welcome to my site'
+<h1>Welcome to my site</h1>
+<p>Made by me.</p>
+<link rel="stylesheet" href="style.css">
+<a href="about.html">About</a>
+```
+
+But the file is unchanged:
+
+```text
+PS> Get-Content index.html
+<h1>My first page</h1>
+...
+```
+
+The changed copy only existed on the screen. It's `| Set-Content index.html` that writes it back. That's a useful habit with any command that changes files: run it without the writing part first, check the output, then add it.
+
+### When it goes wrong
+
+- **No match, no change.** If the words aren't in the file exactly (a typo, or an extra space), `-replace` changes nothing, and gives no error. (Capital letters don't matter: `-replace` ignores the difference.) Run `Get-Content` afterwards to check.
+- **Forgetting the brackets:** `Get-Content index.html -replace ...` makes PowerShell think `-replace` is an option of Get-Content:
+
+```text
+Get-Content : A parameter cannot be found that matches parameter name 'replace'.
+```
+
+<details>
+<summary>Quick check: you run `(Get-Content page.html) -replace 'cat', 'dog'` and see "dog" on screen. Does page.html now say dog?</summary>
+
+No. Nothing wrote it back. Add `| Set-Content page.html` to the end to save the change.
+</details>
+
 ## When Git can't decide
 
-Most of the time, Git merges branches by itself, even when both branches changed the same file, as long as they changed **different lines**. It just takes both changes.
+Most of the time, Git merges branches by itself, **even when both branches changed the same file**, as long as they changed different parts of it. Here's a real merge where one branch changed the title on line 1 and the other changed a footer on line 5:
 
-But when both branches changed the **same line** in different ways, Git has no way of knowing which one is right. Should the title be "My homepage" or "Welcome to my site"? That's a human decision. So Git stops halfway through the merge and asks you.
+```text
+Auto-merging page.html
+Merge made by the 'ort' strategy.
+```
+
+Git just took both changes. No questions asked.
+
+But when both branches changed the **same lines** in different ways, Git has no way of knowing which one is right. Should the title be "My homepage" or "Welcome to my site"? That's a human decision. So Git stops halfway through the merge and asks you.
 
 That's a **merge conflict**. It isn't an error, and nothing is lost. Both versions are kept, waiting for your decision.
 
+(One detail: Git treats lines **right next to each other** as the same area. If one branch changes line 1 and the other changes line 2, that's a conflict too. Changes a few lines apart are fine.)
+
+### What Git says
+
+Here's the real output from the task's merge:
+
+```text
+PS> git merge new-title
+Auto-merging index.html
+CONFLICT (content): Merge conflict in index.html
+Automatic merge failed; fix conflicts and then commit the result.
+```
+
+- **`Auto-merging index.html`**: both branches changed index.html, so Git tried to combine them.
+- **`CONFLICT (content)`**: the content of the file clashes. The file name is on the end.
+- **`Automatic merge failed; fix conflicts and then commit the result.`**: Git stopped halfway. It's telling you the next steps.
+
+And `git status` shows where you are:
+
+```text
+On branch main
+You have unmerged paths.
+  (fix conflicts and run "git commit")
+  (use "git merge --abort" to abort the merge)
+
+Unmerged paths:
+  (use "git add <file>..." to mark resolution)
+	both modified:   index.html
+```
+
+**Unmerged paths** lists every file with a conflict. **Both modified** means both branches changed it. Notice the hints: they're the two ways out, which you'll learn next. `git status` is your map whenever you're unsure where you are in a merge.
+
+While a merge is stopped, Git won't let you do some things, like switching branches:
+
+```text
+fatal: cannot switch branch while merging
+```
+
+You have to finish the merge, or cancel it.
+
+<details>
+<summary>Quick check: two branches changed the same file, but in completely different places. Will merging them conflict?</summary>
+
+No. Conflicts are about the same lines, not the same file. Git combines changes in different places by itself.
+</details>
+
 ## What a conflict looks like
 
-Git writes both versions into the file, between markers:
+Git writes both versions into the file, between marker lines. Here's the real index.html in the middle of the task's merge:
 
 ```text
 <<<<<<< HEAD
@@ -151,15 +332,22 @@ Git writes both versions into the file, between markers:
 <h1>Welcome to my site</h1>
 >>>>>>> new-title
 <p>Made by me.</p>
+<link rel="stylesheet" href="style.css">
+<a href="about.html">About</a>
 ```
 
-Read it in three parts:
+These are **conflict markers**. Read the file in three parts:
 
-- Between `<<<<<<< HEAD` and `=======` is the version on **your current branch** (HEAD, where you are).
-- Between `=======` and `>>>>>>> new-title` is the version from the **branch you're merging in**, new-title.
-- Everything outside the markers merged fine. Here, the `<p>` line.
+| Lines | What they are |
+| --- | --- |
+| `<<<<<<< HEAD` | Start of **your** version: the branch you're on (HEAD, where you are). Here, main. |
+| `<h1>My homepage</h1>` | Main's version of the line |
+| `=======` | The divider between the two versions |
+| `<h1>Welcome to my site</h1>` | The other branch's version |
+| `>>>>>>> new-title` | End of the **incoming** version, labeled with the branch you're merging in |
+| Everything after | Merged fine. Not part of the conflict. |
 
-`git status` lists conflicted files under "Unmerged paths", so you can find them all.
+The markers are just text. Git put them into the file so you can see both versions side by side. They aren't HTML, and if they're left in, the browser will show them on the page as plain text.
 
 <details>
 <summary>Quick check: you're on main, merging a branch called fix-prices. Which version is above the `=======` line?</summary>
@@ -167,33 +355,135 @@ Read it in three parts:
 Main's version, the branch you're on (HEAD). fix-prices' version is below it.
 </details>
 
+## Backing out: git merge --abort
+
+### The problem
+
+Sometimes you start a merge, see a conflict, and realize you're not ready for it. Maybe it's someone else's code and you need to ask them. Maybe there are twenty conflicted files and it's late. You need a way to undo the half-finished merge.
+
+### The command
+
+**`git merge --abort`** cancels the merge and puts everything back exactly as it was before you ran `git merge`. In the task:
+
+```text
+PS> git merge --abort; git status; Get-Content index.html
+On branch main
+nothing to commit, working tree clean
+<h1>My homepage</h1>
+<p>Made by me.</p>
+<link rel="stylesheet" href="style.css">
+<a href="about.html">About</a>
+```
+
+The markers are gone, main's title is back, and the status is clean. Nothing was lost on either branch: new-title still has its commit, waiting. When you're ready, run `git merge` again and the same conflict comes back, as the task shows.
+
+You can abort any time **before** you commit the merge. It's the "get me out of here" button, and knowing it's there makes conflicts much less stressful.
+
+<details>
+<summary>Quick check: you abort a merge. Is the other branch's work deleted?</summary>
+
+No. The other branch is untouched. Aborting only cancels the merge in progress. You can merge again whenever you like.
+</details>
+
+## Opening Notepad from the terminal
+
+To resolve the conflict, you'll edit the file by hand. You can open any file in Notepad straight from PowerShell:
+
+```powershell
+notepad index.html
+```
+
+That opens index.html from the folder you're in. One thing catches everyone out: **PowerShell doesn't wait for you to finish editing.** Notepad opens, and the prompt comes back straight away, ready for the next command.
+
+So if you run `git add` while Notepad is still open with unsaved changes, Git stages the file **as it is on disk**: still with the markers. The routine is:
+
+1. Run `notepad index.html`.
+2. Make your changes in Notepad.
+3. Save with **Ctrl+S**.
+4. Close Notepad.
+5. Only then, go back to PowerShell.
+
+(This is different from Git opening Notepad for a commit message, as in *Install Git and make your first commits*. Then **Git** waits until you close Notepad. When you open Notepad yourself, nothing waits.)
+
+<details>
+<summary>Quick check: you edit the file in Notepad, but forget to press Ctrl+S, then close it and click "Don't save". What's in the file?</summary>
+
+The old version, still with the conflict markers. `Get-Content index.html` will show them. Open it again, make the changes, and save this time.
+</details>
+
 ## Resolving it
+
+Resolving a conflict means: make the file say what it should, then tell Git you've done it.
 
 1. **Open the file** and find the markers. In the task you'll use Notepad. Code editors like VS Code highlight conflicts and add buttons such as "Accept current" and "Accept incoming".
 2. **Decide what it should say.** Keep one side, the other, or a mix of both. It's a judgment, so if it's someone else's work, ask them.
-3. **Delete every marker line**: the `<<<<<<<`, `=======` and `>>>>>>>` lines.
-4. **Save the file.**
-5. **Stage and commit**: `git add index.html`, then `git commit`. Staging the file is how you tell Git "this conflict is resolved".
+3. **Delete every marker line**: the `<<<<<<<`, `=======` and `>>>>>>>` lines. Delete the version you don't want, too.
+4. **Save the file**, and close the editor.
+5. **Check it**: `Get-Content index.html`. One `<h1>` line, no markers.
+6. **Stage it**: `git add index.html`. Staging the file is how you tell Git "this conflict is resolved".
+7. **Commit**: `git commit`. This makes the merge commit that the merge couldn't make by itself.
 
-Changed your mind halfway? **`git merge --abort`** puts everything back exactly as it was before the merge started.
+Here's the file before and after, if you combine the two titles:
 
-<Callout kind="warn" title="Check for leftover markers">
-Git won't stop you committing a file that still has `<<<<<<<` in it. Those lines then break the code, or show up on the website for everyone to see. Always look over the file before you commit.
-</Callout>
-
-## Two commands in the task
-
-**Opening a file in Notepad from the terminal:** `notepad index.html`. PowerShell doesn't wait for you to finish editing: it's ready for the next command straight away. So make your changes, save with **Ctrl+S**, and close Notepad **before** running the next command.
-
-**Changing text in a file from PowerShell.** The task makes its changes with one line like this:
-
-```powershell
-(Get-Content index.html) -replace 'My first page', 'My homepage' | Set-Content index.html
+```text
+Before                              After
+<<<<<<< HEAD                        <h1>Welcome to my homepage</h1>
+<h1>My homepage</h1>                <p>Made by me.</p>
+=======                             <link rel="stylesheet" href="style.css">
+<h1>Welcome to my site</h1>         <a href="about.html">About</a>
+>>>>>>> new-title
+<p>Made by me.</p>
+<link rel="stylesheet" href="style.css">
+<a href="about.html">About</a>
 ```
 
-Read it left to right: read the file, replace the words "My first page" with "My homepage", and pipe the result into `Set-Content`, which writes it back to the same file. It's a quick way to edit a file without opening it. The brackets around `Get-Content index.html` make PowerShell read the whole file first.
+After `git add`, the status tells you there's one step left:
+
+```text
+On branch main
+All conflicts fixed but you are still merging.
+  (use "git commit" to conclude merge)
+
+Changes to be committed:
+	modified:   index.html
+```
+
+And the commit finishes the job:
+
+```text
+PS> git commit --no-edit
+[main 997df33] Merge branch 'new-title'
+```
+
+`--no-edit` accepts Git's suggested message, `Merge branch 'new-title'`, as in the last lesson.
+
+### If you commit too soon
+
+If you try to commit before staging the resolved file, Git refuses:
+
+```text
+error: Committing is not possible because you have unmerged files.
+hint: Fix them up in the work tree, and then use 'git add/rm <file>'
+hint: as appropriate to mark resolution and make a commit.
+fatal: Exiting because of an unresolved conflict.
+U	index.html
+```
+
+The `U` means unmerged. Finish editing the file, `git add` it, then commit.
+
+<Callout kind="warn" title="Check for leftover markers">
+Git won't stop you committing a file that still has `<<<<<<<` in it, once you've staged it. Staging means "I've dealt with it", and Git takes your word. Those lines then break the code, or show up on the website for everyone to see. Always look over the file before you `git add` it.
+</Callout>
+
+<details>
+<summary>Quick check: you've deleted the markers and saved the file. Is the conflict resolved, as far as Git is concerned?</summary>
+
+Not yet. Git only counts it as resolved once you stage it with `git add`. Then `git commit` finishes the merge.
+</details>
 
 ## Fewer conflicts
+
+Conflicts are normal, but small ones are much easier than big ones.
 
 - **Merge often.** The longer branches stay apart, the more they drift, and the bigger the conflicts get.
 - **Keep branches small.** One feature or fix per branch.
@@ -208,7 +498,9 @@ A team that dreads merging usually has branches that live for weeks. Suggesting 
 | Word | Meaning |
 | --- | --- |
 | **Merge conflict** | Two branches changed the same lines differently, so Git needs you to choose |
-| **Conflict markers** | The `<<<<<<<`, `=======` and `>>>>>>>` lines Git writes into the file |
-| **Resolving** | Editing the file to the right version, removing the markers, then staging it |
+| **Conflict markers** | The `<<<<<<<`, `=======` and `>>>>>>>` lines Git writes into the file around the two versions |
+| **Unmerged paths** | In `git status`, the files that still have conflicts |
+| **Resolving** | Editing the file to the right version, removing the markers, then staging and committing it |
 | **`git merge --abort`** | Cancels a merge and puts everything back as it was |
 | **`-replace`** | PowerShell's way to swap one piece of text for another |
+| **`notepad file`** | Opens a file in Notepad. PowerShell doesn't wait, so save and close before carrying on. |

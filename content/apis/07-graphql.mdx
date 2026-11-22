@@ -3,8 +3,8 @@ id: graphql
 title: "GraphQL: ask for exactly what you need"
 order: 7
 topic: software-talking
-minutes: 55
-summary: A different style of API, with one address and a query that names exactly the fields you want, across related data, in one request. Covers how to write queries, variables and mutations, why errors come back with 200, and when GraphQL is worth it.
+minutes: 85
+summary: A different style of API, with one address and a query that names exactly the fields you want, across related data, in one request. Covers over- and under-fetching, how to write queries, the schema, variables and mutations, why errors come back with 200, and when GraphQL is worth it. You'll send real queries with curl before writing them in Python.
 connectivity: offline
 prerequisites:
   - id: versions-and-docs
@@ -16,9 +16,9 @@ prerequisites:
   - id: python-dicts-data
     need: essential
     why: Answers are nested dictionaries and lists.
-revision: 1
+revision: 2
 teaches: [graphql, over-under-fetching, graphql-query, graphql-schema, graphql-variables, graphql-mutation, graphql-errors, graphql-tradeoffs]
-uses: [api, rest, resource, round-trip, latency, http-method, status-code, json, json-object, nesting, openapi, http2, cache-control, cdn, injection-intro, requests-intro, response-json-py, keyword-arguments, triple-quoted-string, function, return-statement, dictionary, dict-key-access, nested-data, list, for-loop, append, in-operator, if-statement, none-value, run-and-check]
+uses: [api, rest, resource, round-trip, latency, http-method, status-code, json, json-object, nesting, openapi, http2, cache-control, cdn, injection-intro, requests-intro, response-json-py, keyword-arguments, triple-quoted-string, function, return-statement, dictionary, dict-key-access, nested-data, list, for-loop, append, in-operator, if-statement, none-value, run-and-check, http-header, content-type, error-body, curl, curl-output-file, practice-folder, powershell, ps-variable, convertfrom-json, pipe, dot-access, collection, crud]
 predict:
   id: p1
   type: mcq
@@ -31,6 +31,66 @@ predict:
   answer: 1
   why: Many requests, and each one sends more data than the screen uses. On a phone network, those round trips add up fast. GraphQL's answer is a single request that names exactly the fields wanted, across related data.
 tasks:
+  - id: graphql-by-hand
+    type: terminal
+    title: Send GraphQL queries with curl
+    instructions: |
+      You'll ask the practice API the same question two ways: REST, which takes two requests and sends whole records, and GraphQL, which takes one request and sends exactly what you named. Then you'll see GraphQL's two kinds of error, use a variable, and create an order with a mutation.
+
+      You'll use curl's `-s`, `-i`, `-o`, `-H` and `-d "@file"` (from *Designing REST APIs*), and `ConvertFrom-Json` with dots (from *Settings files*). Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir graphql-lesson; cd graphql-lesson
+      - text: "The REST way to get order 102's item and its customer's city. First the order: you get every field, though you need one. It says the customer is Grace, but not where she lives."
+        command: curl.exe -s -o rest-order.json http://localhost:4314/orders/102; Get-Content rest-order.json
+      - text: "So a second request, for Grace (customer 2), to read one field, `city`, out of a whole record."
+        command: curl.exe -s -o rest-customer.json http://localhost:4314/v2/customers/2; Get-Content rest-customer.json
+      - text: "Now the GraphQL way. Write the query into a JSON file: the body is an object with one field, `query`, holding the GraphQL as text."
+        command: >-
+          Set-Content query.json '{"query": "{ order(id: 102) { item customer { city } } }"}'; Get-Content query.json
+      - text: "POST it to the one GraphQL address. One request, and the answer has exactly the shape you asked for: the item, and the customer's city, nothing else."
+        command: >-
+          curl.exe -s -o one-query.json -H "Content-Type: application/json" -d "@query.json" http://localhost:4314/graphql; Get-Content one-query.json
+      - text: "Ask for a field that doesn't exist: `price`. Look at the status line: **200 OK**. The problem is reported inside the body, in `errors`, and the message lists the fields that do exist."
+        command: >-
+          Set-Content bad-field.json '{"query": "{ orders { price } }"}'; curl.exe -s -i -o bad-field.txt -H "Content-Type: application/json" -d "@bad-field.json" http://localhost:4314/graphql; Get-Content bad-field.txt
+      - text: "Now a query that can't even be read: the last `}` is missing. This one is a 400, because the server couldn't understand the request at all."
+        command: >-
+          Set-Content broken.json '{"query": "{ orders { item }"}'; curl.exe -s -i -o broken.txt -H "Content-Type: application/json" -d "@broken.json" http://localhost:4314/graphql; Get-Content broken.txt
+      - text: "Use a variable. The query has a `$customer` placeholder, and the value travels separately, in `variables`."
+        command: >-
+          Set-Content vars.json '{"query": "query ($customer: String) { orders(customer: $customer) { id item status } }", "variables": {"customer": "Ada"}}'; curl.exe -s -o vars.txt -H "Content-Type: application/json" -d "@vars.json" http://localhost:4314/graphql; Get-Content vars.txt
+      - text: "Create an order with a mutation, asking for its new id and status back. (`\\\"` is how JSON writes a double quote inside text, so the GraphQL gets `\"Sam\"`.)"
+        command: >-
+          Set-Content mutation.json '{"query": "mutation { createOrder(customer: \"Sam\", item: \"Pen\", total: 3) { id status } }"}'; $made = curl.exe -s -H "Content-Type: application/json" -d "@mutation.json" http://localhost:4314/graphql | ConvertFrom-Json; $made.data.createOrder
+      - text: "It's a real order: ask for it the REST way, using the id the mutation gave back. GraphQL and REST are two doors into the same data."
+        command: >-
+          curl.exe -s -o made-order.json ("http://localhost:4314/orders/" + $made.data.createOrder.id); Get-Content made-order.json
+    checks:
+      - path: graphql-lesson/rest-order.json
+        contains: '"customer":"Grace"'
+        hint: Run the first REST step, for /orders/102.
+      - path: graphql-lesson/rest-customer.json
+        contains: New York
+        hint: Run the second REST step, for /v2/customers/2.
+      - path: graphql-lesson/one-query.json
+        contains: '{"data":{"order":{"item":"Monitor","customer":{"city":"New York"}}}}'
+        hint: Make query.json with the Set-Content step, then POST it with -H "Content-Type application/json" and -d "@query.json".
+      - path: graphql-lesson/bad-field.txt
+        contains: 200 OK
+        hint: Run the price step with -i, so the status line is saved.
+      - path: graphql-lesson/bad-field.txt
+        contains: Cannot query field
+        hint: Run the price step, which asks for a field orders don't have.
+      - path: graphql-lesson/broken.txt
+        contains: 400 Bad Request
+        hint: Run the step with the missing brace, with -i.
+      - path: graphql-lesson/vars.txt
+        contains: USB cable
+        hint: Run the variables step. Ada's orders are a Keyboard and a USB cable.
+      - path: graphql-lesson/made-order.json
+        contains: '"item":"Pen"'
+        hint: Run the mutation step first (it sets $made), then the REST step, in the same window.
   - id: graphql-queries
     type: python
     title: Ask the practice API in GraphQL
@@ -236,6 +296,46 @@ recall:
     type: self
     prompt: Why use GraphQL variables instead of pasting values into the query text?
     modelAnswer: Pasting text into a query is the same mistake as building SQL by gluing text together. Odd characters like quotes break the query, and an attacker could inject extra parts. Variables send the values separately, with their types checked. It also keeps the query text the same every time, which is easier to read and to cache.
+  - id: r5
+    type: mcq
+    prompt: A screen needs each order's item and its customer's city. With REST it calls GET /orders, then GET /customers/N once per order. Which problems is that?
+    options:
+      - Both. Over-fetching, because each answer has whole records, and under-fetching, because one request isn't enough, so it needs many round trips
+      - Neither
+      - Only over-fetching
+      - Only under-fetching
+    answer: 0
+    why: Whole records when you need one field is over-fetching. Needing a request per customer to collect related data is under-fetching. GraphQL fixes both with one query naming exactly the fields.
+  - id: r6
+    type: mcq
+    prompt: 'In the schema line `order(id: Int!): Order`, what does the `!` mean?'
+    options:
+      - The id must be given. It can't be left out
+      - The order is important
+      - It's an error
+      - The id is a list
+    answer: 0
+    why: In GraphQL types, ! means "required, never null". [Order] would mean a list of orders.
+  - id: r7
+    type: mcq
+    prompt: 'Which is a GraphQL mutation?'
+    options:
+      - 'mutation { createOrder(customer: "Sam", item: "Pen") { id } }'
+      - '{ orders { item } }'
+      - 'POST /orders'
+      - 'query { order(id: 1) { item } }'
+    answer: 0
+    why: A mutation changes data. It's written like a query, starting with the word mutation, and still names the fields to send back.
+  - id: r8
+    type: mcq
+    prompt: A GraphQL request comes back 400 Bad Request instead of 200 with errors. What's the likely reason?
+    options:
+      - The query couldn't even be read, like a missing brace, or the body wasn't JSON with a query in it
+      - A field doesn't exist
+      - The server is overloaded
+      - You need an API key
+    answer: 0
+    why: Problems the server can't get past at all (a broken query) are usually a 400. Problems found while answering a readable query (an unknown field) come back as 200 with an errors list.
 cards:
   - id: what
     front: GraphQL in one sentence?
@@ -249,6 +349,18 @@ cards:
   - id: tradeoffs
     front: GraphQL's main costs?
     back: Harder HTTP caching (everything is a POST to one address), expensive queries that need depth and cost limits, and a schema and server library to build and maintain.
+  - id: query-shape
+    front: 'How do you read a GraphQL query like { order(id: 102) { item customer { city } } }?'
+    back: "From the outside in: the order field with argument id 102; from it, the item; and from its customer (another object, so it gets its own braces), the city. The answer has exactly that shape, inside data."
+  - id: schema
+    front: What is a GraphQL schema?
+    back: The typed list of every field and type the API offers, like type Order with id Int and item String. It's built in, so tools can read it from the API and offer autocomplete.
+  - id: variables
+    front: How do GraphQL variables work?
+    back: "Declare a placeholder with its type, like query ($customer: String), use $customer in the query, and send the value separately in the JSON body's variables. The server fills it in safely."
+  - id: mutation
+    front: What's a GraphQL mutation?
+    back: An operation that changes data, like mutation { createOrder(...) { id } }. Written like a query, and it names the fields to send back.
 testOut:
   - id: t1
     type: mcq
@@ -283,30 +395,55 @@ Most APIs you'll meet are REST. The second most common style for public and app 
 - The two problems it solves: **over-fetching** and **under-fetching**.
 - Writing a **query**, with nesting and arguments.
 - The **schema**, **variables** and **mutations**.
-- Why errors arrive with **200 OK**.
+- Why errors usually arrive with **200 OK**.
 - The **trade-offs**: when GraphQL is worth it, and when it isn't.
+
+In the first task you'll ask the practice API the same question the REST way and the GraphQL way, with curl, and compare. In the second, you'll write GraphQL from Python.
 
 ## The problem with lots of little requests
 
-Picture a phone app's order screen showing each order's item and the customer's city. With the REST API from earlier lessons:
+Picture a phone app's order screen. For each order it shows two things: the item, and the city of the customer who ordered it. With the REST API from earlier lessons, getting that for order 102 takes two requests.
 
-1. `GET /orders` returns every order, with every field, when the screen needs one.
-2. Then `GET /customers/1`, `GET /customers/2`… once per customer, each returning the whole customer, to read one field.
+First the order. Real answer:
 
-Two problems:
+```text
+PS> curl.exe -s http://localhost:4314/orders/102
+{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"}
+```
 
-- **Over-fetching**: getting far more data than you need.
-- **Under-fetching**: one request doesn't get everything, so you need several, and each costs a round trip. On a phone network, that's the slow part.
+You needed one field, `item`, and got five. And it tells you the customer is Grace, but not where she lives. So a second request, for Grace's record:
 
-REST teams often respond by building special endpoints for each screen, like `/order-screen-data`. That works, until there are fifty screens across three apps.
+```text
+PS> curl.exe -s http://localhost:4314/v2/customers/2
+{"data":{"id":2,"first_name":"Grace","last_name":"Hopper","email":"grace.hopper@example.com","address":{"city":"New York"}}}
+```
+
+Again, you needed one field, `city`, and got the whole customer. And for a screen of 20 orders, it's 1 request for the orders plus up to 20 for the customers.
+
+That's two separate problems:
+
+- **Over-fetching**: getting far more data than you need. Every answer carries whole records, when the screen shows one or two fields.
+- **Under-fetching**: one request doesn't get everything you need, so you make several, and each one costs a **round trip** across the network. On a phone network, with high latency, those round trips are the slow part.
+
+REST teams often respond by building special endpoints for each screen, like `/order-screen-data`. That works, until there are fifty screens across three apps, and every new screen needs the backend team to build a new endpoint first.
+
+<details>
+<summary>Quick check: an app downloads every customer's full record just to show their names in a list. Over-fetching or under-fetching?</summary>
+
+Over-fetching: it gets far more data than it uses. Under-fetching is when one request isn't enough, so it needs several.
+</details>
 
 ## One endpoint, one query
 
-GraphQL has **one** address, usually `/graphql`, and you POST a **query** that describes the exact shape of data you want:
+### The idea
+
+GraphQL turns it around. Instead of the server deciding what each address returns, the **client** says exactly what it wants. There's **one** address, usually `/graphql`, and you send a **query** describing the exact shape of the data you want back.
+
+Here's the order screen's question, as GraphQL:
 
 ```graphql
 {
-  orders(customer: "Ada") {
+  order(id: 102) {
     item
     customer {
       city
@@ -315,42 +452,84 @@ GraphQL has **one** address, usually `/graphql`, and you POST a **query** that d
 }
 ```
 
-The answer has **exactly that shape**, wrapped in `data`:
+And the practice API's real answer:
 
 ```json
-{
-  "data": {
-    "orders": [
-      {"item": "Keyboard", "customer": {"city": "London"}},
-      {"item": "USB cable", "customer": {"city": "London"}}
-    ]
-  }
-}
+{"data":{"order":{"item":"Monitor","customer":{"city":"New York"}}}}
 ```
+
+One request. Just the two fields. And the answer has **exactly the shape of the query**, wrapped in `data`.
+
+### Reading a query
 
 Read the query from the outside in:
 
-- `orders` is a **field** the API offers at the top level. `(customer: "Ada")` is an **argument**, like a filter.
-- Inside the braces, you list the fields you want from each order: `item`.
-- `customer` is a field whose value is another object, so it gets its own braces, listing the fields wanted from it: `city`. That nesting follows related data, in the **same** request.
+| Part | Means |
+| --- | --- |
+| The outer `{ }` | "Here's what I want." Every query is wrapped in braces |
+| `order` | A **field** the API offers at the top level |
+| `(id: 102)` | An **argument** for that field, like a filter: which order |
+| `{ item customer { ... } }` | Which of the order's fields you want. Only these come back |
+| `customer { city }` | `customer` is itself an object (a whole customer), so it gets its own braces, listing the fields you want from it |
 
-One round trip, and nothing extra. That's the whole appeal.
+That nesting is how GraphQL follows **related data in the same request**: from an order to its customer, without a second round trip. Here's another real one, going the other way, from a customer to their orders:
+
+```graphql
+{ customer(id: 1) { name orders { item } } }
+```
+
+```json
+{"data":{"customer":{"name":"Ada Lovelace","orders":[{"item":"Keyboard"},{"item":"USB cable"}]}}}
+```
+
+`orders` is a **list**, so the answer has `[ ]` with one object per order, each holding only `item`.
 
 <details>
-<summary>Quick check: how would you change the query to also get each order's total?</summary>
+<summary>Quick check: how would you change the order query to also get the order's total?</summary>
 
 Add `total` inside the order's braces, next to `item`. You only get the fields you list.
 </details>
 
+## How a query travels
+
+GraphQL still uses HTTP, the same requests you've been sending all module. Every query is a **POST** to the one address, with a JSON body. The body is an object with a field called `query`, holding the GraphQL as text:
+
+```json
+{"query": "{ order(id: 102) { item customer { city } } }"}
+```
+
+With curl, as in the task, you put that in a file and send it:
+
+```powershell
+curl.exe -s -H "Content-Type: application/json" -d "@query.json" http://localhost:4314/graphql
+```
+
+From Python, `json=` builds the body for you:
+
+```python
+requests.post(BASE + "/graphql", json={"query": query})
+```
+
+Send a GET instead, and the practice API reminds you, with a real 405:
+
+```text
+{"errors":[{"message":"Send GraphQL as a POST with a JSON body like {\"query\": \"{ orders { id } }\"}"}]}
+```
+
+So notice what's different from REST. In REST, the **address and method** say what you want (`GET /orders/102`). In GraphQL, the address and method are always the same (`POST /graphql`), and the **body** says what you want.
+
 ## The schema
 
-How do you know which fields exist? Every GraphQL API has a **schema**: a typed list of everything it offers. The practice API's, roughly:
+### How do you know which fields exist?
+
+With REST, you read the documentation, or an OpenAPI file. GraphQL has something similar built in: every GraphQL API has a **schema**, a typed list of everything it offers. The practice API's, roughly:
 
 ```graphql
 type Query {
   orders(customer: String, status: String): [Order]
   order(id: Int!): Order
   customers: [Customer]
+  customer(id: Int!): Customer
 }
 
 type Order {
@@ -369,19 +548,57 @@ type Customer {
 }
 ```
 
-`[Order]` means a list of orders, `Int!` means a whole number that must be given, and `Float` is a number with decimals. The schema does the same job as an OpenAPI file, but it's built into GraphQL itself, so tools can read it from the API and offer autocomplete as you type a query.
+Line by line:
+
+- `type Query` lists the fields you can start a query with: `orders`, `order`, `customers` and `customer`.
+- `orders(customer: String, status: String): [Order]` means: the `orders` field takes two optional arguments, both text, and gives back a list of orders.
+- `[Order]` means "a list of Order". Plain `Order` means "one Order".
+- `Int!` means "a whole number that **must** be given". The `!` means required. So `order` always needs an `id`.
+- `Int` is a whole number, `Float` a number with decimals, `String` text.
+- `type Order` lists every field an order has. `customer: Customer` is what lets you follow an order to its customer.
+
+The schema does the same job as an OpenAPI file, but it's part of GraphQL itself. Tools can ask any GraphQL API for its schema, and use it to offer autocomplete as you type a query, and to check a query before sending it.
+
+You can see the schema at work in the practice API's error messages. Ask for a field orders don't have, and it tells you which ones they do have, straight from the schema:
+
+```text
+Cannot query field "price" on type "Order". It has: id, item, total, status, customer.
+```
+
+<details>
+<summary>Quick check: the schema says `order(id: Int!): Order`. What happens if you write `{ order { item } }`?</summary>
+
+It's not a valid query: id is required (the `!`), and you didn't give one. The answer would come back with an error.
+</details>
 
 ## Variables
 
-In the task, the customer's name changes on every call. You **could** paste it into the query text, but don't. That's the same mistake as gluing text into SQL, which you met as **injection** in the debugging lesson: a name with a quote in it breaks the query, and an attacker could add extra parts. Use **variables** instead:
+### The problem
+
+In the Python task, the customer's name changes on every call. The tempting way is to paste it into the query text:
+
+```python
+query = '{ orders(customer: "' + name + '") { item } }'
+```
+
+That's the same mistake as gluing text into SQL, which you met as **injection** in *Debugging when there's no error message*. Watch what happens with a name that contains quotes. Real output:
+
+```text
+{ orders(customer: "Sam "the builder"") { item } }
+{'errors': [{'message': 'Syntax error: expected ":" but found "builder"'}]}
+```
+
+The quotes inside the name ended the text early, and the rest was read as GraphQL. Here it just broke the query. With a carefully chosen "name", an attacker could add parts of their own.
+
+### The fix
+
+Use **variables**. The query gets a placeholder, and the value travels separately:
 
 ```graphql
 query ($customer: String) {
   orders(customer: $customer) { item }
 }
 ```
-
-and send the values separately, alongside the query:
 
 ```python
 requests.post(BASE + "/graphql", json={
@@ -390,15 +607,31 @@ requests.post(BASE + "/graphql", json={
 })
 ```
 
-`$customer` is a placeholder, declared at the top with its type. The server fills it in safely.
+- `query ($customer: String)` declares a variable called `$customer`, of type String. The word `query` at the start is needed whenever you declare variables.
+- `orders(customer: $customer)` uses it where the value would go.
+- `"variables": {"customer": "Ada"}` sends the actual value, alongside the query, in the same JSON body. Note there's no `$` in the variables part.
+
+The server fills the value in **as a value**, never as GraphQL. So the troublesome name is now harmless. Real output:
+
+```text
+{'data': {'orders': []}}
+```
+
+No error: just no orders for a customer with that odd name. As a bonus, the query text is now the same on every call, which is easier to read and to cache.
 
 <Callout title="Braces and f-strings don't mix">
 GraphQL is full of `{` and `}`, and so are Python f-strings. Writing a query inside an f-string means doubling every brace (`{{`), which is easy to get wrong. One more reason to use plain triple-quoted strings and variables.
 </Callout>
 
+<details>
+<summary>Quick check: in the variables part of the body, do you write `"$customer": "Ada"` or `"customer": "Ada"`?</summary>
+
+`"customer": "Ada"`, without the `$`. The `$` is only used inside the query text.
+</details>
+
 ## Mutations
 
-Reading is a **query**. Changing data is a **mutation**, written the same way, and naming the fields you want back from the result:
+Reading is a **query**. Changing data is a **mutation**. It's written the same way, starting with the word `mutation`, and it names the fields you want back from the result:
 
 ```graphql
 mutation {
@@ -409,15 +642,62 @@ mutation {
 }
 ```
 
-## Errors come back with 200
-
-This catches everyone out. Ask the practice API for a field that doesn't exist:
+Real answer from the practice API:
 
 ```json
-{"data": null, "errors": [{"message": "Cannot query field \"price\" on type \"Order\". ..."}]}
+{"data":{"createOrder":{"id":124,"status":"processing"}}}
 ```
 
-The status code is **200 OK**. GraphQL usually reports problems **inside the body**, in an `errors` list, partly because one query can partly succeed. So GraphQL code must check for `errors`, not just the status code. The task's `has_errors` does exactly that.
+- `createOrder` is a field on the schema's `Mutation` type, like `order` is on `Query`.
+- Its arguments are the new order's details.
+- `{ id status }` asks for two fields of the new order back. Like everything in GraphQL, you get only what you name.
+
+In the task, you'll then fetch that same order the REST way, `GET /orders/124`, and it's there. GraphQL and REST in the practice API are two doors into the same data. Many real companies run both like this.
+
+Mutations are GraphQL's version of REST's POST, PATCH and DELETE. But they're all sent the same way, as a POST to `/graphql`, so HTTP can't tell a read from a write by looking at the method.
+
+<details>
+<summary>Quick check: what's the GraphQL equivalent of REST's `POST /orders`?</summary>
+
+A mutation, like `mutation { createOrder(...) { id } }`, sent as a POST to the one /graphql address.
+</details>
+
+## Errors usually come back with 200
+
+### What you see
+
+This catches everyone out. Ask for a field that doesn't exist, with curl's `-i` to see the status. Real answer:
+
+```text
+HTTP/1.1 200 OK
+content-type: application/json
+...
+{"data":null,"errors":[{"message":"Cannot query field \"price\" on type \"Order\". It has: id, item, total, status, customer."}]}
+```
+
+The status code is **200 OK**, but nothing worked. `data` is `null`, and the problem is in an **`errors`** list in the body.
+
+### Why
+
+GraphQL usually reports problems **inside the body**, partly because one query can ask for many things, and some can succeed while others fail. A single status code can't say "the orders worked but the customer didn't". So the request as a whole is a 200, and the details are in `errors`.
+
+The exception is a request so broken that the server can't read it at all, like a missing brace. That one is a real 400:
+
+```text
+HTTP/1.1 400 Bad Request
+...
+{"errors":[{"message":"Syntax error: a \"{\" was never closed with \"}\""}]}
+```
+
+### What your code must do
+
+So GraphQL code must check the body for `errors`, not just the status code. Code that does `if response.status_code == 200:` and then reads `data` will crash on `None`, or worse, quietly carry on with nothing. The task's `has_errors()` does the right check.
+
+<details>
+<summary>Quick check: a GraphQL answer is 200 OK. Does that mean it worked?</summary>
+
+Not necessarily. Check the body for an errors list. GraphQL usually reports problems there, with a 200 status.
+</details>
 
 ## The trade-offs
 
@@ -427,10 +707,32 @@ GraphQL isn't simply better than REST. It moves work around:
 | --- | --- |
 | One request per screen, with exactly the data needed | Every request is a POST to one address, so ordinary HTTP caching (and CDNs) help much less |
 | Frontend teams don't wait for new endpoints | The client chooses the query, so one huge, deeply nested query can overload the server. You need limits on depth and cost |
-| A typed schema, with great tools | A schema, a server library and resolvers to build and maintain |
-| Many different apps share one API | Errors and monitoring work differently from REST, so teams have to learn new habits |
+| A typed schema, with great tools | A schema, a server library and the code behind every field to build and maintain |
+| Many different apps share one API | Errors and monitoring work differently from REST (200 for failures), so teams need new habits |
 
-A useful rule: GraphQL shines when **many different clients** (web, iPhone, Android, partners) need **different combinations of related data**. For one website talking to its own simple backend, REST is usually simpler and cheaper.
+### Caching
+
+In *Faster HTTP: versions and caching* and *CDNs: copies close to everyone*, caches worked because the **address** said what was being asked for: `GET /catalog` is the same request every time, so a cache can keep the answer. With GraphQL, every request is `POST /graphql`, and what's asked for is hidden in the body. Ordinary HTTP caches don't look in bodies, and don't cache POSTs. GraphQL setups can cache, but it takes extra work.
+
+### Expensive queries
+
+Because the client writes the query, it can ask for a lot. Customers have orders, orders have customers, and those customers have orders... Here's a real query against the practice API that goes round that loop twice:
+
+```graphql
+{ customers { name orders { item customer { name orders { item } } } } }
+```
+
+It works, and the answer repeats everyone's orders inside everyone's orders. With four customers that's fine. With a million, a few more levels of nesting could ask the server for billions of records in one request. So real GraphQL servers set limits: how deep a query may nest, and how much "cost" it may add up to.
+
+### A rule of thumb
+
+GraphQL shines when **many different clients** (web, iPhone, Android, partners) need **different combinations of related data**. For one website talking to its own simple backend, REST is usually simpler and cheaper.
+
+<details>
+<summary>Quick check: why do CDNs help GraphQL less than REST?</summary>
+
+CDNs cache by address and method. Every GraphQL request is a POST to the same /graphql address, with the real question in the body, so a CDN can't tell requests apart or reuse answers.
+</details>
 
 <ConsultantNote>
 Clients sometimes ask for GraphQL because it sounds modern. Ask who the API's clients are and how different their needs are. If the answer is "our one website", REST is almost always the cheaper choice. If it's "four apps and partners, and the mobile team is drowning in requests", GraphQL can genuinely pay for itself. Either way, insist on query limits before it goes live.
@@ -443,8 +745,10 @@ Clients sometimes ask for GraphQL because it sounds modern. Ask who the API's cl
 | **GraphQL** | An API style with one endpoint, where the client's query names exactly what it wants |
 | **Over-fetching / under-fetching** | Getting more than you need / needing several requests |
 | **Query** | A GraphQL request for data, shaped like the answer you want |
+| **Field / argument** | Something you can ask for, like order / a value that narrows it, like (id: 102) |
 | **Schema** | The typed list of every field and type the API offers |
+| **`[Order]`, `Int!`** | A list of orders / a whole number that must be given |
 | **Variables** | Values sent separately from the query, filling `$placeholders` safely |
 | **Mutation** | A GraphQL operation that changes data |
-| **errors (with 200)** | GraphQL usually reports problems in the body, with a 200 status |
+| **`errors` (with 200)** | GraphQL usually reports problems in the body, with a 200 status |
 | **GraphQL trade-offs** | Harder caching, query limits needed, and more to build |

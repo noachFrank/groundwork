@@ -3,8 +3,8 @@ id: load-balancers
 title: "Load balancers: many servers, one address"
 order: 7
 topic: networks-and-the-web
-minutes: 55
-summary: How one website runs on many servers at once. Covers spreading requests, noticing sick servers with health checks, why servers should forget users between requests, and the hidden single points of failure.
+minutes: 85
+summary: How one website runs on many servers at once. Covers spreading requests, noticing sick servers with health checks, why servers should forget users between requests, and the hidden single points of failure. You'll play the health checker against Groundwork's practice API.
 connectivity: offline
 prerequisites:
   - id: proxies
@@ -16,9 +16,12 @@ prerequisites:
   - id: javascript-arrays
     need: essential
     why: The task works with arrays of objects in JavaScript.
-revision: 1
+  - id: faster-http
+    need: helpful
+    why: The health-check task uses curl's -w option from there.
+revision: 2
 teaches: [vertical-scaling, horizontal-scaling, load-balancer, round-robin, least-connections, health-check, sticky-sessions, stateless-servers, single-point-of-failure, js-for-count]
-uses: [reverse-proxy, js-logic-operators, js-string-methods, service, session, session-id, cookie, database, server-computer, dns, ip-address, http, status-code, architecture-diagram, js-function, const-let, js-object, js-dot-access, js-array, for-of, triple-equals, js-null-undefined, best-so-far, run-and-check]
+uses: [reverse-proxy, js-logic-operators, js-string-methods, service, session, session-id, cookie, database, server-computer, dns, ip-address, http, status-code, status-families, architecture-diagram, js-function, const-let, js-object, js-dot-access, js-array, for-of, triple-equals, js-null-undefined, best-so-far, run-and-check, x-forwarded-for, tls-termination, port, localhost, connection-refused, connection-timeout, curl, curl-dump-headers, redirect, terminal, powershell, practice-folder]
 predict:
   id: p1
   type: mcq
@@ -31,6 +34,39 @@ predict:
   answer: 1
   why: There's a limit to how big one machine can get, and it's still one machine that can fail. Several machines behind a load balancer can grow by adding more, and survive one of them dying.
 tasks:
+  - id: health-checker
+    type: terminal
+    title: Be the health checker
+    instructions: |
+      You'll do by hand what a load balancer does every few seconds: ask a server "are you healthy?" and read the answer. Groundwork's practice API can pretend to be a healthy server, a sick one and a stuck one, and a port with nothing on it plays a dead server.
+
+      You'll use curl's `-s`, `-o` and `-w` (from *Faster HTTP*), plus `-m` from this lesson. Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir lb-lesson; cd lb-lesson
+      - text: "A healthy server. `-w \"%{http_code}\"` prints just the status code, and `-o NUL` throws the body away, exactly what a health check cares about. It prints 200 straight away."
+        command: curl.exe -s -o NUL -w "%{http_code}" http://localhost:4314/status/200 > check-healthy.txt; Get-Content check-healthy.txt
+      - text: A sick server. It's running, and it answers quickly, but the answer is 503 Service Unavailable. A load balancer counts this as a failed check.
+        command: curl.exe -s -o NUL -w "%{http_code}" http://localhost:4314/status/503 > check-sick.txt; Get-Content check-sick.txt
+      - text: "A stuck server. `/slow?seconds=5` takes five seconds to answer, but `-m 2` gives up after two, like a load balancer's time limit. The code is 000: no answer at all."
+        command: curl.exe -s -m 2 -o NUL -w "%{http_code}" "http://localhost:4314/slow?seconds=5" > check-stuck.txt; Get-Content check-stuck.txt
+      - text: A dead server. Nothing listens on port 4389, so the connection is refused at once. Also 000, but notice how much faster it came back.
+        command: curl.exe -s -o NUL -w "%{http_code}" http://localhost:4389/health > check-dead.txt; Get-Content check-dead.txt
+      - text: "Both 000s look the same. Run them again with `-S`, which shows errors even with `-s`, to see the difference: error 28 is a timeout, error 7 is a refused connection. Nothing to check for this step."
+        command: curl.exe -sS -m 2 -o NUL "http://localhost:4314/slow?seconds=5"; curl.exe -sS -o NUL http://localhost:4389/health
+    checks:
+      - path: lb-lesson/check-healthy.txt
+        contains: "200"
+        hint: Run the /status/200 step inside the lb-lesson folder, with Groundwork running.
+      - path: lb-lesson/check-sick.txt
+        contains: "503"
+        hint: Run the /status/503 step. It should save 503.
+      - path: lb-lesson/check-stuck.txt
+        contains: "000"
+        hint: Run the /slow step with `-m 2`. curl gives up after two seconds and saves 000.
+      - path: lb-lesson/check-dead.txt
+        contains: "000"
+        hint: Run the port 4389 step. Nothing listens there, so curl saves 000. If you got a number like 200, something on your computer is using port 4389. Close it and try again.
   - id: balancer-code
     type: javascript
     title: Write two load-balancing strategies
@@ -242,6 +278,51 @@ recall:
     type: self
     prompt: What's a single point of failure? Give an example from this lesson.
     modelAnswer: A part that takes everything down when it fails, because there's only one of it. One load balancer in front of ten servers is an example, and so is a single database. The fix is usually a second copy that takes over automatically.
+  - id: r5
+    type: mcq
+    prompt: DNS for shop.example points at a load balancer with three app servers behind it. Which IP address does a visitor's browser actually connect to?
+    options:
+      - The load balancer's
+      - Whichever app server is least busy
+      - All three app servers at once
+      - The database's
+    answer: 0
+    why: The browser only ever talks to the load balancer. The load balancer then opens its own connection to one app server and passes the answer back. The app servers' addresses stay private.
+  - id: r6
+    type: mcq
+    prompt: Most requests to a site take 20ms, but a "download report" request takes 30 seconds. Which strategy shares the load better?
+    options:
+      - Least connections, because a server busy with slow reports has more open requests and gets fewer new ones
+      - Round robin, because it's fairer
+      - They behave the same
+      - Neither, because reports can't be load balanced
+    answer: 0
+    why: Round robin hands out requests in turn without looking, so one server can pile up several 30-second reports. Least connections looks at how busy each server is right now.
+  - id: r7
+    type: mcq
+    prompt: A load balancer uses sticky sessions. Server 2 crashes. What happens to the users who were stuck to server 2?
+    options:
+      - They're sent to another server, which doesn't know their sessions, so they're logged out
+      - Nothing, sticky sessions protect them
+      - They wait until server 2 comes back
+      - Their sessions move automatically
+    answer: 0
+    why: Sticky sessions only hide the problem. The sessions lived in server 2's memory, and that memory is gone.
+  - id: r8
+    type: short
+    prompt: 'How many times does this loop run? `for (let i = 0; i < 4; i++) { }`'
+    accept: ['^\s*4\s*$', 'four']
+    answerText: "4 (with i = 0, 1, 2 and 3)"
+  - id: r9
+    type: mcq
+    prompt: Every app server's /health checks the database. The database goes down for a minute. What does the load balancer do?
+    options:
+      - Takes every server out, so visitors get an error page from the load balancer itself, usually 503
+      - Keeps sending traffic as normal
+      - Restarts the database
+      - Moves the database to another server
+    answer: 0
+    why: All the health checks fail at once, so no server is left in the pool. It's still the right behavior, because the servers couldn't have answered without the database anyway, but it shows why the database is a single point of failure.
 cards:
   - id: vh
     front: Vertical vs. horizontal scaling?
@@ -255,6 +336,21 @@ cards:
   - id: sticky
     front: What are sticky sessions, and what's the catch?
     back: The load balancer always sends a user to the same server. It hides the session problem, but load gets uneven, and users on a server that dies lose their sessions anyway.
+  - id: lb-flow
+    front: Who talks to whom when a site has a load balancer?
+    back: "DNS gives the browser the load balancer's address. The browser connects to the load balancer (HTTPS ends there). The load balancer picks a healthy app server, sends the request on over the private network with X-Forwarded-For added, and passes the answer back."
+  - id: health
+    front: How does a health check decide a server is sick?
+    back: "Every few seconds it asks something like GET /health. A quick 2xx passes. An error code like 503, no answer within the time limit, or a refused connection fails. A few fails in a row take the server out, and a few passes put it back."
+  - id: spof-card
+    front: How do you find single points of failure?
+    back: "Go through every box in the diagram and ask: if only this dies, does the whole site stop? If yes, it needs a second copy that takes over automatically, or the client has to accept that risk."
+  - id: for-count
+    front: Read `for (let i = 0; i < n; i++)` out loud.
+    back: "Start i at 0. Before each round, check i < n, and stop if it's false. After each round, add one to i. It runs n times, like Python's for i in range(n)."
+  - id: lb-errors
+    front: 502, 503 and 504 from a load balancer?
+    back: "502 Bad Gateway: the server behind gave a broken answer or refused. 503 Service Unavailable: no healthy server to send you to. 504 Gateway Timeout: the server behind took too long."
 testOut:
   - id: t1
     type: mcq
@@ -290,39 +386,145 @@ videos: []
 
 Big websites don't run on one computer. They run on many identical ones behind a single address. This lesson covers:
 
-- **Vertical** and **horizontal** scaling: a bigger server, or more servers.
-- **Load balancers**, and the two common ways they share out requests: **round robin** and **least connections**.
-- **Health checks**: how a load balancer notices a sick server.
+- What "too much load" means for one server, and the two ways to grow: **vertical** and **horizontal** scaling.
+- **Load balancers**: who talks to whom when one sits in front of your servers.
+- The two common ways they share out requests: **round robin** and **least connections**.
+- **Health checks**: how a load balancer notices a sick server. You'll play the health checker yourself.
 - Why the servers behind it should be **stateless**, and what **sticky sessions** are.
 - **Single points of failure**: the part you forgot to double up.
 
-## A bigger server, or more servers?
+## The problem: one server has limits
 
-When one server can't keep up, there are two ways to grow:
+Start with the picture from *Processes and ports*. A web server is a program listening on a port. Each request that arrives takes it a little work: reading the request, maybe asking the database, building the page, sending it back. Say a product page takes the server 50 milliseconds of work. Then one processor core can do about 20 of those per second. A server with 4 cores can do about 80 per second.
 
-- **Vertical scaling** means a **bigger** machine: more processor cores, more memory. It's simple, because nothing about the software changes. But there's a ceiling (the biggest machine available), the price rises steeply near the top, and it's still **one** machine. If it fails, everything is down.
-- **Horizontal scaling** means **more** machines, each running an identical copy of the app. It can keep growing by adding machines, and if one fails, the others carry on. The catch is that something has to share requests between them, and the app has to cope with any request landing on any machine.
+On a normal Tuesday the shop gets 10 requests a second, and the server is mostly idle. On Black Friday it gets 400. Requests arrive faster than the server can finish them, so they queue up. What visitors see, in order of how bad it's getting:
+
+1. Pages get slow, because every request waits in the queue first.
+2. Some requests wait so long that the browser gives up: a **timeout**.
+3. The server runs out of memory or connections and answers `503 Service Unavailable`, or crashes outright.
+
+That's what "load" means: how much work arrives per second, compared with how much the server can do. There are two ways to raise the limit.
+
+## Vertical scaling: a bigger machine
+
+**Vertical scaling** means replacing the server with a **bigger** one: more processor cores, more memory. In a cloud, it's often a dropdown and a restart.
+
+Why people like it: nothing about the software changes. The same program, on the same one machine, just has more room.
+
+Where it stops working:
+
+- **There's a ceiling.** The biggest machine a cloud sells is big, but finite, and prices climb steeply near the top. Double the size often costs more than double the price.
+- **Upgrading means a restart.** Moving to a bigger machine usually takes the site down for a few minutes.
+- **It's still one machine.** If it crashes, or its data center has a power problem, the whole site is down. Bigger doesn't mean more reliable.
+
+<details>
+<summary>Quick check: a client's one server crashed last month and took the site down for an hour. Would a bigger server have prevented that?</summary>
+
+No. A bigger server handles more traffic, but it's still one machine, and when it fails the site is down. Vertical scaling fixes "too slow", not "fell over".
+</details>
+
+## Horizontal scaling: more machines
+
+**Horizontal scaling** means running **several** machines, each with an identical copy of the app. Two servers, five, fifty. Need more? Add another. One dies? The others carry on.
+
+It needs two things that vertical scaling doesn't:
+
+1. **Something has to share the requests out.** Visitors type one address, so something at that address must decide which copy handles each request. That's the load balancer, next.
+2. **The app must cope with any request landing on any machine.** Your first click might go to server 1 and your second to server 3. If the app remembers things in one server's memory, that breaks. That's the session problem, later in this lesson.
 
 Small sites usually start vertical, and that's fine. Horizontal scaling is how almost everything large is built.
 
+<details>
+<summary>Quick check: what are the two things horizontal scaling needs that vertical scaling doesn't?</summary>
+
+Something in front to share requests between the machines (a load balancer), and an app that works no matter which machine gets each request.
+</details>
+
 ## The load balancer
 
-A **load balancer** is a reverse proxy whose main job is **sharing requests between several servers**. DNS points the site's name at the load balancer, and visitors never see the servers behind it. Step through one:
+A **load balancer** is a reverse proxy, the kind you met in *Proxies*, whose main job is **sharing requests between several servers**. Step through one:
 
 <Viz name="load-balancer" />
 
-### How it chooses
+Here's who talks to whom when Ada opens `https://shop.example/products` and the shop has a load balancer with three app servers behind it:
 
-The two most common strategies:
+1. Ada's browser asks DNS for `shop.example`. The answer is the **load balancer's** public IP address, say `203.0.113.10`. DNS never mentions the app servers.
+2. The browser connects to `203.0.113.10` on port 443 and does the TLS handshake **with the load balancer**. The load balancer holds the certificate: that's TLS termination, from *Proxies*.
+3. The load balancer reads the request and **picks one app server** that's currently healthy, say server 2 at the private address `10.0.1.12`, port 3000. How it picks is the next section.
+4. It opens its **own** connection to `10.0.1.12:3000` and sends the request on, adding `X-Forwarded-For: <Ada's IP>` so the app knows who really asked.
+5. Server 2 builds the page and answers the load balancer.
+6. The load balancer passes the answer back to Ada over her original connection.
 
-- **Round robin**: each server in turn, 1, 2, 3, 1, 2, 3… Simple and fair when every request takes about the same time.
-- **Least connections**: send each request to whichever server is handling the **fewest** requests right now. Better when some requests are slow (a big report) and others are quick (a product page), because a server stuck on slow ones naturally gets fewer new ones.
+Ada never learns that server 2 exists. Her next click may go to server 1 or server 3, and from the outside it looks exactly the same.
 
-You'll write both in the task.
+### When the load balancer can't help
 
-### A counting loop in JavaScript
+Because the load balancer sits in the middle, some error pages come **from it**, not from your app. Three are worth knowing, because they point at different problems:
 
-Round robin needs a loop that runs a set number of times, rather than once per item. JavaScript has a classic loop for that:
+| Code | Name | What the load balancer is saying |
+| --- | --- | --- |
+| **502** | Bad Gateway | "I reached a server behind me, but it refused or sent back nonsense." Often the app crashed or isn't listening on the port the load balancer expects |
+| **503** | Service Unavailable | "I have **no** healthy server to send you to." Often every server is failing its health checks |
+| **504** | Gateway Timeout | "I sent your request on, but the server behind me took too long." Often a slow database query |
+
+These are all 5xx codes, the "server's problem" family from *HTTP*. When a client says "the site shows 502", you now know to look **behind** the load balancer, at the app servers, not at the visitor's network.
+
+<details>
+<summary>Quick check: whose IP address does Ada's browser connect to, the load balancer's or an app server's?</summary>
+
+The load balancer's. DNS only knows about the load balancer. The load balancer makes its own, separate connection to an app server on the private network.
+</details>
+
+## Round robin: each server in turn
+
+The load balancer has to choose a server for every request. The simplest rule is **round robin**: go round the list in order, and start again at the top.
+
+With three servers, six requests go like this:
+
+| Request | Goes to |
+| --- | --- |
+| 1 | Server 1 |
+| 2 | Server 2 |
+| 3 | Server 3 |
+| 4 | Server 1 |
+| 5 | Server 2 |
+| 6 | Server 3 |
+
+To do this, the load balancer only has to remember one thing: **whose turn is next**. In the task that's `state.next`, a position in the list. After choosing a server, it moves on by one, and after the last server it goes back to 0. If a server is unhealthy, it's skipped and the next one gets the request.
+
+Round robin is fair when every request takes about the same time. It doesn't look at how busy each server actually is. If request 1 is a 30-second report and requests 2 to 6 are quick page views, server 1 still gets request 4, even though it's still grinding through the report.
+
+<details>
+<summary>Quick check: with servers A, B and C, and B unhealthy, where do four requests go under round robin?</summary>
+
+A, C, A, C. B is skipped every time its turn comes up, so its share goes to the next healthy server.
+</details>
+
+## Least connections: whoever is least busy
+
+**Least connections** fixes that blind spot. For each new request, the load balancer looks at how many requests each server is handling **right now**, and picks the one with the fewest. (Each request in progress is an open connection, hence the name.)
+
+A snapshot, just as a new request arrives:
+
+| Server | Healthy? | Requests in progress | |
+| --- | --- | --- | --- |
+| s1 | Yes | 5 | Busy with slow reports |
+| s2 | **No** | 0 | Failing health checks, so ignored |
+| s3 | Yes | 2 | |
+
+The new request goes to **s3**. s2 has fewer, but it's unhealthy, so it doesn't count. A server stuck on slow requests naturally gets fewer new ones, without anyone having to know which requests are slow.
+
+That's the best-so-far pattern you used in Python: go through the servers, remember the best healthy one seen so far, and replace it whenever a healthier, quieter one comes along. If two are tied, keep the first.
+
+<details>
+<summary>Quick check: why would least connections send fewer requests to a server that's handling a big report?</summary>
+
+Because the report keeps a request open on that server for a long time, so its count of requests in progress stays higher than the others'.
+</details>
+
+## A counting loop in JavaScript
+
+Round robin needs a loop that runs a set number of times, rather than once per item: "try at most as many positions as there are servers, then give up". JavaScript has a classic loop for that:
 
 ```javascript
 for (let tries = 0; tries < servers.length; tries++) {
@@ -332,65 +534,183 @@ for (let tries = 0; tries < servers.length; tries++) {
 
 Read the three parts in the brackets, separated by semicolons:
 
-1. `let tries = 0` runs once, at the start.
-2. `tries < servers.length` is checked before each round. When it's false, the loop stops.
-3. `tries++` runs after each round. `++` means "add one".
+| Part | When it runs | What it does here |
+| --- | --- | --- |
+| `let tries = 0` | Once, before the first round | Makes a counter starting at 0 |
+| `tries < servers.length` | Before **every** round | If it's false, the loop stops |
+| `tries++` | After every round | `++` means "add one", so `tries` goes 0, 1, 2… |
 
-It's the same as Python's `for tries in range(len(servers)):`. You'll see it constantly in older JavaScript code.
+With 3 servers, it runs with `tries` = 0, 1 and 2. Before a fourth round, `3 < 3` is false, so it stops. It's the same as Python's `for tries in range(len(servers)):`, and you'll see it constantly in older JavaScript code.
 
-## Health checks
+Why "at most as many tries as servers"? Because if every server is unhealthy, round robin would otherwise go round forever. After trying each position once, it knows there's nobody to pick and returns `null`.
 
-A load balancer must not send visitors to a server that's broken. So every few seconds, it sends each server a **health check**: usually a tiny request like `GET /health`.
+The wrap-around is a separate step inside the loop:
 
-- A quick `200 OK` means "healthy, keep sending me traffic".
-- An error, or no answer, a few times in a row means "take me out". The load balancer stops sending it anything.
-- When it starts passing again, it's quietly added back.
+```javascript
+state.next = state.next + 1;
+if (state.next >= servers.length) {
+  state.next = 0;
+}
+```
 
-A good `/health` checks the things the server can't work without, like whether it can reach the database, and answers fast. Visitors notice nothing when one server dies, which is the point.
+With 3 servers the positions are 0, 1 and 2. After position 2, `state.next` becomes 3, which doesn't exist, so it goes back to 0.
 
 <details>
-<summary>Quick check: what does a load balancer do with a server that fails its health checks?</summary>
+<summary>Quick check: how many times does `for (let i = 0; i < 4; i++)` run, and what's i the last time?</summary>
 
-It stops sending it requests until it passes again. The other servers take its share.
+Four times. The last time, i is 3. Then i becomes 4, `4 < 4` is false, and the loop stops.
+</details>
+
+## Health checks: noticing a sick server
+
+Here's the problem. Server 2 crashes at 3am. Round robin doesn't know, so every third visitor is sent to a server that isn't there and gets an error page. Somebody has to notice that server 2 is broken and stop sending it traffic, at 3am, within seconds.
+
+That's the **health check**. Every few seconds, the load balancer sends each server a tiny request of its own, usually something like `GET /health`, and looks at the answer:
+
+1. Every 5 seconds (a typical setting), the load balancer asks each server `GET /health`, with a time limit of a couple of seconds.
+2. A quick `200 OK` (any 2xx) is a **pass**.
+3. Anything else is a **fail**: an error status like 503, no answer before the time limit, or a refused connection.
+4. After a few fails **in a row** (often 3), the server is taken **out of rotation**: it gets no visitors at all.
+5. The checks carry on. After a few passes in a row (often 2), it's quietly put back.
+
+"In a row" matters. One slow answer shouldn't throw a server out, so the load balancer waits for a pattern.
+
+### What a failing check looks like
+
+You'll see all four kinds of answer in the task, using curl the way a load balancer would. `-w "%{http_code}"` prints only the status code, and `-o NUL` throws the body away:
+
+```text
+> curl.exe -s -o NUL -w "%{http_code}" http://localhost:4314/status/200
+200
+> curl.exe -s -o NUL -w "%{http_code}" http://localhost:4314/status/503
+503
+> curl.exe -s -m 2 -o NUL -w "%{http_code}" "http://localhost:4314/slow?seconds=5"
+000
+> curl.exe -s -o NUL -w "%{http_code}" http://localhost:4389/health
+000
+```
+
+| Answer | What happened | Pass or fail |
+| --- | --- | --- |
+| `200` | The server answered "fine", quickly | Pass |
+| `503` | The server is running, but says it can't serve right now | Fail |
+| `000` after 2 seconds | The server accepted the connection but never answered. `-m 2` means "give up after 2 seconds", like a health check's time limit | Fail |
+| `000` straight away | Nothing listens on that port: the program has crashed | Fail |
+
+`000` is curl's way of saying "there was no HTTP answer at all". To see **why**, add `-S` (show errors). The stuck server and the dead server give different errors:
+
+```text
+curl: (28) Operation timed out after 2001 milliseconds with 0 bytes received
+curl: (7) Failed to connect to localhost:4389 after 0 ms: Could not connect to server
+```
+
+Error 28 is a timeout. Error 7 is a refused connection, the "connection refused" from *Addresses and ports*. A load balancer counts both as fails, but the difference tells **you** where to look: a stuck program, or a program that isn't running at all.
+
+### What a good /health checks
+
+A `/health` that always answers 200 is useless: the server might be up while the database it needs is unreachable. A good one checks the things the server can't work without, like "can I reach the database?", and answers fast, because it's asked thousands of times a day.
+
+There's a trap in that, though. If **every** server's `/health` checks the same database, and the database goes down, every server fails at once. The load balancer takes them all out and answers every visitor itself, usually with **503**. That's the right behavior, because no server could have answered anyway, but it shows that the database is the real weak point. More on that below.
+
+<details>
+<summary>Quick check: a server's /health answers 200, but it takes 10 seconds, and the check's time limit is 2 seconds. Pass or fail?</summary>
+
+Fail. To the load balancer, an answer that arrives after the time limit is the same as no answer. A server that slow would make visitors wait too.
 </details>
 
 ## The session problem
 
-Here's the trap that catches nearly everyone the first time. In *Cookies and sessions*, the server stored each logged-in user's session. Suppose each app server keeps sessions **in its own memory**:
+Here's the trap that catches nearly everyone the first time. In *Cookies and sessions*, the server stored each logged-in user's session, and the browser held only the session ID. Where did the server keep it?
 
-1. Ada logs in. The load balancer sends her to server 1, which creates her session.
-2. Her next click goes to server 2. Server 2 has never heard of her session. She's logged out.
+Groundwork's practice API is a real example. It keeps sessions in its **own memory**, inside the running program. That's why its sessions vanish whenever Groundwork restarts: if you logged in with curl in that lesson and then restarted Groundwork, `/me` would answer "Not logged in" again. For one practice server on your laptop, that's fine.
 
-There are two fixes:
+Now put two copies of that program behind a load balancer:
 
-- **Sticky sessions**: the load balancer remembers which server each user went to (usually with a cookie of its own) and always sends them back there. It's quick to switch on, but load gets uneven, and when that server dies, its users lose their sessions anyway.
-- **Stateless servers**: the servers keep **nothing** about users in their own memory. Sessions go in a **shared store** that every server can read, often a fast in-memory database called Redis. Any server can handle any request, and servers can be added, removed or restarted freely.
+1. Ada logs in. Round robin sends her to **server 1**. Server 1 creates her session in **its** memory and sends her a cookie with the session ID.
+2. Her next click goes to **server 2**. Her browser sends the cookie, as always. Server 2 looks up the session ID in **its** memory, finds nothing, and answers "Not logged in".
+3. She logs in again, lands on server 1 next time, and is logged in again. To her, the site logs her out at random.
 
-Stateless servers are the proper answer. "Keep app servers stateless" is one of the most repeated rules in system design.
+Nothing is wrong with the cookie or the load balancer. The problem is that a piece of **state** (something the server remembers between requests) lives in one server's memory. There are two fixes.
+
+### Sticky sessions: always the same server
+
+With **sticky sessions**, the load balancer remembers which server each user went to and keeps sending them there. Usually it does that with a cookie of **its own**: on Ada's first visit it adds something like `Set-Cookie: lb=server1`, and on every later request it reads that cookie and sends her to server 1.
+
+It's quick to switch on, often a single checkbox, and the logouts stop. But it only hides the problem:
+
+- **Load gets uneven.** If server 1 happens to collect lots of busy users, it stays busy, and the load balancer can't move them.
+- **A dead server still logs people out.** If server 1 crashes, Ada is sent to server 2, which has never heard of her session. She's logged out anyway.
+- **Removing a server for an update logs its users out**, so updates have to wait for sessions to run out.
+
+<details>
+<summary>Quick check: with sticky sessions, what happens to Ada's login when her server is restarted for an update?</summary>
+
+She's logged out. Her session lived in that server's memory, which is wiped by the restart. Sticky sessions only made sure she kept going to that one server.
+</details>
+
+### Stateless servers: remember nothing locally
+
+The proper fix is **stateless servers**: the app servers keep **nothing** about users in their own memory between requests. Everything that must be remembered goes somewhere **every** server can reach:
+
+| State | Where it goes instead |
+| --- | --- |
+| Logged-in sessions | A **shared session store**, often a fast in-memory database called Redis, or the main database |
+| Orders, customers, products | The database |
+| Files people upload | Shared file storage, not the server's own disk |
+
+Now the flow from before works:
+
+1. Ada logs in on server 1. Server 1 saves her session in the shared store and sends her the cookie.
+2. Her next click goes to server 2. Server 2 looks up the session ID in the **shared** store and finds her. She's logged in.
+
+Any server can handle any request. Servers can be added, removed, restarted or crash, and nobody is logged out. "Keep app servers stateless" is one of the most repeated rules in system design.
+
+<details>
+<summary>Quick check: a server is "stateless". Does that mean the website has no logins?</summary>
+
+No. The website still has logins and sessions. They're just stored in a shared store that every server reads, instead of in one server's memory.
+</details>
 
 ## Single points of failure
 
-You added a load balancer and three servers, so a server can die without the site going down. But what if the **load balancer** dies? Or the one database? A **single point of failure** is any part that takes everything down when it fails, because there's only one of it.
+You added a load balancer and three servers, so a server can die without the site going down. Now go round the diagram and ask the same question about each box: **if only this dies, does the whole site stop?**
 
-Removing them means doubling up: two load balancers sharing one address, a standby copy of the database that takes over automatically, servers in two separate data centers. Each one costs money, so the real question for a client is **which failures they can afford**. That's a big theme in Stage 4.
+| Part | How many? | If it dies… |
+| --- | --- | --- |
+| App servers | 3 | Health checks take it out. Visitors notice nothing |
+| Load balancer | **1** | Nobody can reach any server. The whole site is down |
+| Session store | **1** | Every server fails to find sessions. Everyone is logged out |
+| Database | **1** | No orders, no products. Health checks fail and the site shows 503 |
 
-Cloud providers sell load balancers as a service, which are themselves built from many machines, so you don't run them yourself. Examples are AWS's Application Load Balancer and Azure Load Balancer.
+Any part where the answer is "the whole site stops" is a **single point of failure**: it takes everything down because there's only one of it. Adding app servers didn't remove the others. It just moved the weak point.
+
+Removing them means doubling up: two load balancers sharing one address, so if one dies the other takes over; a standby copy of the database that takes over automatically; servers in two separate data centers. Each one costs money, so the real question for a client is **which failures they can afford**. That's a big theme in Stage 4.
+
+Cloud providers sell load balancers as a service, built from many machines behind the scenes, so the load balancer itself usually isn't a single point of failure if you use theirs. Examples are AWS's Application Load Balancer and Azure Load Balancer.
+
+<details>
+<summary>Quick check: a shop has two load balancers, five app servers and one database. Where's the single point of failure?</summary>
+
+The database. If it dies, every app server is useless, however many there are.
+</details>
 
 <ConsultantNote>
-When a client says "we need to scale", ask what's actually slow, and how much traffic they expect. Many apps never outgrow one well-sized server, and vertical scaling is far simpler. When they do need horizontal scaling, the work isn't the load balancer, which is a few clicks in any cloud. It's making the app stateless. That's a real code change, and you should spot it before anyone promises a deadline.
+When a client says "we need to scale", ask what's actually slow, and how much traffic they expect. Many apps never outgrow one well-sized server, and vertical scaling is far simpler. When they do need horizontal scaling, the work isn't the load balancer, which is a few clicks in any cloud. It's making the app stateless. That's a real code change, and you should spot it before anyone promises a deadline. And whatever the design, walk the diagram box by box asking "what if only this dies?". It takes ten minutes and finds the single point of failure nobody mentioned.
 </ConsultantNote>
 
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
-| **Vertical scaling** | A bigger machine |
+| **Vertical scaling** | A bigger machine. Simple, but there's a ceiling and it's still one machine |
 | **Horizontal scaling** | More machines running identical copies |
-| **Load balancer** | Shares requests between several servers behind one address |
+| **Load balancer** | A reverse proxy that shares requests between several servers behind one address |
 | **Round robin** | Each server in turn |
 | **Least connections** | The server currently handling the fewest requests |
-| **Health check** | A regular tiny request to see if a server should get traffic |
-| **Sticky sessions** | Always sending a user to the same server |
+| **Health check** | A regular tiny request, like GET /health, to see if a server should get traffic |
+| **502 / 503 / 504** | From a load balancer: bad answer from behind / no healthy server / the server behind was too slow |
+| **Sticky sessions** | Always sending a user to the same server. A stopgap, not a fix |
 | **Stateless servers** | Servers that keep nothing about users in their own memory |
-| **Single point of failure** | A part that takes everything down when it fails |
+| **Single point of failure** | A part that takes everything down when it fails, because there's only one of it |
 | **Counting `for` loop** | `for (let i = 0; i < n; i++)`, which runs n times |
+| **curl `-m`** | Give up after this many seconds |

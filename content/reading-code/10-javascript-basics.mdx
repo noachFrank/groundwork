@@ -3,8 +3,8 @@ id: javascript-basics
 title: "JavaScript for Python people"
 order: 10
 topic: reading-code
-minutes: 65
-summary: The language of the web, side by side with the Python you know. Same ideas, different punctuation, plus a couple of traps that only JavaScript has.
+minutes: 100
+summary: The language of the web, side by side with the Python you know. Same ideas, different punctuation, plus the traps that only JavaScript has, each shown with what really appears on screen.
 connectivity: offline
 prerequisites:
   - id: small-scripts
@@ -13,12 +13,15 @@ prerequisites:
   - id: python-decisions
     need: essential
     why: The exercise rewrites the shipping rules from that lesson.
+  - id: errors-and-tracebacks
+    need: helpful
+    why: JavaScript's errors are named and read the same way as Python's.
   - id: kinds-of-programs
     need: helpful
     why: Where JavaScript runs, and what Node.js is.
-revision: 2
+revision: 3
 teaches: [js-syntax, js-braces, js-semicolons, js-function, const-let, camel-case, js-object, js-dot-access, js-array, for-of, template-literal, js-null-undefined, type-coercion, triple-equals, number-fn, typescript-intro]
-uses: [javascript-lang, browser-runs-js, nodejs, console-log, function, def-keyword, parameter, return-statement, if-statement, elif-else, comparison-operators, equals-vs-assign, boundary-bug, variable, list, dictionary, dict-key-access, for-loop, running-total, f-string, type-conversion, typeerror-str-int, comment, run-and-check, json-object]
+uses: [javascript-lang, browser-runs-js, nodejs, console-log, function, def-keyword, parameter, argument, function-call, return-statement, if-statement, elif-else, comparison-operators, equals-vs-assign, boundary-bug, variable, assignment, reassignment, str-type, int-float, list, list-index, dictionary, dict-key-access, dict-change, keyerror, for-loop, running-total, f-string, type-conversion, typeerror-str-int, valueerror, nameerror, none-value, none-trap, case-sensitive, comment, run-and-check, json-object]
 predict:
   id: p1
   type: mcq
@@ -31,11 +34,15 @@ tasks:
     type: javascript
     title: Translate the shipping rules into JavaScript
     instructions: |
-      You'll use: `function`, `if` / `else if` / `else` with braces, `return`, and template literals, all from this lesson's side-by-side table.
+      You'll use: `function`, `if` / `else if` / `else` with braces, `return`, and template literals, all from this lesson.
 
       This is the shipping function from the Python decisions lesson. Write the same rules in JavaScript: international orders cost **15**, domestic orders of **50 or more** ship free (**0**), and other domestic orders cost **5**.
 
-      Then finish `describeOrder`, which uses a **template literal**: backticks with `${...}` inside, like Python's f-strings. `order.customer` reads the customer from the order object.
+      The braces are already in place, and the first rule is written for you, so you can copy its shape. The `else if` has `false` as a placeholder condition, which is never true: replace it with the real condition, in the round brackets. Then put a `return` in each of the two empty branches.
+
+      Then finish `describeOrder`, which uses a **template literal**: backticks with `${...}` inside, like Python's f-strings. `order.customer` reads the customer from the order object, and `order.items` reads the number of items.
+
+      Until you add the missing branches, the checks will say they got `undefined`: that's JavaScript's answer when a function doesn't reach a `return`.
     starter: |
       // Python version, for reference:
       // def shipping_cost(order_total, is_international):
@@ -47,30 +54,43 @@ tasks:
       //         return 5
 
       function shippingCost(orderTotal, isInternational) {
-        // Your if / else if / else goes here
+        if (isInternational) {
+          return 15;
+        } else if (false) {
+          // 1. Replace false (above) with the free-shipping condition.
+          // 2. Return the free-shipping cost here.
+        } else {
+          // 3. Return the cost for every other order here.
+        }
       }
 
       function describeOrder(order) {
         // order looks like { customer: "Ada", items: 2 }
         // Return exactly: "Ada ordered 2 items"
+        // A template literal looks like this: `Hello ${name}` (backticks, not quotes)
       }
 
       console.log(shippingCost(20, false));
+      console.log(shippingCost(50, false));
+      console.log(shippingCost(500, true));
       console.log(describeOrder({ customer: "Ada", items: 2 }));
     tests:
       - name: small domestic order costs 5
         code: |
-          assert(shippingCost(20, false) === 5, "A 20 domestic order should cost 5, but got " + shippingCost(20, false) + ".");
+          assert(shippingCost(20, false) === 5, "A 20 domestic order should cost 5, but shippingCost(20, false) gave " + shippingCost(20, false) + ". If it says undefined, the function never reached a return: add the else branch.");
       - name: exactly 50 ships free
         code: |
-          assert(shippingCost(50, false) === 0, "Exactly 50 should ship free. Check > versus >=.");
+          assert(shippingCost(50, false) === 0, "Exactly 50 should ship free (0), but shippingCost(50, false) gave " + shippingCost(50, false) + ". If it's undefined, that branch has no return yet. If it's 5, check you used >= rather than >.");
+      - name: over 50 ships free
+        code: |
+          assert(shippingCost(80, false) === 0, "An 80 domestic order should ship free (0), but shippingCost(80, false) gave " + shippingCost(80, false) + ". Did you replace the placeholder false with the condition?");
       - name: international costs 15
         code: |
-          assert(shippingCost(500, true) === 15, "International orders always cost 15.");
+          assert(shippingCost(500, true) === 15, "International orders always cost 15, but shippingCost(500, true) gave " + shippingCost(500, true) + ". Check the international rule comes first.");
       - name: describeOrder
         code: |
           const d = describeOrder({ customer: "Grace", items: 3 });
-          assert(d === "Grace ordered 3 items", 'Expected "Grace ordered 3 items", got ' + JSON.stringify(d) + ". Use order.customer and order.items in a template literal.");
+          assert(d === "Grace ordered 3 items", 'Expected "Grace ordered 3 items", got ' + (d === undefined ? "undefined (is there a return?)" : JSON.stringify(d)) + ". Use order.customer and order.items in a template literal, with backticks.");
     solution: |
       function shippingCost(orderTotal, isInternational) {
         if (isInternational) {
@@ -156,19 +176,116 @@ recall:
     prompt: 'If `name` is "Ada", what does `` `Hi ${name}!` `` give in JavaScript?'
     accept: ['^\s*hi ada!?\s*$']
     answerText: Hi Ada!
+  - id: r5
+    type: mcq
+    prompt: 'In JavaScript, someone has indented a line wrongly, but every `{` has its matching `}`. What happens when it runs?'
+    options:
+      - It crashes with an IndentationError
+      - It runs exactly as the braces say. Indentation is only for people to read
+      - It runs the badly indented line twice
+      - It skips the badly indented line
+    answer: 1
+    why: In JavaScript the braces decide which lines belong together. Indentation still matters for people, so fix it, but JavaScript ignores it.
+  - id: r6
+    type: mcq
+    prompt: 'A JavaScript function has no `return` line. What does calling it give?'
+    options: ["0", "null", "undefined", An error]
+    answer: 2
+    why: 'Like Python giving None, a JavaScript function that never reaches a `return` gives `undefined`.'
+  - id: r7
+    type: mcq
+    prompt: 'With `const order = { customer: "Ada" }`, what does `order.phone` give?'
+    options: [A KeyError, '""', undefined, "null"]
+    answer: 2
+    why: 'Where Python would crash with a KeyError, JavaScript quietly gives undefined, and carries on.'
+  - id: r8
+    type: mcq
+    prompt: 'You wrote `const total = 0;` and later, in a loop, `total = total + price;`. What happens?'
+    options:
+      - It works
+      - '"TypeError: Assignment to constant variable." Use let for a variable that changes'
+      - total silently stays 0
+      - total becomes text
+    answer: 1
+    why: 'const means "this name will never be given a new value". A running total changes, so it needs let.'
+  - id: r9
+    type: mcq
+    prompt: "What does `Number(\"4,50\")` give?"
+    options: ["4.5", "450", NaN, An error]
+    answer: 2
+    why: 'A comma isn''t part of a JavaScript number, so the text makes no sense as one. Number gives NaN, "not a number", instead of crashing, and NaN spreads through any maths you do with it.'
+  - id: r10
+    type: mcq
+    prompt: 'What does `for (const price of [10, 20, 30])` give `price`, one at a time?'
+    options: ["0, 1, 2", "10, 20, 30", "The whole array, three times", '"10", "20", "30"']
+    answer: 1
+    why: '`for...of` gives each item. Its look-alike `for...in` gives the positions, as text: "0", "1", "2", a common mistake.'
+  - id: r11
+    type: mcq
+    prompt: Python has `shipping_cost`. What would the same name usually be in JavaScript?
+    options: [shipping_cost, ShippingCost, shippingCost, SHIPPING_COST]
+    answer: 2
+    why: 'JavaScript names use camelCase. It''s a habit, not a rule, but names are case-sensitive, so `shippingcost` and `shippingCost` are different names.'
+  - id: r12
+    type: self
+    prompt: What is TypeScript, and what kind of bug does it catch?
+    modelAnswer: 'TypeScript is JavaScript with type labels added, like `let total: number = 0`. A checker reads the code before it runs and complains if you, say, put text where a number should go. It catches the silent type mistakes plain JavaScript lets through. Then the labels are removed, and plain JavaScript runs.'
+  - id: r13
+    type: mcq
+    prompt: 'Which is the difference between `null` and `undefined`?'
+    options:
+      - There's no difference
+      - null means someone deliberately set "no value". undefined means nothing was ever set
+      - null is for numbers and undefined is for text
+      - undefined is an error and null isn't
+    answer: 1
+    why: 'Both mean "nothing here". undefined is what JavaScript gives you for a missing key, a missing return, or a variable with no value yet. null is put there on purpose by a programmer.'
 cards:
   - id: py-js
     front: Python versus JavaScript syntax?
-    back: "Blocks use { } instead of indentation. Statements often end with ;. elif is else if. True/False/None are true/false/null. print is console.log."
+    back: "Blocks use { } instead of indentation. Conditions go in ( ). Statements often end with ;. elif is else if. True/False/None are true/false/null. print is console.log."
   - id: triple-equals
     front: Why use `===` instead of `==`?
     back: '`==` converts types before comparing, so `"" == 0` and `"5" == 5` are true. `===` doesn''t convert, so there are no surprises.'
   - id: const-let
     front: const or let?
-    back: const by default. let for variables you'll reassign, like counters. Avoid the old var.
+    back: 'const by default. let for variables you''ll reassign, like counters. Reassigning a const gives "TypeError: Assignment to constant variable." Avoid the old var.'
   - id: template
     front: What is a template literal?
-    back: 'A string in backticks that can hold values: `` `Total: ${total}` ``. Like a Python f-string.'
+    back: 'A string in backticks that can hold values: `` `Total: ${total}` ``. Like a Python f-string. With ordinary quotes, the ${...} is printed as it is.'
+  - id: js-braces-card
+    front: What groups lines in JavaScript, and what happens if a brace is missing?
+    back: 'Braces { } do. Indentation is only for people. A missing } stops the whole program with a SyntaxError before anything runs, such as "Unexpected end of input".'
+  - id: js-semicolons-card
+    front: What are JavaScript's semicolons for?
+    back: 'They end a statement, like a full stop. JavaScript can usually guess where they go, but writing them is the norm. One trap: never put a line break straight after return.'
+  - id: js-function-card
+    front: Python's `def` in JavaScript?
+    back: 'function name(a, b) { ... } with the body in braces. A function that never reaches return gives undefined, like Python''s None.'
+  - id: js-object-card
+    front: How do you read, change and add to a JavaScript object?
+    back: 'order.customer reads. order.items = 3 changes. order.city = "London" adds. A missing key gives undefined, not an error. Use order[name] when the key is in a variable.'
+  - id: js-array-card
+    front: JavaScript arrays?
+    back: 'Like Python lists: [10, 20, 30], counted from 0. prices.length is how many. A position past the end gives undefined, not an IndexError.'
+  - id: for-of-card
+    front: for...of versus for...in?
+    back: 'for (const price of prices) gives each item. for...in gives positions as text ("0", "1"...). For arrays, you want of.'
+  - id: undefined-null-card
+    front: undefined versus null?
+    back: 'undefined: nothing was ever set (missing key, missing return, no value yet). null: someone deliberately set "nothing".'
+  - id: coercion-card
+    front: What does JavaScript do with "5" + 1, "5" - 1 and "5" * "2"?
+    back: '"51", 4 and 10. + with text joins. Other maths converts the text to a number. No error either way, so convert on purpose with Number().'
+  - id: number-fn-card
+    front: What does Number() do, and what's NaN?
+    back: 'Number("4.50") is 4.5. Text that isn''t a number gives NaN, "not a number". Anything + NaN is NaN. Careful: Number("") is 0.'
+  - id: camel-case-card
+    front: What is camelCase?
+    back: 'JavaScript''s naming habit: shippingCost, orderTotal. No underscores, a capital at the start of each new word after the first.'
+  - id: typescript-card
+    front: What is TypeScript?
+    back: 'JavaScript plus type labels (let total: number = 0). A checker finds type mistakes before the code runs, then the labels are removed. Files end in .ts.'
 testOut:
   - id: t1
     type: mcq
@@ -187,27 +304,38 @@ docs:
     url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting
   - title: "MDN: Equality comparisons and sameness"
     url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Equality_comparisons_and_sameness
+  - title: "MDN: Template literals"
+    url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals
 videos: []
 ---
 
 ## In this lesson
 
 - Why JavaScript matters so much.
-- The same ideas you know from Python, written the JavaScript way, side by side.
-- JavaScript **objects** and **arrays**, its versions of dictionaries and lists.
-- The two traps that only JavaScript has, and the habits that avoid them.
+- The same ideas you know from Python, written the JavaScript way: **braces**, **semicolons**, **`function`**, **`const` and `let`**, and **camelCase** names.
+- JavaScript **objects** and **arrays**, its versions of dictionaries and lists, and the **`for...of`** loop.
+- **Template literals**, JavaScript's f-strings.
+- JavaScript's two "nothing" values, **`undefined`** and **`null`**.
+- The traps that only JavaScript has, **silent type conversion** and **`==`**, and the habits that avoid them: **`Number()`** and **`===`**.
+- What **TypeScript** is, and why so many projects use it.
 
 ## Why JavaScript
 
-You met JavaScript in *Code, languages, and the programs that run them*: it's the only language every web browser can run, so every interactive website uses it. With **Node.js**, the program that runs Groundwork, it also runs servers and scripts. So whether a client's project is a website, a web app or a backend, you'll meet JavaScript, or **TypeScript**, which is JavaScript with extra type labels added (more on that at the end).
+You met JavaScript in *Code, languages, and the programs that run them*: it's the only language every web browser can run, so every interactive website uses it. With **Node.js**, the program that runs Groundwork, it also runs servers and scripts. So whether a client's project is a website, a web app or a backend, you'll meet JavaScript, or TypeScript, its close relative (the last section explains it).
 
-The good news: you already know the ideas. Variables, decisions, loops, functions, lists and dictionaries all exist in JavaScript. Mostly, the punctuation is different. This lesson is a translation guide.
+The good news: you already know the ideas. Variables, decisions, loops, functions, lists and dictionaries all exist in JavaScript. Mostly, the **punctuation** is different. This lesson is a translation guide, one idea at a time, and for each one you'll see what really appears on screen.
 
-JavaScript exercises work just like the Python ones. Write your code, press **Run and check**, and anything you `console.log` appears underneath, followed by the checks.
+### How the JavaScript exercises work
 
-## Side by side
+They work just like the Python ones. Write your code in the box, press **Run and check**, and anything you `console.log` appears underneath, followed by the checks. `console.log(...)` is JavaScript's `print(...)`: you met it in *Kinds of programs*.
 
-Here's the same small program in both languages:
+One small difference: when you `console.log` an array or an object, Groundwork's exercise box prints it compactly, like JSON: `["Ada","Linus"]`. Node, in the next lesson's terminal, prints the same thing with spaces: `[ 'Ada', 'Linus' ]`. Same data, different layout.
+
+If your code stops with an error, the error appears under your output, as `TypeError: ...` or `ReferenceError: ...`. Read it the way you read the last line of a Python traceback: the error's name, then what went wrong.
+
+## Same ideas, different punctuation
+
+Here's the same small program in both languages. Read the Python first, since you know it, then find each piece in the JavaScript.
 
 ```python
 # Python
@@ -221,6 +349,7 @@ def shipping_cost(total, international):
 
 name = "Ada"
 print(f"Hello {name}")
+print(shipping_cost(20, False))
 ```
 
 ```javascript
@@ -237,141 +366,752 @@ function shippingCost(total, international) {
 
 const name = "Ada";
 console.log(`Hello ${name}`);
+console.log(shippingCost(20, false));
 ```
 
-Walk through the differences, line by line:
+Running the JavaScript prints:
 
-- **`function`** instead of `def`, and the parameters in brackets as before.
-- **Curly braces `{ }`** group lines instead of a colon plus indentation. Everything between `{` and its matching `}` belongs together. JavaScript programmers still indent, but only for people to read. The braces are what count.
-- **Conditions go in round brackets:** `if (international)`, not `if international:`.
-- **`else if`** instead of `elif`.
-- **Semicolons `;`** end most lines, like a full stop. JavaScript can often guess where they go, but writing them is the norm.
-- **`//`** starts a comment instead of `#`.
-- **`const name = ...`** announces a new variable (more below).
-- **`console.log(...)`** instead of `print(...)`.
-- **Backticks** and `${...}` instead of `f"..."` and `{...}`. These are called **template literals**.
+```text
+Hello Ada
+5
+```
+
+Exactly what the Python prints. The **meaning** is identical: a function with three branches, a variable, and two prints. Only the way it's written differs. Here's what changed, piece by piece:
+
+| Python | JavaScript | Section below |
+| --- | --- | --- |
+| `#` starts a comment | `//` starts a comment | (just this line) |
+| `def shipping_cost(...):` | `function shippingCost(...) {` | `function`, camelCase |
+| A colon, then indented lines | Lines inside `{` and `}` | Braces |
+| `if international:` | `if (international) {` | Braces |
+| `elif` | `else if` | Braces |
+| `False`, `True` | `false`, `true` (small letters) | (just this line) |
+| Line ends | Line ends with `;` | Semicolons |
+| `name = "Ada"` | `const name = "Ada";` | `const` and `let` |
+| `print(...)` | `console.log(...)` | (from *Kinds of programs*) |
+| `f"Hello {name}"` | `` `Hello ${name}` `` | Template literals |
+
+So when you read JavaScript, you don't need new ideas, just new spelling. The rest of the lesson takes each row in turn. At the end there's a full translation table to come back to.
 
 <details>
-<summary>Quick check: how do you write Python's `elif total >= 50:` in JavaScript?</summary>
+<summary>Quick check: in the JavaScript above, which line is Python's `elif total >= 50:`?</summary>
 
-`} else if (total >= 50) {` with the condition in round brackets, and braces around the block.
+`} else if (total >= 50) {`. The `}` at the start closes the block above it, `else if` is `elif`, the condition is in round brackets, and the `{` opens the block that belongs to it.
 </details>
 
-## The full translation table
+## Braces group lines
 
-| Python | JavaScript |
+### The problem
+
+In Python, **indentation** decides which lines belong to an `if` or a function. You learned that wrong indentation gives an IndentationError, or quietly changes what the code does. JavaScript solves the same problem differently.
+
+### Braces
+
+In JavaScript, **curly braces** `{ }` group lines. Everything between a `{` and its matching `}` belongs together, as one **block**. Indentation doesn't count at all.
+
+```javascript
+if (international) {
+  return 15;
+}
+```
+
+Read it as: "if international is true, run everything inside these braces". Three more pieces of punctuation come with it:
+
+- The **condition goes in round brackets**: `if (international)`, not `if international:`.
+- There's **no colon**. The `{` does that job.
+- `elif` becomes **`else if`**, written `} else if (condition) {`. The `}` at the start closes the previous block, and the `{` at the end opens the next one.
+
+### Indentation is just for people
+
+JavaScript programmers still indent, carefully, because it makes code readable. But JavaScript itself ignores it. This badly indented function still works:
+
+```javascript
+function shippingCost(total) {
+if (total >= 50) {
+return 0;
+}
+      return 5;
+}
+console.log(shippingCost(80))
+console.log(shippingCost(20))
+```
+
+```text
+0
+5
+```
+
+It's horrible to read, so don't write it like that, but it runs exactly as the braces say. That's the difference from Python: there, the indentation **is** the structure. Here, the braces are.
+
+### When a brace is missing
+
+The catch: every `{` needs a matching `}`. Leave one out, and JavaScript can't work out where blocks end. Like Python's SyntaxError, it refuses to run **any** of the program, even the lines before the mistake:
+
+```javascript
+function shippingCost(total, international) {
+  if (international) {
+    return 15;
+  } else {
+    return 5;
+
+console.log(shippingCost(20, false));
+```
+
+Node, which you'll use in the next lesson, says:
+
+```text
+SyntaxError: Unexpected end of input
+```
+
+"Unexpected end of input" means: "I reached the end of the file while still waiting for a `}`". Groundwork's exercise box may word it differently, for example `SyntaxError: Unexpected token`. Either way, a SyntaxError in JavaScript usually means: **count your braces**. Each `{` needs a `}`, and code editors highlight the matching one when you click next to a brace.
+
+<details>
+<summary>Quick check: a JavaScript function's lines are all indented the same, but the `return` sits after the `}` that closes the `if`. Is the `return` inside the `if`?</summary>
+
+No. The braces decide, not the indentation. Once the `}` has closed the `if` block, anything after it is outside, however it's indented.
+</details>
+
+## Semicolons
+
+Most JavaScript lines end with a **semicolon**, `;`. Think of it as a full stop: it marks where one **statement**, one instruction, ends.
+
+```javascript
+const name = "Ada";
+console.log(name);
+```
+
+Python uses the end of the line for that. JavaScript can usually do the same: if you leave the semicolons out, it guesses where they go, and the guess is nearly always right. The badly indented example above had no semicolon after `console.log(...)` and still worked. So why write them?
+
+- Most teams' code does, so you'll be reading them everywhere.
+- The guess is occasionally wrong. The classic case is a line break straight after `return`:
+
+```javascript
+function getTotal() {
+  return
+    49;
+}
+console.log(getTotal());
+```
+
+```text
+undefined
+```
+
+You'd expect 49. But JavaScript put an invisible semicolon straight after `return`, so the function returned nothing, and the 49 on the next line was never reached. (`undefined` is JavaScript's "nothing", coming up shortly.) No error, just a wrong answer.
+
+The rule that keeps you safe: write semicolons at the end of statements, and **never break a line straight after `return`**.
+
+Lines that open a block, like `if (...) {` or `function name() {`, and a closing `}`, don't get a semicolon. They aren't statements on their own; they wrap around them.
+
+<details>
+<summary>Quick check: you forget one semicolon at the end of a `console.log(...)` line. Does the program break?</summary>
+
+Almost certainly not. JavaScript fills it in. Semicolons are a strong habit, not usually a crash, unlike a missing brace.
+</details>
+
+## `function`: JavaScript's `def`
+
+A **function** works exactly as in Python: a named machine, with parameters, that you call with arguments, and that gives a value back with `return`. Only the spelling changes:
+
+```javascript
+function shippingCost(total, international) {
+  // the body goes here, inside the braces
+}
+```
+
+| Part | Meaning |
 | --- | --- |
-| Indentation groups lines | `{ }` braces group lines |
-| `# comment` | `// comment` |
-| `def name(a, b):` | `function name(a, b) {` |
-| `if x:` / `elif` / `else:` | `if (x) {` / `else if` / `else {` |
-| `True`, `False`, `None` | `true`, `false`, `null`, and also `undefined` |
-| `print(x)` | `console.log(x)` |
-| `f"Hi {name}"` | `` `Hi ${name}` `` (backticks) |
-| `name = "Ada"` | `const name = "Ada"` or `let count = 0` |
-| `shipping_cost` | `shippingCost`. JavaScript names usually use **camelCase**: no underscores, and a capital at the start of each new word. |
-| list `[1, 2]` | **array** `[1, 2]` |
-| dictionary `{"a": 1}`, read with `d["a"]` | **object** `{ a: 1 }`, read with `obj.a` |
-| `for price in prices:` | `for (const price of prices) {` |
-| `len(items)` | `items.length` |
+| `function` | "I'm defining a function." Python's `def`. |
+| `shippingCost` | Its name. |
+| `(total, international)` | Its parameters, in round brackets, just as in Python. |
+| `{ ... }` | The body: everything between the braces runs when it's called. |
 
-## const and let
+Calling it is the same as Python: `shippingCost(20, false)`.
 
-JavaScript makes you **announce** a new variable the first time you create it:
+### No return gives `undefined`
 
-- **`const`** for a value that won't be replaced: `const name = "Ada";`
-- **`let`** for one that will be, like a running total: `let total = 0;` then later `total = total + price;`
+In Python, a function that never reaches a `return` gives `None`. In JavaScript, it gives **`undefined`**:
 
-After the first line, you just use the name, without `const` or `let`. Using `const` where you can makes code easier to read, because you know that name will always mean the same thing.
+```javascript
+function double(n) {
+  n * 2;
+}
+console.log(double(5));
+```
 
-You'll also see `var` in older code. It behaves in confusing ways, so avoid it in new code.
+```text
+undefined
+```
 
-## Objects and arrays
+The function worked out 10, then threw it away, because nothing said `return`. Exactly the None trap from Python, with a different name. You'll see `undefined` in the exercise's checks until each branch of your `if` has a `return`.
 
-A JavaScript **object** is like a Python dictionary. The keys usually don't need quotes, and you read values with a **dot**:
+<details>
+<summary>Quick check: what's the JavaScript for `def area(width, height):` followed by `return width * height`?</summary>
+
+```javascript
+function area(width, height) {
+  return width * height;
+}
+```
+</details>
+
+## `const` and `let`
+
+### The problem
+
+In Python, `total = 0` makes a new variable, and `totl = total + 5` (with a typo) quietly makes **another** new one. Nothing tells you that you didn't mean to make a second variable. JavaScript asks you to **announce** each new variable, the first time only, with one of two words. That also tells anyone reading whether the value will change.
+
+### The two words
+
+- **`const`** ("constant") for a name that will always hold the same value: `const name = "Ada";`
+- **`let`** for a name whose value you'll replace later, like a running total:
+
+```javascript
+let total = 0;
+total = total + 10;
+total = total + 20;
+console.log(total);
+```
+
+```text
+30
+```
+
+Notice only the first line says `let`. After that, you just use the name, exactly like Python reassignment. Writing `let total` a second time would announce a second variable with the same name, which JavaScript doesn't allow.
+
+### What goes wrong
+
+Use `const` for something that changes, and JavaScript stops you:
+
+```javascript
+const total = 0;
+for (const price of [10, 20]) {
+  total = total + price;
+}
+```
+
+```text
+TypeError: Assignment to constant variable.
+```
+
+"Assignment to constant variable" means: "you said this name would never get a new value, and then you gave it one". The fix is `let total = 0;`.
+
+And use a name that was never announced, like the typo `totl`, and you get JavaScript's version of Python's NameError:
+
+```text
+ReferenceError: totl is not defined
+```
+
+### Which to choose
+
+Use **`const` by default**, and **`let`** only when you'll reassign. Then, reading someone's code, `const` tells you "this never changes, stop worrying about it". You'll also see `var` in older code. It's the original word for this, and it behaves in confusing ways, so don't use it in new code.
+
+<details>
+<summary>Quick check: `const prices = [10, 20, 30];` is fine. Why is `const total = 0;` a problem in a running total?</summary>
+
+The running total gets a new value each time round the loop (`total = total + price`), and `const` forbids that. `prices` never gets replaced, so `const` suits it. Use `let` for the total.
+</details>
+
+## camelCase names
+
+Python names use underscores: `shipping_cost`, `order_total`. JavaScript names usually use **camelCase**: no underscores, and a capital letter at the start of each new word after the first: `shippingCost`, `orderTotal`, `isInternational`. (The capitals stick up like a camel's humps.)
+
+It's a habit, not a rule. `shipping_cost` works in JavaScript too. But nearly all JavaScript code uses camelCase, so yours should, and the exercise's checks look for `shippingCost`.
+
+What **is** a rule, as in Python: names are **case-sensitive**. `shippingCost`, `shippingcost` and `shipping_cost` are three different names. Define one and use another, and you get the ReferenceError from above:
+
+```javascript
+const shippingCost = 5;
+console.log(shipping_cost);
+```
+
+```text
+ReferenceError: shipping_cost is not defined
+```
+
+That's a very common slip when translating Python into JavaScript.
+
+<details>
+<summary>Quick check: what's `is_international` in camelCase?</summary>
+
+`isInternational`.
+</details>
+
+## Objects: JavaScript's dictionaries
+
+A JavaScript **object** does the same job as a Python dictionary: values stored under labels, called **keys** (JavaScript also calls them **properties**).
 
 ```javascript
 const order = { customer: "Ada", items: 2, paid: true };
-
-order.customer      // "Ada"
-order.items         // 2
-order["customer"]   // also "Ada": square brackets work too
-order.phone         // undefined: no such key, but no crash
 ```
 
-This is why JSON looks the way it does: JSON started life as JavaScript's way of writing objects.
+Compared with Python's `{"customer": "Ada", "items": 2, "paid": True}`:
 
-A JavaScript **array** is like a Python list: `[10, 20, 30]`, counted from 0, with `.length` for how many items there are. Loop over one with `for...of`:
+- The keys usually **don't need quotes**. `customer:` is fine. (You need quotes only if a key has a space or a dash, like `"delivery date"`.)
+- `true` has a small t.
+
+If that shape looks familiar, it should: **JSON** started life as JavaScript's way of writing objects. That's why it's called JavaScript Object Notation. JSON insists on quotes around keys; JavaScript code doesn't.
+
+## Reading objects with a dot
+
+### Reading
+
+You read a value with a **dot** and the key's name: `order.customer`. Square brackets, as in Python, also work.
+
+```javascript
+const order = { customer: "Ada", items: 2, paid: true };
+console.log(order.customer);
+console.log(order.items);
+console.log(order["customer"]);
+```
+
+```text
+Ada
+2
+Ada
+```
+
+The dot is what you'll see almost everywhere. Read `order.customer` as "order's customer".
+
+### Changing and adding
+
+Assigning to a key changes it, or adds it if it's new, like Python's `order["total"] = 55`:
+
+```javascript
+order.items = 3;
+order.city = "London";
+console.log(order);
+```
+
+```text
+{"customer":"Ada","items":3,"paid":true,"city":"London"}
+```
+
+(`order` is `const`, but you can still change what's inside it. `const` only stops the name `order` being pointed at a different object.)
+
+### A missing key: no error
+
+Here's the big difference from Python. Ask for a key that isn't there:
+
+```javascript
+console.log(order.phone);
+console.log(order.Customer);
+```
+
+```text
+undefined
+undefined
+```
+
+Python would have stopped with `KeyError: 'phone'`. JavaScript quietly gives **`undefined`** and carries on. The second line is worse: a capital C, a typo, and still no error. The mistake only shows up later, when something tries to use that undefined. Remember this; the next lesson shows the error it eventually causes.
+
+### When the key is in a variable
+
+The dot only works with the key's actual name. If the key's name is **stored in a variable**, use square brackets:
+
+```javascript
+const field = "customer";
+console.log(order[field]);
+console.log(order.field);
+```
+
+```text
+Ada
+undefined
+```
+
+`order[field]` looks up the key held in `field`, which is "customer". `order.field` looks for a key literally called "field", which doesn't exist.
+
+<details>
+<summary>Quick check: with `const item = { name: "Lamp", price: 22 }`, what's `item.price`? And `item.colour`?</summary>
+
+`item.price` is `22`. `item.colour` is `undefined`: no such key, but no error.
+</details>
+
+## Arrays: JavaScript's lists
+
+A JavaScript **array** is a Python list with a different name: values in square brackets, counted from 0.
+
+```javascript
+const prices = [10, 20, 30];
+console.log(prices[0]);
+console.log(prices.length);
+console.log(prices[5]);
+```
+
+```text
+10
+3
+undefined
+```
+
+Line by line:
+
+- `prices[0]` is the first item, exactly as in Python.
+- **`prices.length`** is how many items there are. It's Python's `len(prices)`, but written with a dot after the array, and with no brackets.
+- `prices[5]` is a position that doesn't exist. Python would stop with an IndexError. JavaScript gives `undefined` again.
+
+Arrays often hold objects, which is the shape of most real data, just like a Python list of dictionaries: `orders[0].customer` is the first order's customer.
+
+<details>
+<summary>Quick check: what's `["a", "b"].length`? And `["a", "b"][2]`?</summary>
+
+`2`, and `undefined`. Position 2 would be the third item, and there are only two.
+</details>
+
+## `for...of`: looping over an array
+
+Python's `for price in prices:` becomes:
 
 ```javascript
 let total = 0;
 for (const price of [10, 20, 30]) {
+  console.log("adding", price);
   total = total + price;
 }
-// total is 60
+console.log(total);
 ```
 
-That's the running-total pattern, in JavaScript.
+```text
+adding 10
+adding 20
+adding 30
+60
+```
 
-## null and undefined
+Take the loop line apart:
 
-Python has one "nothing" value, None. JavaScript has two:
+| Part | Meaning |
+| --- | --- |
+| `for` | Start a loop. |
+| `(const price of [10, 20, 30])` | Each time round, put the next item **of** the array into a new name, `price`. |
+| `{ ... }` | The lines to repeat, in braces. |
 
-- **`null`**: someone deliberately set "no value".
-- **`undefined`**: nothing was ever set. A missing object key, a variable with no value yet, or a function that didn't `return`, all give `undefined`.
+That's the running-total pattern from Python, in JavaScript: `let total = 0` before, `total = total + price` inside, use `total` after. (Here `price` can be `const`, because each time round the loop is a fresh `price`, never reassigned.)
 
-Where Python crashes with a KeyError, JavaScript quietly gives `undefined`, and the problem shows up later. That's a theme with JavaScript.
+### The look-alike: `for...in`
 
-## The two traps
-
-### Silent type conversion
-
-Python stops you mixing text and numbers with a TypeError. JavaScript doesn't stop you. It **converts** silently, following rules that can surprise you:
+JavaScript also has `for...in`, one letter-pair different, and it's a classic mistake. On an array, `in` gives the **positions**, not the items, and as **text**:
 
 ```javascript
-"5" + 1     // "51"   + with text joins
-"5" - 1     // 4      - has no text meaning, so it converts to a number
-"5" * "2"   // 10
+let total = 0;
+for (const price in [10, 20, 30]) {
+  total = total + price;
+}
+console.log(total);
 ```
 
-Data from forms, web pages and URLs arrives as text. In JavaScript, convert it on purpose before doing maths, with **`Number(...)`**: `Number("4.50")` is `4.5`. The second task is exactly this bug.
+```text
+0012
+```
 
-### == versus ===
-
-JavaScript has two kinds of "equals":
-
-- `==` converts both sides first, then compares. So `"" == 0`, `"1" == 1` and `null == undefined` are all **true**.
-- `===` compares exactly, with no converting. `"1" === 1` is **false**.
-
-**Always use `===`** (and `!==` for "not equal"). `==` causes bugs that are very hard to spot.
+Not 60. `price` was "0", then "1", then "2", as text, and adding text joins it (more on that trap below). For arrays, you almost always want **`of`**.
 
 <details>
-<summary>Quick check: what's `"10" + 5` in JavaScript? And `"10" === 10`?</summary>
+<summary>Quick check: what does `for (const name of ["Ada", "Grace"])` give `name`, the first time round?</summary>
 
-`"10" + 5` is `"105"`, because `+` with text joins. `"10" === 10` is `false`, because one is text and one is a number.
+`"Ada"`, the first item. With `in` instead of `of`, it would be `"0"`.
+</details>
+
+## Template literals: JavaScript's f-strings
+
+### The problem
+
+You often need text with values inside it: "Ada ordered 2 items". Python has f-strings for that. JavaScript has **template literals**.
+
+### How they look
+
+A template literal is text in **backticks**, `` ` ``, instead of quote marks. Inside it, `${...}` holds a value, just as `{...}` does in an f-string. The backtick key is usually at the top left of the keyboard, under Esc.
+
+```javascript
+const name = "Ada";
+const items = 2;
+console.log(`${name} ordered ${items} items`);
+console.log(`Total: ${items * 10}`);
+```
+
+```text
+Ada ordered 2 items
+Total: 20
+```
+
+Like an f-string, you can put any expression inside `${...}`, including maths, or `order.customer`.
+
+### Forgetting the backticks
+
+The most common mistake is using ordinary quotes. Then there's no error at all; the `${...}` is just printed as it is:
+
+```javascript
+console.log("${name} ordered ${items} items");
+```
+
+```text
+${name} ordered ${items} items
+```
+
+It's exactly Python's "forgot the f" mistake. If you see `${` in your output, look for quote marks that should be backticks.
+
+<details>
+<summary>Quick check: what's the JavaScript for Python's `f"{customer} owes {total}"`?</summary>
+
+`` `${customer} owes ${total}` ``. Backticks around it, and a `$` before each `{`.
+</details>
+
+## `undefined` and `null`
+
+You've now seen `undefined` four times. Python has one "nothing" value, `None`. JavaScript has two.
+
+**`undefined`** means "nothing was ever put here". JavaScript gives it to you automatically:
+
+```javascript
+function greet(name) {
+  console.log("Hi " + name);
+}
+const result = greet("Ada");
+console.log(result);
+
+let count;
+console.log(count);
+
+const order = { customer: "Ada", phone: null };
+console.log(order.email);
+console.log(order.phone);
+```
+
+```text
+Hi Ada
+undefined
+undefined
+undefined
+null
+```
+
+Line by line:
+
+1. `Hi Ada` is greet's own `console.log`.
+2. `result` is `undefined`, because greet has no `return`.
+3. `count` is `undefined`, because `let count;` announced it but never gave it a value.
+4. `order.email` is `undefined`, because there's no email key.
+5. `order.phone` is **`null`**, because someone put `null` there on purpose.
+
+**`null`** means "someone deliberately set this to nothing". You only get it when a programmer, or some data, put it there. JSON's `null` arrives in JavaScript as `null`.
+
+In practice, both mean "there's no value here", and you check for both. The important lesson is where `undefined` comes from: wherever Python would crash, with a KeyError, an IndexError, or None from a missing return, JavaScript **gives `undefined` and keeps going**. The program doesn't stop at the mistake; it stops later, somewhere else, or never stops and just shows the wrong thing. When you see `undefined` where a value should be, work backwards to where it came from.
+
+<details>
+<summary>Quick check: a page shows "Hello undefined". What are the likely causes?</summary>
+
+The name was never set, or it was read from a key that doesn't exist (often a typo, or a capital letter), or it came from a function with no `return`. Find where that value came from.
+</details>
+
+## Trap 1: silent type conversion
+
+### What Python does
+
+In Python, `"5" + 1` stops with a TypeError: you can't add text and a number. Annoying, but it points straight at the mistake.
+
+### What JavaScript does
+
+JavaScript never refuses. It **converts** one of the values to the other's type, silently, and carries on. This is called **type coercion**. The rules aren't always what you'd guess:
+
+```javascript
+console.log("5" + 1);
+console.log("5" - 1);
+console.log("5" * "2");
+console.log(0 + "4.50");
+```
+
+```text
+51
+4
+10
+04.50
+```
+
+Line by line:
+
+- `"5" + 1` is **"51"**: `+` can mean "join text", so when either side is text, JavaScript turns the other side into text and joins them.
+- `"5" - 1` is **4**: `-` has no text meaning, so JavaScript turns the text into a number instead.
+- `"5" * "2"` is **10**: same again, both converted to numbers.
+- `0 + "4.50"` is **"04.50"**: the number 0 became the text "0", then joined.
+
+That last one is the start of the "04.502.00" bug in the second task. Data from forms, web pages, URLs and CSV files always arrives as **text**, even when it looks like a number. In JavaScript, nothing warns you. It just joins.
+
+<details>
+<summary>Quick check: a form gives `quantity` as the text "3". What does `quantity + 1` give? What about `quantity * 2`?</summary>
+
+`"31"`, because `+` with text joins. And `6`, because `*` converts to a number. Mixed results like that are a clue to this trap.
+</details>
+
+## `Number()`: convert on purpose
+
+The fix for trap 1 is to convert text to a number **yourself**, before doing maths, with **`Number(...)`**. It's JavaScript's version of Python's `float(...)`:
+
+```javascript
+console.log(Number("4.50"));
+console.log(Number("4.50") + 1);
+console.log(Number("hello"));
+console.log(Number("4,50"));
+console.log(Number(""));
+```
+
+Running that in Node prints:
+
+```text
+4.5
+5.5
+NaN
+NaN
+0
+```
+
+- `Number("4.50")` is the number **4.5**, and now `+ 1` really adds.
+- Text that isn't a number doesn't crash, as Python's `float("hello")` would with a ValueError. It gives **`NaN`**, which stands for "Not a Number". `"4,50"`, with a comma, is not a number to JavaScript either.
+- **`NaN` spreads.** Any maths with NaN gives NaN, so one bad value turns a whole basket total into NaN.
+- Careful: **empty text gives 0**, not NaN. An empty form box quietly becomes zero.
+
+
+So the fixed basket line from the second task is:
+
+```javascript
+total = total + Number(price);
+```
+
+<details>
+<summary>Quick check: a basket total shows NaN. What should you look for?</summary>
+
+A price that wasn't really a number: text like "£4.50" or "4,50", or something undefined. One NaN anywhere makes the whole sum NaN, so check each value that went into it.
+</details>
+
+## Trap 2: `==` versus `===`
+
+JavaScript has two kinds of "equals" for comparing:
+
+- **`==`** converts both sides first, by the rules above, then compares.
+- **`===`** compares exactly, with no converting. Different types are never equal.
+
+```javascript
+console.log("10" == 10);
+console.log("10" === 10);
+console.log("" == 0);
+console.log(null == undefined);
+console.log(null === undefined);
+```
+
+```text
+true
+false
+true
+true
+false
+```
+
+`"" == 0` being **true** is the kind of thing that causes real bugs: an empty form box "equals" zero. With `===`, text is never equal to a number, so there are no surprises.
+
+The rule is simple: **always use `===`**, and **`!==`** for "not equal". `5 !== "5"` is `true`, because they're different types. You'll still see `==` in older code; when you do, ask whether the conversion was meant.
+
+(Don't confuse any of these with a single `=`, which stores a value, as in Python.)
+
+<details>
+<summary>Quick check: what does `"0" === 0` give? And `"0" == 0`?</summary>
+
+`false`, because one is text and one is a number. And `true`, because `==` converts "0" to 0 first.
 </details>
 
 ## TypeScript
 
-These loose rules are a big reason **TypeScript** has become the standard on serious projects. TypeScript is JavaScript plus **type labels**: you write `let total: number = 0`, and a tool checks, before the code runs, that you never put text in `total`. Then it removes the labels and gives plain JavaScript. Files end in `.ts`. Groundwork itself is written in TypeScript.
+### The problem
+
+Every trap in this lesson has the same shape: a value of the **wrong type** (text instead of a number, undefined instead of an object), and JavaScript carrying on instead of stopping. In a small script, you'll spot it. In a project with hundreds of files, these bugs reach customers.
+
+### The idea
+
+**TypeScript** is JavaScript with **type labels** added. You write what type each thing should hold:
+
+```typescript
+let total: number = 0;
+total = "4.50";
+
+function shippingCost(orderTotal: number): number {
+  if (orderTotal >= 50) {
+    return 0;
+  }
+  return 5;
+}
+shippingCost("20");
+```
+
+`: number` after a name means "this always holds a number". After the brackets of a function, it's the type the function gives back.
+
+A tool called the TypeScript **checker** reads the code **before it runs**, and complains about anything that breaks the labels. On the code above it really says:
+
+```text
+shop.ts(2,1): error TS2322: Type 'string' is not assignable to type 'number'.
+shop.ts(10,14): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+```
+
+`(2,1)` is line 2, column 1. "string" is JavaScript's word for text. So: "line 2 puts text into total, which should be a number", and "line 10 passes text to a function that wants a number". Both are trap 1 bugs, caught before anyone ran anything.
+
+Then the labels are removed, and what runs is plain JavaScript. TypeScript files end in **`.ts`**. It's become the standard on serious projects, and Groundwork itself is written in TypeScript. You won't write it in this course, but you'll read it: it's JavaScript with `: something` after some names.
+
+<details>
+<summary>Quick check: does TypeScript change what your code does when it runs?</summary>
+
+No. It checks the code beforehand, then the labels are removed and ordinary JavaScript runs. Its value is the mistakes it finds first.
+</details>
 
 <ConsultantNote>
 If a client's large JavaScript codebase keeps having "undefined" bugs, gradually moving to TypeScript is a common recommendation. It catches many type mistakes before the code ever runs.
 </ConsultantNote>
 
+## The full translation table
+
+Everything in this lesson, in one place, to come back to:
+
+| Python | JavaScript |
+| --- | --- |
+| Indentation groups lines | `{ }` braces group lines |
+| End of line | `;` at the end of a statement |
+| `# comment` | `// comment` |
+| `def name(a, b):` | `function name(a, b) {` |
+| `if x:` / `elif` / `else:` | `if (x) {` / `} else if (y) {` / `} else {` |
+| `True`, `False`, `None` | `true`, `false`, `null`, and also `undefined` |
+| `print(x)` | `console.log(x)` |
+| `f"Hi {name}"` | `` `Hi ${name}` `` (backticks) |
+| `name = "Ada"` | `const name = "Ada"` (never changes) or `let count = 0` (will change) |
+| `shipping_cost` | `shippingCost` (camelCase) |
+| list `[1, 2]` | array `[1, 2]` |
+| `len(items)` | `items.length` |
+| dictionary `{"a": 1}`, read with `d["a"]` | object `{ a: 1 }`, read with `obj.a` |
+| `for price in prices:` | `for (const price of prices) {` |
+| `float("4.50")` | `Number("4.50")` |
+| `==` | `===` |
+| KeyError, IndexError, None from no return | `undefined`, and no error |
+| NameError | ReferenceError |
+
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
+| **Braces `{ }`** | Group lines into a block in JavaScript, instead of indentation |
+| **Block** | The lines between a `{` and its matching `}` |
+| **Semicolon `;`** | Ends a statement, like a full stop |
+| **Statement** | One instruction, like `let total = 0;` |
 | **`function`** | JavaScript's word for def |
-| **Braces `{ }`** | Group lines in JavaScript, instead of indentation |
 | **`const` / `let`** | Announce a new variable that won't / will be replaced |
+| **`var`** | The old way to announce a variable. Avoid it in new code. |
+| **ReferenceError** | JavaScript's NameError: a name that was never announced |
 | **camelCase** | Names like `shippingCost`, with capitals instead of underscores |
-| **Object** | JavaScript's dictionary: `{ customer: "Ada" }`, read with `order.customer` |
+| **Object** | JavaScript's dictionary: `{ customer: "Ada" }` |
+| **Property** | Another word for an object's key |
+| **Dot access** | Reading a property with a dot: `order.customer` |
 | **Array** | JavaScript's list. `.length` gives how many items. |
-| **`for...of`** | Loops over each item in an array |
+| **`for...of`** | Loops over each item in an array. (`for...in` gives positions.) |
 | **Template literal** | Backticks with `${...}` inside, like an f-string |
-| **`undefined` / `null`** | Never set / deliberately empty |
-| **`===`** | Exact equals. Always use it instead of `==`. |
+| **`undefined`** | Nothing was ever set: a missing key, a missing return, a variable with no value |
+| **`null`** | Deliberately set to nothing |
+| **Type coercion** | JavaScript converting a value's type silently, so `"5" + 1` is `"51"` |
 | **`Number()`** | Converts text to a number |
-| **TypeScript** | JavaScript with type labels, checked before running |
+| **`NaN`** | "Not a Number": what `Number()` gives for text that isn't a number |
+| **`===` / `!==`** | Exactly equal / not equal, with no converting. Always use these. |
+| **TypeScript** | JavaScript with type labels, checked before running. Files end in `.ts`. |

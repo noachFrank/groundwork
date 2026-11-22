@@ -3,7 +3,7 @@ id: your-network
 title: "Just enough IT: your own network"
 order: 1
 topic: networks-and-the-web
-minutes: 55
+minutes: 90
 summary: What the boxes in your home or office actually do, how your computer gets its address, and a step-by-step way to find out why "the internet is down", using the same commands IT people use.
 connectivity: offline
 prerequisites:
@@ -16,9 +16,9 @@ prerequisites:
   - id: the-trip
     need: helpful
     why: The troubleshooting steps follow the stages of a request's trip.
-revision: 1
+revision: 2
 teaches: [modem, wifi-vs-ethernet, dhcp, default-gateway, dns-server-setting, ipconfig, ping, tracert, test-netconnection, network-troubleshooting]
-uses: [ip-address, ipv4-ipv6, private-public-ip, router-nat, packet, dns, dot-access, ctrl-c, resolver, nslookup, connection-refused, connection-timeout, firewall, port, localhost, ip-127, terminal, powershell, command, redirect, practice-folder, five-stages, request-trip]
+uses: [ip-address, ipv4-ipv6, private-public-ip, router-nat, packet, dns, dot-access, ctrl-c, resolver, nslookup, ttl-caching, connection-refused, connection-timeout, firewall, port, localhost, ip-127, terminal, powershell, command, redirect, practice-folder, five-stages, request-trip]
 predict:
   id: p1
   type: mcq
@@ -37,32 +37,45 @@ tasks:
     instructions: |
       You'll use the commands from this lesson: `ipconfig`, `ping` and `Test-NetConnection`. Each result is saved to a file with `>` (from *The terminal*), so "Check my work" can see it.
 
-      Groundwork must be running, because one step checks a port that Groundwork's practice API listens on. None of this needs the internet.
+      Groundwork must be running, because one step checks a port that Groundwork's practice API listens on. None of the checked steps need the internet.
     steps:
       - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
         command: cd $HOME\Groundwork-Practice; mkdir network-lesson; cd network-lesson
-      - text: See your computer's network settings, and save them. Look for the IPv4 address, subnet mask and default gateway in the output.
+      - text: "See your computer's network settings, and save them. Find the section for the connection you're using (often **Wireless LAN adapter Wi-Fi**, or **Ethernet adapter Ethernet** if you're on a cable). In it, find the **IPv4 Address**, **Subnet Mask** and **Default Gateway**. Sections that say `Media disconnected` aren't in use."
         command: ipconfig > ipconfig.txt; Get-Content ipconfig.txt
-      - text: Ping your own computer. Every reply line ends with a time and a TTL.
+      - text: "Now the long version, which shows what DHCP handed you. In the same section, find **DHCP Enabled** (Yes means your router gave you these settings), **DHCP Server** (who gave them, usually your router), **Lease Obtained** and **Lease Expires**, and **DNS Servers** (who your computer asks about names)."
+        command: ipconfig /all > ipconfig-all.txt; Get-Content ipconfig-all.txt
+      - text: Ping your own computer. Every reply line ends with a time and a TTL, and the statistics at the bottom say how many were lost.
         command: ping -n 3 127.0.0.1 > ping.txt; Get-Content ping.txt
+      - text: "Ping your router: type `ping -n 3` followed by the **Default Gateway** address from your ipconfig output (for example `ping -n 3 192.168.1.1`). Replies mean step 3 of the troubleshooting ladder passes. There's nothing to check for this step, because every network's gateway is different."
+      - text: "Ping a name that doesn't exist. Notice that no packet is sent at all: ping stops at the name lookup, with `could not find host`. That's a DNS failure, not a network failure."
+        command: ping -n 1 nosuchname.invalid > ping-noname.txt; Get-Content ping-noname.txt
       - text: Ask whether anything is listening on port 4314 (Groundwork's practice API). This prints True or False.
         command: (Test-NetConnection 127.0.0.1 -Port 4314 -WarningAction SilentlyContinue).TcpTestSucceeded > port-open.txt; Get-Content port-open.txt
       - text: Now a port where nothing is listening. It takes a few seconds and prints False. That's "connection refused".
-        command: (Test-NetConnection 127.0.0.1 -Port 4399 -WarningAction SilentlyContinue).TcpTestSucceeded > port-closed.txt; Get-Content port-closed.txt
+        command: (Test-NetConnection 127.0.0.1 -Port 4389 -WarningAction SilentlyContinue).TcpTestSucceeded > port-closed.txt; Get-Content port-closed.txt
+      - text: "Run the same check without picking out one answer, so you see the whole report. Find **RemotePort**, **PingSucceeded** (True: the computer is there) and **TcpTestSucceeded** (False: nothing listens on that port)."
+        command: Test-NetConnection 127.0.0.1 -Port 4389
       - text: "Optional, only if you're online: run `tracert -d 1.1.1.1` to see every router your packets pass through on the way to a real server. Press Ctrl+C to stop it early. There's nothing to check for this step."
     checks:
       - path: network-lesson/ipconfig.txt
         contains: IPv4
         hint: Run `ipconfig > ipconfig.txt` inside the network-lesson folder.
+      - path: network-lesson/ipconfig-all.txt
+        contains: DHCP Enabled
+        hint: Run `ipconfig /all > ipconfig-all.txt` inside the network-lesson folder. Don't forget the space before /all.
       - path: network-lesson/ping.txt
         contains: TTL=
         hint: Run `ping -n 3 127.0.0.1 > ping.txt`. Every reply line contains TTL=.
+      - path: network-lesson/ping-noname.txt
+        contains: could not find host
+        hint: Run `ping -n 1 nosuchname.invalid > ping-noname.txt`, spelled exactly like that.
       - path: network-lesson/port-open.txt
         contains: "True"
         hint: Is Groundwork running? Its practice API listens on port 4314. Then run the Test-NetConnection step for port 4314 again.
       - path: network-lesson/port-closed.txt
         contains: "False"
-        hint: Run the Test-NetConnection step for port 4399. Nothing listens there, so it should save False.
+        hint: Run the Test-NetConnection step for port 4389. Nothing listens there, so it should save False.
   - id: internet-down
     type: case
     title: "Client call: \"the internet is down\""
@@ -134,6 +147,66 @@ recall:
     type: self
     prompt: Describe the troubleshooting ladder, from the inside out, in a few short steps.
     modelAnswer: Is it one device or everyone? Does the device have a sensible address (ipconfig)? Can it reach the router (ping the default gateway)? Can it reach the internet by IP address (ping 1.1.1.1)? Do names work (nslookup)? Does the specific site or port answer (Test-NetConnection, or the browser)? The first step that fails is where the problem is.
+  - id: r5
+    type: mcq
+    prompt: Every device in a house has lost the internet. The router's lights look normal, but the modem's "Online" light is off. Which box's job has failed?
+    options:
+      - The router's job of handing out addresses
+      - The modem's job of talking to the internet provider's line
+      - The laptops' Wi-Fi
+      - DNS
+    answer: 1
+    why: The modem is the door to the provider. The router can still run the local network perfectly well, but nothing can get out of the building.
+  - id: r6
+    type: mcq
+    prompt: A video call keeps freezing on Wi-Fi, and `ping` to the router shows times jumping between 2ms and 300ms. What's the classic first thing to try?
+    options:
+      - Plug the laptop into the router with an Ethernet cable
+      - Buy a faster internet plan
+      - Change the DNS servers
+      - Restart the website
+    answer: 0
+    why: Wi-Fi is radio, shared with every other device and disturbed by walls, so delays jump about and packets get lost. A cable avoids all of that. If the problem goes away on a cable, it was the Wi-Fi.
+  - id: r7
+    type: mcq
+    prompt: Your laptop's address is 192.168.1.23 with subnet mask 255.255.255.0. Where does it send a packet for 192.168.1.40, and where for 8.8.8.8?
+    options:
+      - Both to the default gateway
+      - 192.168.1.40 straight to that device, because it's on the same local network. 8.8.8.8 to the default gateway
+      - Both straight to the destination
+      - 192.168.1.40 to the gateway, 8.8.8.8 straight there
+    answer: 1
+    why: The subnet mask says which addresses are local. Local ones are delivered directly. Everything else goes to the default gateway, the router, to be sent out.
+  - id: r8
+    type: mcq
+    prompt: "`ping 1.1.1.1` works, but `ping google.com` says \"could not find host\". Which setting is the most likely culprit?"
+    options:
+      - The default gateway
+      - The DNS servers the computer has been told to ask
+      - The subnet mask
+      - The Wi-Fi password
+    answer: 1
+    why: The connection works, because an IP address gets through. Only names fail, and names are looked up by the DNS servers in the computer's settings. `ipconfig /all` shows which ones it uses.
+  - id: r9
+    type: mcq
+    prompt: In `tracert` output, line 4 shows `*  *  *  Request timed out`, but lines 5 to 8 have times and the last line is the destination. What does that mean?
+    options:
+      - The connection is broken at line 4
+      - One router along the way doesn't answer tracert's probes, but traffic passes through it fine
+      - The destination is down
+      - Your Wi-Fi dropped for a moment
+    answer: 1
+    why: Later lines answered, so packets clearly got past that router. Many routers are set up not to reply. Only a list that ends in stars and never reaches the destination points at a break.
+  - id: r10
+    type: mcq
+    prompt: "`Test-NetConnection shop.example -Port 443` shows `PingSucceeded : True` and `TcpTestSucceeded : False`. What does that tell you?"
+    options:
+      - The computer is there, but nothing is accepting connections on port 443, or a firewall blocks that port
+      - The website is working
+      - DNS is broken
+      - The computer is switched off
+    answer: 0
+    why: Ping proves the machine answers. The failed TCP test means the web server on that port isn't answering. That's someone to call about the service, not about the network.
 cards:
   - id: boxes
     front: Modem vs. router, in one line each.
@@ -147,6 +220,24 @@ cards:
   - id: ping-limits
     front: A server doesn't answer ping. Is it down?
     back: Not necessarily. Many servers and firewalls ignore ping on purpose. Test the actual service, like port 443, before deciding it's down.
+  - id: wifi-cable
+    front: Wi-Fi vs. Ethernet, and when to switch?
+    back: "Wi-Fi is radio: convenient, but shared and disturbed by walls, so delays jump and packets get lost. Ethernet is a cable: steadier and faster. Freezing calls or jumpy ping times? Try a cable."
+  - id: dhcp-steps
+    front: What does a laptop get from DHCP when it joins a network?
+    back: "An IP address (on loan, for a lease time), the subnet mask, the default gateway, and the DNS servers. `ipconfig /all` shows all of it, plus which DHCP server gave it."
+  - id: dns-setting
+    front: Where does a computer's DNS server setting come from, and how do you see it?
+    back: Usually from the router, through DHCP. `ipconfig /all` lists it under "DNS Servers". If only names fail, this is a prime suspect.
+  - id: ping-errors
+    front: "ping's three failures: \"Request timed out\", \"Destination host unreachable\", \"could not find host\"?"
+    back: "Timed out: sent, but no answer came back. Unreachable: your own computer couldn't find that device on the local network. Could not find host: the name lookup failed, so nothing was sent."
+  - id: tracert-read
+    front: How do you read a tracert line?
+    back: "Hop number, three round-trip times (one per probe), then the router's address. Line 1 is your router. `*` means that probe got no answer. A list that stops answering for good marks roughly where things break."
+  - id: tnc-read
+    front: What do PingSucceeded and TcpTestSucceeded tell you in Test-NetConnection's report?
+    back: "PingSucceeded: the computer answered a ping. TcpTestSucceeded: something accepted a connection on that port. True/False means \"machine is there, service isn't\"."
 testOut:
   - id: t1
     type: mcq
@@ -169,6 +260,8 @@ docs:
     url: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ipconfig
   - title: "Microsoft Learn: ping"
     url: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ping
+  - title: "Microsoft Learn: tracert"
+    url: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tracert
   - title: "Microsoft Learn: Test-NetConnection"
     url: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection
 videos: []
@@ -178,108 +271,466 @@ videos: []
 
 Consultants get pulled into "the internet is down" more often than you'd think, even when it's not their job. This lesson is the **just enough IT** you need to handle it calmly:
 
-- What the boxes in a home or office actually do: the **modem** and the **router**.
-- How your computer gets its address automatically (**DHCP**), and what a **default gateway** is.
-- Four commands: **`ipconfig`**, **`ping`**, **`tracert`** and **`Test-NetConnection`**.
+- What the boxes in a home or office actually do: the **modem** and the **router**, and the two ways devices connect to them, **Wi-Fi** and **Ethernet**.
+- How your computer gets its address and settings automatically (**DHCP**), what a **default gateway** is, and where your computer's **DNS server setting** comes from.
+- Four commands, with their real output read line by line: **`ipconfig`**, **`ping`**, **`tracert`** and **`Test-NetConnection`**.
 - A step-by-step **troubleshooting ladder** that finds where a network problem is.
 
-## The boxes on the shelf
+## The picture: from your laptop to the internet
 
-Most homes and small offices have one or two boxes with blinking lights. They do two different jobs, even when they're built into one box:
+Before any of the boxes make sense, picture the whole path. When your laptop at home loads a website, its packets go:
 
-- The **modem** connects your building to your **internet provider** (the company you pay for internet) over a phone line, cable or fiber. It's the door to the outside world.
-- The **router** runs your **local network**: all the devices inside the building. In *Addresses and ports* you saw that it shares one public IP address between all your devices (NAT). It also hands out addresses, which you'll see in a moment.
+```text
+laptop ──Wi-Fi or cable──▶ router ──▶ modem ──provider's line──▶ internet provider ──▶ … ──▶ website's server
+         (your local network)          (the door out)
+```
 
-Most routers also provide Wi-Fi. Devices connect either by **Wi-Fi** (radio, convenient but slower and less reliable through walls) or by **Ethernet** (a network cable, faster and steadier). When a video call keeps freezing, "can you plug in a cable?" is a classic first step.
+Everything to the left of the modem is your **local network**: the devices in the building, and the router that connects them. Everything to the right is somebody else's: first your **internet provider** (the company you pay for internet), then the many networks that make up the internet.
 
-## How your laptop gets an address
+Keep this picture in mind. Every command in this lesson tests one piece of it, and the troubleshooting ladder at the end walks along it from left to right.
 
-When your laptop joins a network, it doesn't know its own IP address yet. So it shouts to the whole network: "I'm new, can someone give me an address?" The router answers with:
+## The modem: the door to the outside
 
-- an **IP address** for the laptop to use, like `192.168.1.23`, a private address,
-- the **default gateway**: the router's own address, like `192.168.1.1`. Anything the laptop wants to send outside the local network goes there first,
-- which **DNS servers** to use for looking up names. Usually the router itself or the provider's, and sometimes a public one like `1.1.1.1`.
+### The problem it solves
 
-This automatic hand-out is called **DHCP** (Dynamic Host Configuration Protocol). It's why you never type an address when you join a Wi-Fi network.
+Your internet provider reaches your building over a phone line, a TV cable, a fiber-optic cable or a mobile signal. Each of these carries data in its own way: electrical signals, radio waves or flashes of light, with rules that only the provider's equipment understands. Your laptop has no idea how to speak any of them.
+
+The **modem** is the translator. On one side it speaks the provider's line. On the other side it has an ordinary network socket that the router plugs into. (The name comes from "modulator-demodulator": turning data into signals on the line, and back.)
+
+### What you see
+
+A modem usually has a few lights. The ones that matter are labeled something like **Power**, **DS/US** or **Sync** (it can hear the provider's line) and **Online** or **Internet** (it's connected through to the provider). A modem with power but no "Online" light means the problem is between your building and the provider: a cable, the line outside, or an outage at the provider.
+
+In many homes the modem and router are **one box** from the provider, often just called "the router". The jobs are still separate, and it helps to think of them separately: a fault in the modem's job means nothing gets out, while the local network can still work perfectly well.
+
+### How the failure looks
+
+Everyone in the building loses the internet at the same moment. Devices still connect to the Wi-Fi, and the router still answers when you ping it (you'll learn ping below), but nothing beyond it answers. The fix is usually: turn the modem off, wait 30 seconds, turn it on, and give it a few minutes. If that doesn't work, call the provider.
+
+<details>
+<summary>Quick check: the Wi-Fi is working and the laptop is connected to it, but no website loads anywhere in the house. Can the modem still be the problem?</summary>
+
+Yes. Being connected to the Wi-Fi only proves the laptop can reach the router. The modem's job is the next step, the line to the provider. A working Wi-Fi with no internet is exactly what a modem or provider fault looks like.
+</details>
+
+## The router: running the local network
+
+The **router** runs your local network. In *Addresses and ports* you saw one of its jobs: it shares one public IP address between all your devices, swapping addresses as packets go in and out (NAT). It has two more jobs that this lesson is about: it **hands out addresses** to devices as they join (DHCP, coming up), and it's the **way out** for every packet that isn't for a device in the building (the default gateway, also coming up).
+
+Most routers also provide the Wi-Fi.
+
+## Wi-Fi and Ethernet: radio or cable
+
+### Two ways to reach the router
+
+A device connects to the router in one of two ways:
+
+- **Wi-Fi** sends the data by radio. It's convenient: no cable, and you can walk around.
+- **Ethernet** sends it along a network cable plugged into the router (or into a wall socket that leads to it). The plug looks like a wide phone plug.
+
+### Why they behave differently
+
+Wi-Fi is **shared radio**. Every device on the Wi-Fi, and your neighbors' Wi-Fi on nearby channels, takes turns using the same airwaves. Walls, floors, microwaves and distance weaken the signal. When the signal is weak or the air is busy, packets are delayed or lost and have to be sent again.
+
+A cable belongs to one device. Nothing else talks on it, and walls don't matter. So Ethernet is usually **faster and much steadier**.
+
+You can see the difference in real numbers. Here's a real `ping` from a laptop on Wi-Fi to its own router in the same house (you'll learn to read ping properly below):
+
+```text
+Reply from 192.168.1.1: bytes=32 time=2ms TTL=64
+Reply from 192.168.1.1: bytes=32 time=360ms TTL=64
+Reply from 192.168.1.1: bytes=32 time=1ms TTL=64
+```
+
+2 milliseconds, then 360, then 1. That middle reply was stuck waiting for the radio. On a cable, the times stay at 1ms or less, every time. For browsing, a spike like that is invisible. For a video call, it's a freeze.
+
+### Which one am I on?
+
+`ipconfig` (below) lists your connections by name. **Wireless LAN adapter Wi-Fi** is Wi-Fi. **Ethernet adapter Ethernet** is a cable. Whichever one has an IPv4 address is the one you're using.
+
+When a video call keeps freezing, "can you plug in a cable?" is a classic first step. If the problem goes away, it was the Wi-Fi.
+
+<details>
+<summary>Quick check: the internet provider says you have 500 Mbps, but calls freeze on Wi-Fi. Will a more expensive plan help?</summary>
+
+Probably not. The freezes come from delays and lost packets on the radio between the laptop and the router, inside your home. A bigger plan only changes the provider's side. Try a cable, or move closer to the router, first.
+</details>
+
+## DHCP: how your laptop gets its settings
+
+### The problem it solves
+
+To use a network, a device needs a few settings: its own IP address, which addresses count as local, the router's address, and which DNS servers to ask about names. Every device needs a **different** address, too: two devices with the same address get each other's packets, and both break.
+
+Typing these in by hand on every phone, laptop and TV, and keeping track of which addresses are taken, would be miserable. So the router does it automatically.
+
+### The conversation, step by step
+
+**DHCP** (Dynamic Host Configuration Protocol) is the automatic hand-out of network settings. When your laptop joins a network, it doesn't know its own address yet, or even where the router is. So:
+
+1. **Laptop, to everyone on the network:** "I'm new here. Is there a DHCP server?" It shouts to every device, because it has no idea who to ask.
+2. **Router:** "I'm a DHCP server. You can have 192.168.1.23."
+3. **Laptop:** "Yes please, I'll take 192.168.1.23."
+4. **Router:** "Done. It's yours for 24 hours. The subnet mask is 255.255.255.0, I'm your default gateway at 192.168.1.1, and for names ask 192.168.1.1."
+
+The router writes down that 192.168.1.23 is taken, so it won't give it to anyone else. The address is on loan, for a set time called the **lease**. Before the lease runs out, the laptop quietly asks to keep it. A device that leaves for good stops renewing, and its address goes back in the pool.
+
+That's why you never type an address when you join a Wi-Fi network.
+
+### What it looks like on your computer
+
+`ipconfig /all` shows what DHCP handed out. Here's the real Wi-Fi section from a laptop, trimmed to the DHCP lines:
+
+```text
+   DHCP Enabled. . . . . . . . . . . : Yes
+   IPv4 Address. . . . . . . . . . . : 192.168.1.23(Preferred)
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Lease Obtained. . . . . . . . . . : Sunday, November 22, 2026 5:39:14 PM
+   Lease Expires . . . . . . . . . . : Monday, November 23, 2026 1:19:00 PM
+   Default Gateway . . . . . . . . . : 192.168.1.1
+   DHCP Server . . . . . . . . . . . : 192.168.1.1
+   DNS Servers . . . . . . . . . . . : 192.168.1.1
+```
+
+- **DHCP Enabled: Yes**: this computer asks for its settings instead of having them typed in.
+- **IPv4 Address**: the address it was given. `(Preferred)` just means it's in use.
+- **Lease Obtained / Lease Expires**: when it got the address, and when the loan runs out unless renewed.
+- **DHCP Server**: who handed it out. Here, the router.
+- **Default Gateway** and **DNS Servers**: the other settings that came in the same hand-out. Each has its own section below.
+
+### How the failure looks
+
+If no DHCP server answers (the Wi-Fi didn't really connect, the cable is loose, or the router has hung), Windows doesn't leave the address empty. After about a minute, it makes one up, starting **169.254**.
 
 <Callout kind="warn" title="The 169.254 warning sign">
-If a Windows computer shows an address starting `169.254`, no DHCP server answered, so Windows made up a placeholder address. It can't reach anything. Check the Wi-Fi connection or the cable, or restart the router.
+If a Windows computer shows an address starting `169.254`, no DHCP server answered, so Windows made up a placeholder address. It also has no default gateway, so it can't reach anything beyond the room. Check the Wi-Fi connection or the cable, or restart the router.
 </Callout>
 
 <details>
-<summary>Quick check: what is the default gateway?</summary>
+<summary>Quick check: two laptops on the same Wi-Fi both show 192.168.1.23. What would you suspect?</summary>
 
-The router's address on your local network. Anything going outside the network is sent there first.
+Two devices with one address will fight over it, and both will misbehave. With DHCP that shouldn't happen, so someone probably typed that address into one of them by hand. Set it back to "obtain an address automatically".
+</details>
+
+## The default gateway: the way out
+
+### The problem it solves
+
+Your laptop is about to send a packet. It has to decide: is the destination **in this building**, so I can hand the packet straight to it? Or is it **somewhere else**, so I need help getting it out? It can't send packets directly to a server in another country. It can only hand them to devices on its own local network.
+
+Two settings answer this.
+
+### The subnet mask: which addresses are local
+
+The **subnet mask** says which addresses count as local. The common one, `255.255.255.0`, means: "an address is local if its first three numbers match mine". So with the address 192.168.1.23:
+
+- 192.168.1.**40** starts `192.168.1.`, so it's local: the printer, or a phone in the next room.
+- 8.8.8.8 doesn't, so it's somewhere else.
+
+You'll rarely need more than that about subnet masks.
+
+### The gateway: where everything else goes
+
+The **default gateway** is the address of the router on your local network, the device that can get packets out. "Default" means "when in doubt, send it here". So every packet goes one of two ways:
+
+1. **Local destination** (like 192.168.1.40): the laptop delivers it straight to that device on the local network. The router isn't needed.
+2. **Anywhere else** (like 8.8.8.8): the laptop hands it to the default gateway, 192.168.1.1. The router passes it to the modem, out to the provider, and on across the internet.
+
+That's why the router is the first thing to test when nothing outside works: every packet for the outside world goes through it.
+
+### How the failure looks
+
+A computer with **no default gateway**, or a wrong one, can still reach local devices like a printer, but nothing on the internet. Every packet for the outside has nowhere to go. The real `ipconfig` output below shows an example of a blank gateway: a virtual adapter that was never meant to reach the internet.
+
+<details>
+<summary>Quick check: a laptop can print to the office printer at 192.168.1.40, but no website works. Which setting might be missing?</summary>
+
+The default gateway. Printing only needs local delivery, which works without a gateway. Everything outside the network needs one.
+</details>
+
+## The DNS server setting: who you ask about names
+
+### The problem it solves
+
+In *DNS* you learned that your computer asks a **resolver** to turn names into addresses. But which resolver? Your computer has to be told where to send its questions. That's the **DNS server setting**: the list of DNS servers this computer asks.
+
+### Where it comes from
+
+Usually it comes from DHCP, in the same hand-out as the address and gateway. Most home routers give out **their own address** as the DNS server. The router then passes each question on to the provider's resolver and relays the answer back. Some offices and people set it by hand to a public resolver instead, like Cloudflare's `1.1.1.1` or Google's `8.8.8.8`.
+
+### Seeing it
+
+`ipconfig /all` shows it as **DNS Servers** (you saw `192.168.1.1` above). `nslookup` also says which server answered, at the top of every reply. Here's a real one:
+
+```text
+> nslookup example.com
+Server:  router.home
+Address:  192.168.1.1
+
+Non-authoritative answer:
+Name:    example.com
+Addresses:  104.20.23.154
+          172.66.147.243
+```
+
+- **Server / Address**: the DNS server this computer asked, from its DNS server setting. Here, the router.
+- **Non-authoritative answer**: the answer came from a resolver, not from the domain's own authoritative server, as you saw in *DNS*.
+- **Name / Addresses**: the answer itself.
+
+### How the failure looks
+
+If the DNS server setting points at a server that's down or unreachable, everything that uses a **name** fails, while everything that uses an **IP address** keeps working. That's exactly the situation in this lesson's opening question. A real failure looks like this:
+
+```text
+> ping google.com
+Ping request could not find host google.com. Please check the name and try again.
+```
+
+Your computer also keeps answers it already got, for their TTL (from *DNS*). `ipconfig /flushdns` throws those saved answers away, which helps after a website has moved. On recent versions of Windows it says `The requested operation requires elevation`, meaning it has to be run from a PowerShell window opened with **Run as administrator**.
+
+<details>
+<summary>Quick check: `ping 1.1.1.1` works, but no website opens by name. Is the internet down?</summary>
+
+No. Packets get out and back, so the connection works. Only names fail, so the DNS server setting (or the DNS server it points at) is the suspect. Check `ipconfig /all` and try `nslookup`.
 </details>
 
 ## ipconfig: what does my computer think?
 
-`ipconfig` shows your computer's network settings. A trimmed example:
+`ipconfig` shows your computer's network settings, as your computer currently believes them. It's always the first command, because there's no point testing the road if your own car has no address. Here's real output from a laptop on Wi-Fi (personal details replaced):
 
 ```text
+Windows IP Configuration
+
+
+Ethernet adapter Ethernet 2:
+
+   Connection-specific DNS Suffix  . :
+   Link-local IPv6 Address . . . . . : fe80::f244:b20e:73ed:b695%2
+   IPv4 Address. . . . . . . . . . . : 192.168.56.1
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . :
+
+Wireless LAN adapter Local Area Connection* 1:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . :
+
 Wireless LAN adapter Wi-Fi:
 
+   Connection-specific DNS Suffix  . : home
+   IPv6 Address. . . . . . . . . . . : 2001:db8:a336:5800:9fec:c73d:2448:aeec
+   Link-local IPv6 Address . . . . . : fe80::404e:39a4:bbe4:660d%11
    IPv4 Address. . . . . . . . . . . : 192.168.1.23
    Subnet Mask . . . . . . . . . . . : 255.255.255.0
    Default Gateway . . . . . . . . . : 192.168.1.1
 ```
 
-- **Adapter**: the piece of hardware, here the Wi-Fi. You may also see Ethernet, and some virtual ones you can ignore.
-- **IPv4 Address**: this computer's address on the local network.
-- **Subnet Mask**: which addresses count as "local". `255.255.255.0` means any address starting `192.168.1.` is in the same network and can be reached directly. You rarely need more than that.
-- **Default Gateway**: the router.
+Read it section by section:
 
-Two handy variations: `ipconfig /all` also shows the DNS servers, and `ipconfig /flushdns` throws away the DNS answers your computer has saved, which helps after a website has moved.
+- Each **adapter** is one network connection: a piece of hardware like the Wi-Fi card, or a pretend one that a program created. A laptop often has several.
+- **Ethernet adapter Ethernet 2** has an address but a **blank Default Gateway**. It's a virtual adapter made by a program that runs virtual computers (here, VirtualBox), so it only reaches pretend machines inside this laptop. Not the one we care about.
+- **Local Area Connection\* 1** says **Media disconnected**: not in use. You can ignore any section that says that.
+- **Wireless LAN adapter Wi-Fi** is the real connection, and the one with a gateway. In it:
+  - **IPv6 Address** and **Link-local IPv6 Address**: the newer, longer kind of address from *Addresses and ports*. Most home troubleshooting uses the IPv4 lines.
+  - **IPv4 Address**: this computer's private address on the local network, from DHCP.
+  - **Subnet Mask**: which addresses are local.
+  - **Default Gateway**: the router.
+
+The most useful variations:
+
+| Command | What it does |
+| --- | --- |
+| `ipconfig` | The short version: addresses, masks and gateways |
+| `ipconfig /all` | Everything: DHCP details, lease times, DNS servers, and each adapter's hardware description |
+| `ipconfig /flushdns` | Throws away saved DNS answers. Needs an administrator window |
+
+<details>
+<summary>Quick check: ipconfig shows three adapters. One says "Media disconnected", one has an address but no gateway, and one has an address and a gateway. Which one is your connection to the internet?</summary>
+
+The one with a gateway. "Media disconnected" isn't in use, and an adapter with no gateway can't send anything beyond its own little network.
+</details>
 
 ## ping: are you there?
 
-`ping` sends a tiny "are you there?" message and times the answer:
+### What it does
+
+`ping` sends a tiny "are you there?" message to an address, waits for the "yes, I'm here" reply, and times the round trip. It's the simplest possible test of "can my packets reach that machine and come back?"
+
+### Reading the output
+
+Here's a real ping to a laptop's own router:
 
 ```text
 > ping -n 3 192.168.1.1
 
+Pinging 192.168.1.1 with 32 bytes of data:
 Reply from 192.168.1.1: bytes=32 time=2ms TTL=64
+Reply from 192.168.1.1: bytes=32 time=360ms TTL=64
 Reply from 192.168.1.1: bytes=32 time=1ms TTL=64
-Reply from 192.168.1.1: bytes=32 time=3ms TTL=64
+
+Ping statistics for 192.168.1.1:
+    Packets: Sent = 3, Received = 3, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 1ms, Maximum = 360ms, Average = 121ms
 ```
 
-- `-n 3` means "send three". (On Mac and Linux it's `-c 3`, and without it ping keeps going until you press Ctrl+C.)
-- **time** is the round trip in milliseconds. A few ms is nearby. Across an ocean, 100ms or more is normal.
-- **TTL** ("time to live") counts down by one at every router a packet passes, so a lost packet can't circle forever. You can ignore the number.
+| Part | Meaning |
+| --- | --- |
+| `ping` | The command |
+| `-n 3` | Send three messages, then stop. (On Mac and Linux it's `-c 3`, and without it ping keeps going until you press Ctrl+C) |
+| `192.168.1.1` | Who to ping. An IP address, or a name, which ping looks up with DNS first |
 
-"Request timed out" means no answer came back.
+And the output, line by line:
+
+- **Pinging 192.168.1.1 with 32 bytes of data**: what it's about to do. 32 bytes is a tiny test message.
+- **Reply from 192.168.1.1**: an answer came back, from the address you pinged.
+- **time=2ms**: the round trip in milliseconds. A few ms is nearby. Across an ocean, 100ms or more is normal. The 360ms is the Wi-Fi hiccup from earlier.
+- **TTL=64** ("time to live"): a counter in every packet that goes down by one at every router it passes, so a lost packet can't circle forever. You can ignore the number.
+- **Packets: Sent = 3, Received = 3, Lost = 0 (0% loss)**: the summary. Any loss on a healthy home network is a sign of trouble, often weak Wi-Fi.
+- **Minimum, Maximum, Average**: the fastest, slowest and average round trip.
+
+### The three failures
+
+These look similar but mean different things:
+
+```text
+Request timed out.
+```
+
+The message was sent, but no reply came back in time. Either the machine is off or unreachable, or it's set up to ignore ping.
+
+```text
+Reply from 192.168.1.23: Destination host unreachable.
+```
+
+Look at who replied: **your own computer's** address. Your computer tried to deliver the message on the local network, found no device with that address, and gave up. Nothing is there.
+
+```text
+Ping request could not find host nosuchname.invalid. Please check the name and try again.
+```
+
+The name lookup failed, so **no message was sent at all**. This is a DNS problem (or a typo), not a network problem. You'll cause this one on purpose in the task.
 
 <Callout kind="warn" title="No ping reply doesn't mean it's down">
 Many servers and firewalls ignore ping on purpose. If a website doesn't answer ping, test the service itself before you conclude anything, as you'll see in a moment.
 </Callout>
 
+<details>
+<summary>Quick check: you ping 192.168.1.77 and the reply comes from your own address, 192.168.1.23, saying "Destination host unreachable". Is 192.168.1.77 ignoring you?</summary>
+
+No. It's not there at all. Your own computer looked for it on the local network and found nothing. A machine that ignores ping gives "Request timed out" instead.
+</details>
+
 ## tracert: which way did it go?
 
-`tracert` lists every router your packets pass through on the way to a destination, one per line:
+### What it does
+
+`ping` tells you whether you can reach a destination. `tracert` ("trace route") shows **every router your packets pass through** on the way, one per line, with the time to each.
+
+It uses the TTL counter from ping. It sends a packet with a TTL of 1, so the very first router counts it down to zero, throws it away, and sends back a "time's up" note. That reveals router number 1. Then it sends one with a TTL of 2, which reveals router number 2, and so on, until the packets reach the destination.
+
+### Reading the output
+
+Here's a real trace from a home laptop to Cloudflare's `1.1.1.1` (the provider's addresses replaced):
 
 ```text
 > tracert -d 1.1.1.1
 
-  1     2 ms     1 ms     2 ms  192.168.1.1
-  2    11 ms     9 ms    10 ms  100.64.0.1
-  3    14 ms    12 ms    13 ms  203.0.113.9
-  ...
-  8    15 ms    14 ms    15 ms  1.1.1.1
+Tracing route to 1.1.1.1 over a maximum of 30 hops
+
+  1     4 ms     1 ms     3 ms  192.168.1.1
+  2    13 ms     *        5 ms  203.0.113.1
+  3   425 ms    12 ms     7 ms  203.0.113.242
+  4     *        *        *     Request timed out.
+  5    17 ms     *        *     198.51.100.194
+  6     *        *      153 ms  162.158.61.117
+  7     6 ms     6 ms     6 ms  1.1.1.1
+
+Trace complete.
 ```
 
-Line 1 is your own router. The next few are your provider. `-d` skips looking up names for each step, which makes it much faster. If the list stops at a certain point and only shows `*` after it, that's roughly where things break. (Like ping, some routers don't answer, so a few `*` lines in the middle are normal.)
+| Part | Meaning |
+| --- | --- |
+| `tracert` | The command (`traceroute` on Mac and Linux) |
+| `-d` | Don't look up a name for each router. Much faster, and the names rarely help |
+| `1.1.1.1` | The destination |
+
+And each line:
+
+- The **first number** is the hop: how many routers along the way. **Hop 1** is your own router, the default gateway. Hops 2 and 3 are the provider's routers.
+- The **three times** are three separate probes to that router, each a round trip. They jump about, like the 425ms on hop 3: routers answer these probes as a low priority job.
+- A **`*`** means that probe got no answer in time.
+- The **address** at the end is the router that answered.
+- **Hop 4** is all stars: that router doesn't answer probes at all. Traffic still passed through it fine, because hops 5 to 7 answered.
+- **Hop 7** is the destination. **Trace complete** means the packets got all the way.
+
+### How the failure looks
+
+If the list **stops** answering for good, with only `*` lines after a certain hop until it gives up at hop 30, that's roughly where things break. If it stops right after hop 1, the problem is your router's connection to the provider. If it gets deep into the provider's network and then stops, it's the provider's problem, or the destination's.
+
+<details>
+<summary>Quick check: a trace shows stars on hop 6, then answers on hops 7, 8 and 9, and hop 9 is the destination. Is something broken at hop 6?</summary>
+
+No. Hop 6's router just doesn't answer probes. The later hops answered, so packets passed through it fine.
+</details>
 
 ## Test-NetConnection: is the service answering?
 
-A web server can be perfectly healthy while ignoring ping. What you really want to know is: **is something listening on the port?** PowerShell's `Test-NetConnection` tries to open a connection to a port:
+### What it adds
+
+A web server can be perfectly healthy while ignoring ping. What you really want to know is: **is something listening on the port?** PowerShell's `Test-NetConnection` tries to open a real connection to a port, the same way a browser or curl would.
 
 ```powershell
-Test-NetConnection shop.example -Port 443
+Test-NetConnection example.com -Port 443
 ```
 
-The line to look for is `TcpTestSucceeded : True`. If it's `False`, you saw this in *Addresses and ports*: either the connection was **refused** (the computer answered, but nothing listens on that port) or it **timed out** (nothing answered, often a firewall).
+| Part | Meaning |
+| --- | --- |
+| `Test-NetConnection` | The command (PowerShell only) |
+| `example.com` | The computer to test: a name or an IP address |
+| `-Port 443` | The port to try connecting to. 443 is HTTPS |
 
-In the task you'll write `(Test-NetConnection 127.0.0.1 -Port 4314).TcpTestSucceeded`. The round brackets run the command first, and `.TcpTestSucceeded` picks out just the True or False from its answer, the same dot you used to read values in *Settings files*.
+### Reading the output
+
+A real success:
+
+```text
+ComputerName     : example.com
+RemoteAddress    : 2606:4700:10::6814:179a
+RemotePort       : 443
+InterfaceAlias   : Wi-Fi
+SourceAddress    : 2001:db8:a336:5800:b0ea:f35c:a4ac:5bd
+TcpTestSucceeded : True
+```
+
+- **ComputerName**: what you asked for.
+- **RemoteAddress**: the address DNS gave for it. Here it's an IPv6 address. If DNS failed, you'd get a warning instead and no address.
+- **RemotePort**: the port it tried.
+- **InterfaceAlias**: which of your adapters the connection went out on, the same names as in ipconfig.
+- **SourceAddress**: your own address on that adapter.
+- **TcpTestSucceeded : True**: the connection was accepted. Something is listening.
+
+And a real failure, a port on your own computer where nothing is listening:
+
+```text
+WARNING: TCP connect to (127.0.0.1 : 4389) failed
+ComputerName           : 127.0.0.1
+RemoteAddress          : 127.0.0.1
+RemotePort             : 4389
+InterfaceAlias         : Loopback Pseudo-Interface 1
+SourceAddress          : 127.0.0.1
+PingSucceeded          : True
+PingReplyDetails (RTT) : 0 ms
+TcpTestSucceeded       : False
+```
+
+When the TCP test fails, it pings the computer too, to help you tell the two kinds of failure apart. **PingSucceeded : True** says the computer is there. **TcpTestSucceeded : False** says nothing accepted a connection on that port. "Loopback Pseudo-Interface" is Windows' name for the pretend connection to 127.0.0.1.
+
+You saw these failures in *Addresses and ports*: the connection was either **refused** (the computer answered, but nothing listens on that port) or it **timed out** (nothing answered, often a firewall). Timing tells them apart. In a real test, the refused port above took about 7 seconds to report, while a test against an address with nothing there took over 40, because Windows waits and retries before giving up on silence.
+
+### Picking out one answer
+
+In the task you'll write `(Test-NetConnection 127.0.0.1 -Port 4314).TcpTestSucceeded`. The round brackets run the command first, and `.TcpTestSucceeded` picks out just the True or False from its answer, the same dot you used to read values in *Settings files*. `-WarningAction SilentlyContinue` hides the yellow WARNING line, so the file holds only the answer.
 
 <details>
 <summary>Quick check: a server ignores ping, but Test-NetConnection to port 443 says True. Is the website up?</summary>
@@ -289,7 +740,11 @@ The web server is at least listening and accepting connections, so very probably
 
 ## The troubleshooting ladder
 
-When something "doesn't work", don't guess. Climb this ladder from the inside out. **The first step that fails is where the problem is.**
+### Why a ladder
+
+When something "doesn't work", the tempting thing is to guess: restart something, change a setting, and hope. Guessing wastes time and sometimes breaks things that were fine.
+
+Instead, climb this ladder from the inside out, along the picture from the start of the lesson: your device, your router, the provider, DNS, the service. Each step only makes sense if the one before it passed. **The first step that fails is where the problem is.**
 
 | Step | Ask | Command | If it fails |
 | --- | --- | --- | --- |
@@ -297,10 +752,38 @@ When something "doesn't work", don't guess. Climb this ladder from the inside ou
 | 2 | Does this device have an address? | `ipconfig` | No address, or 169.254: Wi-Fi, cable or DHCP problem |
 | 3 | Can it reach the router? | `ping 192.168.1.1` (the gateway) | Local network problem: Wi-Fi, cable or router |
 | 4 | Can it reach the internet by IP address? | `ping 1.1.1.1` | Router, modem or internet provider problem |
-| 5 | Do names work? | `nslookup example.com` | DNS problem. Try `ipconfig /flushdns`, or check the DNS settings |
+| 5 | Do names work? | `nslookup example.com` | DNS problem. Check the DNS server setting with `ipconfig /all`, or try `ipconfig /flushdns` |
 | 6 | Does the service answer? | `Test-NetConnection site -Port 443`, or the browser | That service is down, or a firewall blocks it |
 
-This is the same idea as the **five stages** from *The trip a web request takes*, seen from the network's side. Once you know which step fails, you know who to call: the office's IT person, the internet provider, the DNS host, or whoever runs the website.
+This is the same idea as the **five stages** from *The trip a web request takes*, seen from the network's side.
+
+### A worked example
+
+A laptop "has no internet". You climb:
+
+1. Ask: the phone on the same Wi-Fi works fine. So it's **this laptop**.
+2. `ipconfig` shows the Wi-Fi adapter with `IPv4 Address: 169.254.12.7` and a blank Default Gateway. **Step 2 fails.** DHCP never answered this laptop.
+
+You can stop there. There's no point pinging the router, because the laptop has no gateway to ping. Turn the laptop's Wi-Fi off and on, or forget the network and rejoin it. When `ipconfig` shows a normal 192.168.1.x address and a gateway, climb on from step 3 to make sure.
+
+Another day, everyone is affected:
+
+1. Every device. So it's **shared**: router, modem, provider, or something everyone uses.
+2. `ipconfig`: a normal address and gateway. Passes.
+3. `ping 192.168.1.1`: replies. Passes.
+4. `ping 1.1.1.1`: `Request timed out`, four times. **Step 4 fails.**
+
+The problem is between the router and the internet. Check the modem's lights, restart modem and router, and if that fails, call the provider with your evidence: "the router answers, nothing beyond it does".
+
+### Who to call
+
+Once you know which step fails, you know who to call: the office's IT person (steps 1 to 3), the internet provider (step 4), whoever runs the DNS (step 5), or whoever runs the website (step 6).
+
+<details>
+<summary>Quick check: `ping 1.1.1.1` works, `nslookup example.com` works, but Test-NetConnection to the client's booking site on port 443 says False. Who do you call?</summary>
+
+Whoever runs the booking site. Steps 1 to 5 passed, so the office network, the internet connection and DNS are all fine. Only that one service isn't answering.
+</details>
 
 <ConsultantNote>
 You'll often be the most technical person a small client knows, so "is the internet down?" lands on you even when you were hired for something else. Answering with "let's find out which step fails" rather than guessing makes you look calm and competent. It also produces evidence, like "the router answers but nothing beyond it does", that makes a call to the internet provider short and productive.
@@ -310,11 +793,15 @@ You'll often be the most technical person a small client knows, so "is the inter
 
 | Word | Meaning |
 | --- | --- |
-| **Modem** | The box connecting your building to the internet provider |
+| **Modem** | The box connecting your building to the internet provider's line |
+| **Router** | The box running your local network: hands out addresses, and is the way out |
 | **Wi-Fi vs. Ethernet** | Connecting by radio, or by cable. Cable is faster and steadier |
 | **DHCP** | The router automatically handing each device an address, gateway and DNS servers |
+| **Lease** | How long a DHCP address is on loan before it must be renewed |
+| **Subnet mask** | Which addresses count as local, like `255.255.255.0` |
 | **Default gateway** | The router's address. Traffic for outside the network goes there |
 | **DNS server setting** | Which DNS servers a device asks, usually handed out by DHCP |
+| **169.254 address** | A placeholder Windows makes up when no DHCP server answered |
 | **ipconfig** | Shows your computer's addresses. `/all` for more, `/flushdns` to clear saved DNS answers |
 | **ping** | Sends "are you there?" and times the reply. Often blocked on purpose |
 | **tracert** | Lists each router on the way to a destination |

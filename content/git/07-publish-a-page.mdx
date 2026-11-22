@@ -3,7 +3,7 @@ id: publish-a-page
 title: "Milestone: put your page on the internet"
 order: 7
 topic: git-and-github
-minutes: 70
+minutes: 95
 summary: The Stage 1 milestone. Use AI to help build a small page, push it to GitHub, and publish it free with GitHub Pages, so anyone in the world can open it.
 connectivity: needs-internet
 prerequisites:
@@ -19,9 +19,9 @@ prerequisites:
   - id: ai-as-a-tutor
     need: helpful
     why: The routine for using AI without it doing your learning for you.
-revision: 2
+revision: 3
 teaches: [github-account, github-pages, deployment, static-site, credential-manager, start-command, public-site-privacy]
-uses: [git-push, remote, origin, git-remote-add, repository, commit, git-add, git-commit, html-intro, html-tags, css-intro, browser, tutor-not-ghostwriter, private-data, read-before-run, git-vs-github, server-program, backend, terminal]
+uses: [git-push, remote, origin, git-remote-add, git-hosts, repository, commit, git-add, git-commit, git-log, git-config, html-intro, html-tags, html-link, css-intro, browser, tutor-not-ghostwriter, private-data, read-before-run, git-vs-github, secrets-in-history, notepad-from-terminal, server-program, frontend, backend, request-response, terminal]
 predict:
   id: p1
   type: mcq
@@ -42,25 +42,33 @@ tasks:
       This needs the internet throughout. Take your time, because it's the first thing you've put on the public internet.
 
       **Your page is public.** Don't put your address, phone number or anything private on it.
+
+      GitHub changes its website from time to time. If a button isn't exactly where a step says, look for the same words nearby.
     steps:
-      - text: "Make a free GitHub account at github.com, if you don't have one. Use the same email you gave Git in the first Git lesson."
-      - text: "On GitHub, click **+** (top right) → **New repository**. Name it `my-first-site`, choose **Public**, leave everything else unticked, and click **Create repository**."
+      - text: "Make a free GitHub account at github.com, if you don't have one. Use the same email you gave Git in the first Git lesson. Your **username** will be part of your site's public address, so pick one you're happy for anyone to see."
+      - text: "On GitHub, click **+** (top right) → **New repository**. Name it `my-first-site`, choose **Public**, leave everything else unticked, and click **Create repository**. GitHub shows a page of setup instructions with your repository's address. Leave that tab open."
       - text: "Use AI to improve your page. Ask for a simple, single-file HTML page about yourself and what you're learning, using only HTML and CSS. Then **read the code it gives you**, and ask about anything you don't understand. Remember the routine from the first module."
       - text: Open your website's repository in PowerShell.
         command: cd $HOME\Groundwork-Practice\git-lesson\my-site
       - text: Open the home page in Notepad, replace everything with the page you built, save, and close Notepad.
         command: notepad index.html
-      - text: "Open the page in your browser to check it. Then commit it."
-        command: start index.html; git add index.html; git commit -m "Build my homepage"
-      - text: "Connect your repository to GitHub. `origin` is already used by the practice shared copy, so call this remote `github`. **Replace YOUR-USERNAME** with your GitHub username."
-        command: git remote add github https://github.com/YOUR-USERNAME/my-first-site.git
-      - text: "Push. The first time, a window opens asking you to sign in to GitHub. Choose **Sign in with your browser** and approve it."
+      - text: "Open the page in your browser to check it. `start` opens a file with its usual program, as if you'd double-clicked it. If something looks wrong, fix it in Notepad and run this again."
+        command: start index.html
+      - text: Commit it.
+        command: git add index.html; git commit -m "Build my homepage"
+      - text: "Check what will become public. The `Author:` line shows the name and email from `git config`. Every commit you push carries them, and anyone can read them."
+        command: git log -1
+      - text: "Connect your repository to GitHub. `origin` is already used by the practice shared copy, so call this remote `github`. **Replace YOUR-USERNAME** with your GitHub username. Then list the remotes: you'll see both."
+        command: git remote add github https://github.com/YOUR-USERNAME/my-first-site.git; git remote -v
+      - text: "Push. The first time, a window opens asking you to sign in to GitHub. Choose **Sign in with your browser**, and approve it in the browser. Then the push finishes in PowerShell."
         command: git push -u github main
-      - text: "Refresh your repository page on GitHub. Your files are there."
+      - text: "Refresh your repository page on GitHub. Your files are there. Click the **commits** link (it shows a number and a clock icon): it's your whole history, the same commits and messages as `git log --oneline`, all the way back to \"Add a first page\"."
       - text: "Turn on Pages: in the repository, click **Settings** → **Pages**. Under **Branch**, choose **main** and **/(root)**, then **Save**. Wait a minute or two, then refresh. GitHub shows your site's address, like `https://YOUR-USERNAME.github.io/my-first-site/`."
       - text: Open the address. Your page is live. Save the address, putting your real one in the quotes, and save the list of remotes.
         command: Set-Content ..\my-url.txt "https://YOUR-USERNAME.github.io/my-first-site/"; git remote -v > ..\remotes.txt
-      - text: "Optional: change something on the page, commit, and `git push github`. Refresh the live site after a minute. That's a deployment."
+      - text: "Your first deployment by hand: change something small on the page in Notepad (`notepad index.html`), save, then commit and push it."
+        command: git commit -am "Update my homepage"; git push github
+      - text: "On GitHub, open the **Actions** tab. You'll see a run called **pages build and deployment** working on your change. When it has a green tick, refresh your live site (Ctrl+F5 if it still shows the old version). Your change is live."
     checks:
       - path: git-lesson/remotes.txt
         contains: github.com
@@ -112,6 +120,56 @@ recall:
     type: self
     prompt: What should never go into a public repository?
     modelAnswer: Secrets like passwords and API keys, .env files, private personal information like addresses and phone numbers, and clients' private code or data unless they've agreed.
+  - id: r4
+    type: mcq
+    prompt: You push, and the change isn't on your live site yet. What's the most likely reason?
+    options:
+      - The push failed silently
+      - The deployment takes a minute or two, or your browser is showing a saved copy. Check the Actions tab, then refresh with Ctrl+F5
+      - GitHub Pages only updates once a day
+      - You need to turn Pages off and on
+    answer: 1
+    why: Pushing starts the deployment. It's finished when "pages build and deployment" has a green tick.
+  - id: r5
+    type: mcq
+    prompt: Why does Git open a browser window to sign in to GitHub, instead of asking for your password in the terminal?
+    options:
+      - The terminal can't read passwords
+      - GitHub no longer accepts account passwords for Git. Git Credential Manager signs you in through the browser and remembers you on this computer
+      - It's a virus
+      - Browsers are faster
+    answer: 1
+    why: Signing in through the browser is safer, and works with two-step sign-in. Afterwards, Git uses a saved token, so you aren't asked again on this computer.
+  - id: r6
+    type: mcq
+    prompt: What does `start index.html` do in PowerShell?
+    options:
+      - Runs the page as a program
+      - Opens the file with its usual program, as if you'd double-clicked it. For .html, that's your browser
+      - Publishes the page
+      - Starts a web server
+    answer: 1
+    why: It's a shortcut for checking a page before you commit it.
+  - id: r7
+    type: mcq
+    prompt: Which of these needs a backend, rather than a static site?
+    options:
+      - A page with opening hours and a menu
+      - A portfolio of your work
+      - A shop where customers log in and pay
+      - A page with photos and links
+    answer: 2
+    why: Logins and payments need a server program that runs code for each visitor and stores data. The others are just files.
+  - id: r8
+    type: mcq
+    prompt: Your repository is public. Besides the page itself, what else can anyone see?
+    options:
+      - Nothing
+      - Every file and every commit in the history, including each commit's author name and email
+      - Only the latest version of index.html
+      - Only your username
+    answer: 1
+    why: Public means the whole repository. That's why secrets and private details must never be committed, even once.
 cards:
   - id: pages
     front: What is GitHub Pages?
@@ -122,6 +180,18 @@ cards:
   - id: public
     front: What does "public repository" mean?
     back: Anyone on the internet can see all its files and its full history.
+  - id: static
+    front: What is a static site?
+    back: A website made only of files that are sent to the browser as they are, with no server code or database. Cheap, fast and safe, but it can't do logins or payments by itself.
+  - id: gcm
+    front: What is Git Credential Manager?
+    back: The part of Git for Windows that signs you in to GitHub through your browser the first time you push, then remembers you on this computer.
+  - id: start
+    front: What does `start file` do?
+    back: Opens the file with its usual program, as if you'd double-clicked it. `start index.html` opens it in your browser.
+  - id: pages-address
+    front: What's the address of a GitHub Pages site?
+    back: https://USERNAME.github.io/REPOSITORY-NAME/. Visiting it sends index.html from the repository.
 testOut:
   - id: t1
     type: mcq
@@ -148,6 +218,10 @@ docs:
     url: https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site
   - title: "GitHub Docs: Adding locally hosted code to GitHub"
     url: https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github
+  - title: "GitHub Docs: Setting your commit email address"
+    url: https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address
+  - title: "Git Credential Manager"
+    url: https://github.com/git-ecosystem/git-credential-manager
 videos: []
 ---
 
@@ -156,64 +230,212 @@ videos: []
 The Stage 1 milestone. You'll put a page on the public internet, with an address you can send to anyone.
 
 - Use AI to help write a small web page, the right way.
-- Push it to **GitHub**.
-- Publish it, free, with **GitHub Pages**.
-- Understand what a **deployment** and a **static site** are.
+- Make a **GitHub account**, and push your repository to it.
+- Sign in from Git safely, with **Git Credential Manager**.
+- Publish it, free, with **GitHub Pages**, and update it with a **deployment**.
+- Understand what a **static site** is, and what "public" really means.
 
 It pulls together everything from Stage 1: the terminal, Git, and using AI well. This lesson needs the internet throughout.
 
+GitHub is a website, so this lesson can't show you its exact screens, and it changes them from time to time. The steps describe what to click in words. The Git commands and their output work the same as in the rest of the module.
+
 ## How it fits together
 
+### The problem
+
+Your page works on your computer. You can open it in your browser. But nobody else can: the file is on your disk, and other people's browsers can't reach your disk. For anyone in the world to see it, the files have to be on a computer that's always on, connected to the internet, and running a **server program** that sends them to any browser that asks. (That's the request and response from *Programs, processes and ports*.)
+
+You could rent such a computer and set it up. For a site that's just files, there's a free and much easier way.
+
+### The chain
+
 ```text
-your laptop                GitHub                       the world
-my-site/index.html  ──push──▶  my-first-site repo  ──Pages──▶  https://you.github.io/my-first-site/
+your laptop                      GitHub                           the world
+my-site/index.html  ──push──▶  my-first-site repository  ──Pages──▶  https://you.github.io/my-first-site/
 ```
 
 1. **Git** tracks your page's versions on your laptop, as it has all module.
 2. **Pushing** copies those commits to a repository on **GitHub**: a remote, exactly like the practice shared copy from the remotes lesson, except it's on the internet.
 3. **GitHub Pages**, a free GitHub feature, takes the files in that repository and serves them as a website, at a public address.
 
-Every time you push a change, Pages republishes the site, usually within a minute or two. Putting a new version of software where people use it is called a **deployment**, and plenty of professional hosting works exactly this way: push, and it goes live.
+Every piece except the last is something you already know.
 
 ## GitHub accounts and repositories
 
-You'll make a free GitHub account, then a new, empty repository on GitHub's website. Each repository on GitHub has an address like:
+### Your account
+
+A **GitHub account** is free, and it's where your repositories live on GitHub. A few things to know before you make one:
+
+- **Your username is public**, and it becomes part of your site's address: `https://USERNAME.github.io/...`. Pick something you'd be happy to put on a CV.
+- **Use the same email you gave `git config`** in the first Git lesson. GitHub uses it to match your commits to your account, so they show your name and picture.
+- **Turn on two-step sign-in** when GitHub offers it. Your account will hold work you care about.
+
+### A repository on GitHub
+
+On GitHub you'll make a new, empty repository called `my-first-site`. You make it empty on purpose, with nothing ticked: you already have a repository full of history on your laptop, and you're about to push it there. If GitHub added a README file of its own, the two histories would start differently, and your first push would be rejected, as in the remotes lesson.
+
+Each repository on GitHub has an address:
 
 ```text
 https://github.com/YOUR-USERNAME/my-first-site.git
 ```
 
-Your `my-site` repository already has a remote called `origin`: the practice shared copy from the remotes lesson. A repository can have several remotes, each with its own name, so you'll add GitHub as a second remote called `github`:
+That's the address you give `git remote add`. A **public** repository can be seen by anyone. A **private** one only by you and people you invite. GitHub Pages on a free account needs a public repository.
+
+### Adding GitHub as a second remote
+
+Your `my-site` repository already has a remote called `origin`: the practice shared copy from the remotes lesson. Try to add another with the same name, and Git says:
 
 ```text
-git remote add github https://github.com/YOUR-USERNAME/my-first-site.git
-git push -u github main
+error: remote origin already exists.
 ```
+
+A repository can have several remotes, each with its own name, so you'll add GitHub as a second remote called `github`:
+
+```text
+PS> git remote add github https://github.com/YOUR-USERNAME/my-first-site.git; git remote -v
+github	https://github.com/YOUR-USERNAME/my-first-site.git (fetch)
+github	https://github.com/YOUR-USERNAME/my-first-site.git (push)
+origin	..\shared-copy.git (fetch)
+origin	..\shared-copy.git (push)
+```
+
+Then `git push -u github main` sends main to GitHub. It's the same push as before, with a different remote name: "send my main to the remote called github, and remember it".
+
+<details>
+<summary>Quick check: why does the GitHub repository have to be created empty?</summary>
+
+Your laptop already has the history. If GitHub's copy started with its own commit, like a README, the two histories wouldn't match, and your push would be rejected because the remote has work you don't have.
+</details>
 
 ## Signing in from Git
 
-GitHub doesn't accept your account password from the terminal. Instead, Git for Windows includes **Git Credential Manager**, which opens a browser window to sign in securely the first time you push. After that, it remembers you on this computer.
+### The problem
+
+GitHub can't let just anyone push to your repository. Before accepting a push, it has to know it's really you. But typing your GitHub password into the terminal isn't safe: passwords get reused, stolen and saved in the wrong places. GitHub stopped accepting account passwords from Git in 2021.
+
+### Git Credential Manager
+
+Git for Windows includes **Git Credential Manager**. It was set up by the installer in the first Git lesson, and it handles signing in for you:
+
+1. The first time you push to GitHub, it opens a small window: **Sign in with your browser**.
+2. Your browser opens GitHub's normal sign-in page. You sign in there, with two-step sign-in if you've turned it on, and approve the request.
+3. GitHub gives Git Credential Manager a **token**: a long secret code that means "this computer may push as this user". It saves it in Windows' own password store.
+4. The push carries on in PowerShell.
+
+After that, it uses the saved token, so you aren't asked again on this computer.
+
+What the push prints after signing in looks like the pushes in the remotes lesson, with a GitHub address. Roughly (there are also some lines counting objects as they're sent):
+
+```text
+To https://github.com/YOUR-USERNAME/my-first-site.git
+ * [new branch]      main -> main
+branch 'main' set up to track 'github/main'.
+```
+
+### When signing in goes wrong
+
+These need GitHub, so they can't be shown from a real run here. What you'd see, and what it means:
+
+- **`Repository not found`**: usually a typo in the address, most often the username. Check with `git remote -v`. (GitHub says "not found", rather than "not allowed", for repositories you can't access, too.)
+- **`Permission denied`** or a **403** error: you're signed in, but as a different GitHub account than the one that owns the repository.
+- **The sign-in window never appears**: look behind your other windows. It sometimes opens underneath.
+
+<details>
+<summary>Quick check: a website tells you to paste your GitHub password into the terminal when Git asks. Should you?</summary>
+
+No. GitHub doesn't accept account passwords from Git any more, and it isn't safe. Use the browser sign-in that Git Credential Manager opens.
+</details>
 
 ## Using AI for this, the right way
 
 It's fine, and realistic, to have AI help write the page. But it's *your* page, with your name on it. Use the routine from the first lesson of the course:
 
 - **Ask for something simple:** a single HTML file about you and what you're learning, using only HTML and CSS.
-- **Read the code** before you publish it. You know `<h1>`, `<p>`, `<a>` and basic CSS rules now. Ask the AI about every tag or rule you don't recognize, until you could explain the whole page.
+- **Read the code** before you publish it. You know `<h1>`, `<p>`, `<a>`, `<link>` and basic CSS rules now. Ask the AI about every tag or rule you don't recognize, until you could explain the whole page.
 - **Change something yourself**: the colors, a heading, a section.
 - **Check what's in it.** AI sometimes adds links to outside scripts, fonts or images you didn't ask for. For this page, it should be one HTML file that doesn't load anything from elsewhere.
 
-<Callout kind="warn" title="Your page is public">
-Anyone in the world can open it, and search engines may find it. Don't put your address, phone number, or anything else private on it. Remember *Asking good questions*: private data stays private.
-</Callout>
+## Opening a file from the terminal: start
 
-## Opening a file from the terminal
+Before committing, you'll want to see the page. In earlier lessons you double-clicked index.html in File Explorer. There's a quicker way from PowerShell:
 
-`start index.html` opens a file with whatever program normally opens that kind of file, as if you'd double-clicked it. For an `.html` file, that's your browser. It's a quick way to check the page looks right before you commit it.
+```powershell
+start index.html
+```
+
+**`start`** opens a file with whatever program normally opens that kind of file, exactly as if you'd double-clicked it. For an `.html` file, that's your browser. For a `.txt` file, Notepad. It's a short name for PowerShell's `Start-Process` command.
+
+It opens the file from the folder you're in. If there's no such file, you get:
+
+```text
+This command cannot be run due to the error: The system cannot find the file specified.
+```
+
+Check the name, and check you're in my-site.
+
+Notice the address bar in the browser: it starts `file:///C:/Users/...`. That means the browser is reading a file straight off your disk. Only you can see it. Once the page is published, the address starts `https://`, and it's coming from GitHub's server.
+
+<details>
+<summary>Quick check: you send a friend the address from your browser's address bar after `start index.html`. Can they open it?</summary>
+
+No. It's a `file:///` address, pointing at a file on your own disk. Their browser can't reach your computer. They need the `https://...github.io/...` address once the page is published.
+</details>
+
+## GitHub Pages
+
+### What it does
+
+**GitHub Pages** is a free GitHub feature that publishes the files in a repository as a website. You switch it on in the repository's **Settings → Pages**, and choose which branch to publish: `main`, and the top folder of it, `/(root)`.
+
+GitHub then runs a web server for you. Your site gets an address made from your username and repository name:
+
+```text
+https://YOUR-USERNAME.github.io/my-first-site/
+        └─ your username ─┘           └─ the repository ─┘
+```
+
+When a browser asks for that address, GitHub's server sends back `index.html` from the repository. That's why the home page has been called index.html since the first Git lesson: it's what a server sends when nobody asks for a particular page. Ask for `.../my-first-site/about.html`, and it sends about.html. And your `<link>` and `<a>` tags keep working, because the files are still in the same folder as each other.
+
+### What it doesn't do
+
+Pages only sends files. It doesn't run any code on its server, and has no database. That's fine for your page, and for a lot of real websites. What it means is the next section but one.
+
+<details>
+<summary>Quick check: your repository has index.html and about.html. Which one does a visitor see at `https://you.github.io/my-first-site/`?</summary>
+
+index.html. It's the file a server sends when the address doesn't name a page. about.html is at `.../my-first-site/about.html`.
+</details>
+
+## Deployment
+
+### What it means
+
+Putting a new version of software where people use it is called a **deployment** (or **deploying**). For an app, that might mean copying it to servers. For your site, it's this:
+
+```text
+edit  →  commit  →  git push github  →  GitHub rebuilds the site  →  live, about a minute later
+```
+
+**Pushing is the deployment.** You don't upload files anywhere else, or press a publish button. Plenty of professional hosting works exactly this way: push, and it goes live.
+
+### Watching it happen
+
+When you push, GitHub starts a job to rebuild your site. You can watch it in the repository's **Actions** tab, as a run called **pages build and deployment**. A yellow dot means it's working. A green tick means your change is live. A red cross means something failed, and clicking it shows why.
+
+If the live site still shows the old version after the green tick, your browser is probably showing a saved copy. Press **Ctrl+F5** to make it fetch the page fresh.
+
+<details>
+<summary>Quick check: you commit a change to your page, but don't push. Is the live site updated?</summary>
+
+No. The commit is only on your laptop. GitHub only sees it, and deploys it, when you push.
+</details>
 
 ## Static sites
 
 Your page is a **static site**: a set of files that are sent to the browser exactly as they are. There's no server program running code for each visitor, and no database.
+
+Compare it with Groundwork itself. Groundwork has a backend: the server process in its black window, which saves your progress and checks your tasks (from *What "npm run dev" actually does*). Your published page has nothing like that. GitHub's server just hands out the files, and everything you see happens in the visitor's browser.
 
 | Static site | Site with a backend |
 | --- | --- |
@@ -231,6 +453,32 @@ Many real business websites are static. When a site needs logins, a database or 
 No. That's all information that rarely changes, so a static site is enough, and much cheaper and safer.
 </details>
 
+## What "public" really means
+
+A public site and a public repository are seen by **everyone**: friends, employers, strangers, and automated programs that crawl the web. Search engines may list your page. Assume anything you publish will be read, copied and kept by someone, even if you delete it later.
+
+And it isn't only the page. In a public repository, anyone can see:
+
+- **Every file**, not just the ones the page uses.
+- **The whole history.** Every old version of every file, with `git show`, exactly as in *Keeping secrets out, and reading history*. Deleting something in a later commit doesn't hide the earlier one.
+- **Every commit's author name and email**, from `git config`. The task has you check this with `git log -1` before pushing. If you'd rather keep your email private, GitHub's email settings offer a private "noreply" address you can use in `git config` instead, for future commits.
+
+So before anything goes into a public repository:
+
+- **No secrets**: no passwords, no API keys, no `.env` files.
+- **No private details**: no home address, phone number, date of birth, or anything about other people.
+- **Nothing that isn't yours to share**, like a client's code or data.
+
+<Callout kind="warn" title="Your page is public">
+Anyone in the world can open it, and search engines may find it. Don't put your address, phone number, or anything else private on it. Remember *Asking questions that get good answers*: private data stays private.
+</Callout>
+
+<details>
+<summary>Quick check: you put your phone number on the page, push, then remove it and push again. Is it private again?</summary>
+
+No. It's still in the earlier commit, which anyone can read in the public repository, and someone may already have seen or copied the page. Don't publish private details in the first place.
+</details>
+
 <ConsultantNote>
 "Do we really need a server for this?" is a question that saves clients money. Many small business sites would be faster, safer and nearly free as static sites. Recognizing when the simple option is enough is good consulting.
 </ConsultantNote>
@@ -239,8 +487,12 @@ No. That's all information that rarely changes, so a static site is enough, and 
 
 | Word | Meaning |
 | --- | --- |
+| **GitHub account** | A free account on github.com. Your username is public and appears in your site's address. |
+| **Public repository** | One anyone can see: every file, the whole history, and every commit's author |
+| **Git Credential Manager** | Signs you in to GitHub from Git, through your browser, and remembers you |
+| **Token** | A long secret code that lets a program act as you, instead of your password |
+| **`start file`** | Opens a file with its usual program, as if you'd double-clicked it |
 | **GitHub Pages** | A free GitHub feature that publishes a repository's files as a website |
-| **Deployment** | Putting a new version of software where people use it |
-| **Git Credential Manager** | Signs you in to GitHub from Git, through your browser |
-| **`start file`** | Opens a file with its usual program |
+| **Deployment** | Putting a new version of software where people use it. For your page, pushing. |
+| **Actions tab** | Where GitHub shows jobs it runs, like rebuilding your site after a push |
 | **Static site** | A website made only of files sent as they are, with no server code or database |

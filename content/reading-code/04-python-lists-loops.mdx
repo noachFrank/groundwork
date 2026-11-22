@@ -3,8 +3,8 @@ id: python-lists-loops
 title: "Python: lists and loops"
 order: 4
 topic: reading-code
-minutes: 65
-summary: Storing many values in a list, going through them one at a time with a for loop, and the running-total pattern you'll see everywhere.
+minutes: 110
+summary: Storing many values in a list, getting items out by position, going through them one at a time with a for loop, and the three loop patterns you'll see everywhere. Plus the off-by-one and empty-list bugs, and how one level of indentation changes everything.
 connectivity: offline
 prerequisites:
   - id: python-decisions
@@ -16,9 +16,9 @@ prerequisites:
   - id: config-files
     need: helpful
     why: JSON lists work just like Python lists, counted from 0.
-revision: 2
+revision: 3
 teaches: [list, list-index, negative-index, len-fn, append, for-loop, loop-variable, range-fn, running-total, counting-pattern, build-list-pattern, loop-indentation, builtin-shortcuts, off-by-one, empty-list-guard]
-uses: [function, def-keyword, parameter, return-statement, indented-block, pass-placeholder, none-value, if-statement, comparison-operators, boundary-bug, variable, assignment, reassignment, arithmetic, int-float, print-fn, f-string, json-array]
+uses: [function, def-keyword, parameter, argument, function-call, return-statement, return-in-branch, indented-block, indentation-error, pass-placeholder, none-value, function-checks, if-statement, comparison-operators, boundary-bug, variable, assignment, reassignment, arithmetic, int-float, str-type, bool-type, print-fn, f-string, json-array]
 predict:
   id: p1
   type: mcq
@@ -31,41 +31,72 @@ tasks:
     type: python
     title: Summarize test scores
     instructions: |
-      You'll use: a `for` loop, the running-total and counting patterns, and `len`, all from this lesson, plus `if` and `return`.
+      You'll use: a `for` loop, the running-total and counting patterns, `len`, and the empty-list check, all from this lesson, plus `if` and `>=` (from *Python: making decisions with if*) and `return` (from *Python: your first functions*).
 
-      A loop runs the same code once for each item: `for n in numbers:` gives you each number in turn. Keep a running total in a variable that starts at 0, **before** the loop. `len(numbers)` is how many items are in the list.
+      Each function has numbered comments that walk you through it. Replace `pass` with your code, indented inside the function. Watch the indentation of each line: inside the loop means "once per number", and back level with `for` means "once, after the loop".
+
+      The `print` lines at the bottom show what your functions give back. The checks also try other lists, including an empty one.
     starter: |
       scores = [72, 45, 90, 61, 38, 85]
 
 
       def average(numbers):
-          # Add up all the numbers with a loop, then divide by how many there are.
-          # If the list is empty, return 0 (you can't divide by zero).
+          # 1. If the list is empty, return 0 (you can't divide by zero):
+          #        if len(numbers) == 0:
+          #            return 0
+          # 2. Before the loop, make a running total that starts at 0.
+          # 3. Loop over numbers (for n in numbers:), adding each one to the total.
+          # 4. After the loop, not inside it, return the total divided by len(numbers).
           pass
 
 
       def count_passing(numbers, pass_mark):
-          # Count how many numbers are at or above the pass mark.
+          # Count how many numbers are at or above pass_mark.
+          # It's the counting pattern: a count that starts at 0 before the loop,
+          # and goes up by 1 inside the loop, only when the number passes.
+          # Use the parameter pass_mark, not the number 50.
           pass
 
 
-      print(average(scores))
-      print(count_passing(scores, 50))
+      print(average(scores))            # should print about 65.17
+      print(count_passing(scores, 50))  # should print 4
     tests:
       - name: average of the scores
         code: |
-          result = average(scores)
-          assert result is not None, "average returned nothing. Did you forget to return the result?"
-          assert round(result, 2) == 65.17, f"The average should be about 65.17, but you got {result}."
+          result = average([72, 45, 90, 61, 38, 85])
+          assert result is not None, "average([72, 45, 90, 61, 38, 85]) gave back None. After the loop, return the total divided by len(numbers). Is pass still there, or is return missing?"
+          assert isinstance(result, (int, float)), f"average should give back a number, but it gave back {result!r}."
+          hint = ""
+          if result == 391:
+              hint = " That's the total of all six. Now divide it by len(numbers)."
+          elif round(result, 2) == 12.0:
+              hint = " That's only the first score, 72, divided by 6. The return line is probably indented inside the loop, so the function ends on the first pass. Move it back out, level with the for line."
+          assert round(result, 2) == 65.17, f"average([72, 45, 90, 61, 38, 85]) should give back about 65.17 (391 divided by 6), but it gave back {result!r}.{hint}"
+          r2 = average([10, 20])
+          assert r2 == 15, f"average([10, 20]) should give back 15.0, but it gave back {r2!r}. Use len(numbers), not a fixed 6."
       - name: average of an empty list is 0
         code: |
-          assert average([]) == 0, "An empty list should give 0. Check for len(numbers) == 0 before dividing."
+          try:
+              r = average([])
+          except ZeroDivisionError:
+              raise AssertionError("average([]) crashed with ZeroDivisionError. An empty list has length 0, and you can't divide by 0. At the start of the function, add: if len(numbers) == 0: with return 0 indented under it.")
+          assert r == 0, f"average([]) should give back 0, but it gave back {r!r}. Check for len(numbers) == 0 and return 0."
       - name: counting passes
         code: |
-          assert count_passing(scores, 50) == 4, f"4 scores are 50 or more, but you got {count_passing(scores, 50)}."
+          r = count_passing([72, 45, 90, 61, 38, 85], 50)
+          assert r is not None, "count_passing gave back None. After the loop, return the count. Is pass still there?"
+          hint = ""
+          if r == 6:
+              hint = " That's every score: check the if, so you only add 1 when the number is at or above pass_mark."
+          elif r in (0, 1):
+              hint = " Is the return line indented inside the loop? Then the function stops on the first pass. Move it back out, level with the for line."
+          assert r == 4, f"4 of the scores [72, 45, 90, 61, 38, 85] are 50 or more, but count_passing gave back {r!r}.{hint}"
+          r2 = count_passing([10, 20, 30], 20)
+          assert r2 == 2, f"count_passing([10, 20, 30], 20) should give back 2 (20 and 30), but it gave back {r2!r}. Compare with the parameter pass_mark, not the number 50."
       - name: a score equal to the pass mark counts
         code: |
-          assert count_passing([50, 49, 51], 50) == 2, "A score exactly equal to the pass mark is a pass. Check > versus >=."
+          r = count_passing([50, 49, 51], 50)
+          assert r == 2, f"count_passing([50, 49, 51], 50) should give back 2, because a score exactly equal to the pass mark is a pass. It gave back {r!r}. Check > versus >=."
     solution: |
       scores = [72, 45, 90, 61, 38, 85]
 
@@ -158,6 +189,68 @@ recall:
     type: self
     prompt: Describe the running-total pattern in your own words.
     modelAnswer: Make a variable that starts at zero before the loop. Inside the loop, add each item to it. After the loop, the variable holds the total. The same shape works for counting, finding the biggest, or building up a list.
+  - id: r5
+    type: mcq
+    prompt: 'With `names = ["Ada", "Grace", "Linus"]`, what does `names[3]` give?'
+    options: ['"Linus"', '"Ada"', 'IndexError: list index out of range', None]
+    answer: 2
+    why: Three items have indexes 0, 1 and 2. There's no index 3, so Python stops with an IndexError. The last item is names[2], or names[-1].
+  - id: r6
+    type: mcq
+    prompt: 'After `names = ["Ada"]` then `names = names.append("Grace")`, what is `names`?'
+    options: ['["Ada", "Grace"]', '["Grace"]', None, An error]
+    answer: 2
+    why: append changes the list in place and gives back None. Storing that None in names throws the list away. Just write `names.append("Grace")` on its own line.
+  - id: r7
+    type: mcq
+    prompt: |
+      What does this print?
+
+      ```python
+      total = 0
+      for n in [1, 2, 3]:
+          total = total + n
+          print(total)
+      ```
+    options: ['6', '1, 3, 6 on three lines', '1, 2, 3 on three lines', '0']
+    answer: 1
+    why: The print is indented, so it's inside the loop and runs once per item, showing the total so far each time. Move it back level with for, and it runs once, after the loop, showing 6.
+  - id: r8
+    type: mcq
+    prompt: 'Why does an average function need `if len(numbers) == 0: return 0` before dividing?'
+    options:
+      - To make it faster
+      - Because an empty list has length 0, and dividing by 0 crashes with ZeroDivisionError
+      - Because loops don't work on lists
+      - Python requires it in every function
+    answer: 1
+    why: The loop runs zero times, so the total is 0, and then 0 divided by 0 crashes. Checking first and returning early avoids it.
+  - id: r9
+    type: mcq
+    prompt: 'What does `sum([4, 8, 15])` give?'
+    options: ["3", "15", "27", An error]
+    answer: 2
+    why: sum adds a list up, 4 + 8 + 15. It's a built-in shortcut for the running-total loop.
+  - id: r10
+    type: mcq
+    prompt: 'A loop is meant to go through every item of a 5-item list using indexes. Which is an off-by-one bug?'
+    options: ['for i in range(5):', 'for i in range(len(items)):', 'for i in range(1, 5):', 'for item in items:']
+    answer: 2
+    why: range(1, 5) gives 1, 2, 3, 4, so it skips index 0, the first item. range(5) and range(len(items)) give 0 to 4. Looping over the items directly avoids indexes altogether.
+  - id: r11
+    type: mcq
+    prompt: 'In `for score in scores:`, what is `score`?'
+    options:
+      - The whole list
+      - A variable that holds the current item, a different one on each pass
+      - The number of items
+      - A function
+    answer: 1
+    why: It's the loop variable. Python sets it to the first item, runs the block, sets it to the next item, runs the block again, and so on.
+  - id: r12
+    type: self
+    prompt: 'You want a list of only the names longer than 4 letters, from a list called names. Describe the loop you''d write, line by line.'
+    modelAnswer: Start with an empty list, like long_names = [], before the loop. Loop with for name in names. Inside, if len(name) > 4, append name to long_names. After the loop, long_names holds the result. That's the building-a-list pattern.
 cards:
   - id: list
     front: How do you make and use a list?
@@ -171,6 +264,27 @@ cards:
   - id: off-by-one
     front: What's an off-by-one bug?
     back: Being out by one, often from counting from 0 or from `<` versus `<=`. range(3) is 0, 1, 2, not 1, 2, 3.
+  - id: negative-index
+    front: What do negative indexes mean?
+    back: "Counting from the end. `items[-1]` is the last item, `items[-2]` the one before it. Too far either way is an IndexError."
+  - id: append
+    front: How does append work, and what's the trap?
+    back: "`items.append(x)` adds x to the end of the list, changing it in place. It gives back None, so never write `items = items.append(x)`."
+  - id: range
+    front: What do range(3) and range(1, 4) count?
+    back: "range(3) is 0, 1, 2. range(1, 4) is 1, 2, 3. Both stop before the last number."
+  - id: counting-building
+    front: The counting and building-a-list patterns?
+    back: "Counting: count = 0 before the loop, count = count + 1 inside an if in the loop. Building: result = [] before the loop, result.append(item) inside an if in the loop."
+  - id: loop-indentation
+    front: What decides whether a line runs once or once per item?
+    back: Its indentation. Indented under the for, it runs once per item. Level with the for, it runs once, before or after the loop. A return inside the loop ends the function on the first pass.
+  - id: empty-guard
+    front: How do you avoid ZeroDivisionError in an average?
+    back: "Check first: `if len(numbers) == 0: return 0`, before the loop and before dividing by len(numbers)."
+  - id: builtins
+    front: What do sum, max, min and sorted do?
+    back: "Add a list up, find the biggest, find the smallest, and give back a sorted copy. Shortcuts for common loops. max and min crash on an empty list."
 testOut:
   - id: t1
     type: mcq
@@ -189,31 +303,117 @@ docs:
     url: https://docs.python.org/3/tutorial/introduction.html#lists
   - title: "Python tutorial: for statements"
     url: https://docs.python.org/3/tutorial/controlflow.html#for-statements
+  - title: "Python tutorial: the range function"
+    url: https://docs.python.org/3/tutorial/controlflow.html#the-range-function
 videos: []
 ---
 
 ## In this lesson
 
 - **Lists**: storing many values, in order, under one name.
-- Getting items out of a list by position.
-- **Loops**: running the same lines once for every item.
-- The three loop patterns behind most real code: the running total, counting, and building a new list.
+- Getting items out by position, counting from the front and from the end, and finding out how many there are.
+- Adding items with **`append`**.
+- **Loops**: running the same lines once for every item, and **`range`** for counting.
+- The three loop patterns behind most real code: the **running total**, **counting**, and **building a new list**.
 - How one level of indentation can turn a correct loop into a wrong one.
+- Two classic bugs: **off by one**, and **dividing by zero** on an empty list.
+- Python's built-in shortcuts: `sum`, `max`, `min` and `sorted`.
+
+As before, every example shows what Python really prints, errors included. The exercise is two functions, so *Python: your first functions* and *Python: making decisions with if* should feel familiar before you start.
 
 ## Many values, one name
 
-Programs rarely deal with one value at a time. A shop has many prices, a class has many scores, a company has many customers. A **list** holds many values, in order, under one name:
+Say you're writing code for a teacher with six test scores. With what you know so far, you'd need six variables:
+
+```python
+score1 = 72
+score2 = 45
+score3 = 90
+print(score1 + score2 + score3)
+```
+
+```text
+207
+```
+
+That gets awkward fast. A seventh student means a new variable, and changing every line that adds them up. A class of 300 is hopeless. And a program often doesn't know in advance **how many** values there will be: how many items in a basket, how many customers today.
+
+A **list** solves this. It holds many values, in order, under one name:
 
 ```python
 scores = [72, 45, 90]
 names = ["Ada", "Grace", "Linus"]
+print(names)
 ```
 
-Square brackets, values separated by commas. It looks exactly like a JSON list from *Settings files*, and it works the same way.
+```text
+['Ada', 'Grace', 'Linus']
+```
 
-### Getting items out
+Square brackets, with values separated by commas. Python prints a list the same way, with brackets. (It shows text in single quotes when it prints a list. `'Ada'` and `"Ada"` are the same thing.)
+
+It looks exactly like a JSON list from *Settings files*, and works the same way. A few more things about lists:
+
+- A list can hold any values: numbers, text, even a mix. `["Ada", 36, 3.5, True]` is a valid list.
+- A list can be **empty**: `[]`. That's a real list, with nothing in it yet. It matters later in this lesson.
+- The list is one value, stored in one variable, however many items it has.
+
+<details>
+<summary>Quick check: how many items are in `[]`? And in `["", ""]`?</summary>
+
+`[]` has none: it's empty. `["", ""]` has two items, each an empty piece of text. An item can be empty and still count.
+</details>
+
+## Getting items out by position
 
 Each item has a position number, called its **index**. Like JSON, Python counts **from 0**:
+
+```text
+names  =  ["Ada",  "Grace",  "Linus"]
+index:      0        1         2
+```
+
+To get one item, write the list's name, then the index in square brackets:
+
+```python
+names = ["Ada", "Grace", "Linus"]
+print(names[0])
+print(names[1])
+print(names[2])
+```
+
+```text
+Ada
+Grace
+Linus
+```
+
+The first item is `names[0]`, not `names[1]`. One way to remember it: the index is "how many steps from the start". The first item is zero steps from the start.
+
+So the last index is always **one less than the number of items**. Three items have indexes 0, 1 and 2. Ask for one that doesn't exist, and Python stops:
+
+```python
+names = ["Ada", "Grace", "Linus"]
+print(names[3])
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
+IndexError: list index out of range
+```
+
+An **IndexError** means "there's no item at that position". "Out of range" means the index is past the end (or before the start). When you see it, check what index you asked for against how many items the list really has.
+
+<details>
+<summary>Quick check: with `prices = [4, 8, 15, 16]`, what's `prices[1]`? And `prices[4]`?</summary>
+
+`prices[1]` is `8`, the second item, because counting starts at 0. `prices[4]` is an IndexError: four items have indexes 0 to 3.
+</details>
+
+## Counting from the end: negative indexes
+
+Often you want the **last** item: the newest order, the latest score. But you might not know how long the list is. Python has a shortcut: **negative indexes** count from the end.
 
 ```text
 names  =  ["Ada",  "Grace",  "Linus"]
@@ -221,93 +421,348 @@ index:      0        1         2
 from end:  -3       -2        -1
 ```
 
-| Code | Gives | Why |
-| --- | --- | --- |
-| `names[0]` | `"Ada"` | The first item is at index 0 |
-| `names[2]` | `"Linus"` | The third item is at index 2 |
-| `names[-1]` | `"Linus"` | Negative indexes count from the end. -1 is the last. |
-| `names[3]` | An error: `IndexError` | There's no fourth item |
-| `len(names)` | `3` | `len` is short for length: how many items |
-| `names.append("Margaret")` | Adds "Margaret" to the end | Lists can grow |
-
-`append` is written differently from `len`: with a dot after the list's name. That's because it's something the list does to itself. You'll see this dot style a lot.
-
-<details>
-<summary>Quick check: with `prices = [4, 8, 15, 16]`, what's `prices[1]`? And `len(prices)`?</summary>
-
-`prices[1]` is `8`, the second item, because counting starts at 0. `len(prices)` is `4`.
-</details>
-
-## Doing something for each item
-
-A **`for` loop** runs its indented lines once for each item in a list:
-
 ```python
-for name in names:
-    print(f"Hello, {name}")
+names = ["Ada", "Grace", "Linus"]
+print(names[-1])
+print(names[-2])
+print(names[-3])
+print(names[-4])
 ```
 
-That prints:
+```text
+Linus
+Grace
+Ada
+Traceback (most recent call last):
+  File "my_script.py", line 5, in <module>
+IndexError: list index out of range
+```
+
+`-1` is always the last item, however long the list is. `-2` is the one before it. There's no "minus zero", so counting from the end starts at -1. Go too far back, like `-4` on a three-item list, and it's an IndexError, just like going too far forward.
+
+<details>
+<summary>Quick check: a list has 100 items. What's the index of the last one, counting from the front? And from the end?</summary>
+
+From the front: `99`, because counting starts at 0. From the end: `-1`. That's why `-1` is so handy: you don't need to know the length.
+</details>
+
+## How many: len
+
+To know how many items a list has, use **`len`**, short for "length". It's a function: you give it a list, and it gives back the count.
+
+```python
+names = ["Ada", "Grace", "Linus"]
+print(len(names))
+print(len([]))
+print(len("Ada"))
+print(names[len(names) - 1])
+print(names[len(names)])
+```
+
+```text
+3
+0
+3
+Linus
+Traceback (most recent call last):
+  File "my_script.py", line 6, in <module>
+IndexError: list index out of range
+```
+
+Line by line:
+
+- `len(names)` is 3: three items.
+- `len([])` is 0. An empty list has no items. Remember this one: it's behind a crash later in the lesson.
+- `len` works on text too, and counts the characters: "Ada" has 3.
+- The last index is `len(names) - 1`, which is 2, which is "Linus".
+- `names[len(names)]` is `names[3]`, one past the end, so it's an IndexError. Count 3, last index 2: that gap of one causes a lot of bugs.
+
+<details>
+<summary>Quick check: `basket = ["milk", "eggs"]`. What's `len(basket)`? And `len(basket[0])`?</summary>
+
+`len(basket)` is `2`: two items. `basket[0]` is "milk", so `len(basket[0])` is `4`: four letters.
+</details>
+
+## Adding to a list: append
+
+Lists can grow while the program runs: a customer adds an item to their basket, a new score comes in. **`append`** adds one item to the **end** of a list:
+
+```python
+names = ["Ada", "Grace"]
+names.append("Linus")
+print(names)
+print(len(names))
+names.append("Margaret")
+print(names)
+```
+
+```text
+['Ada', 'Grace', 'Linus']
+3
+['Ada', 'Grace', 'Linus', 'Margaret']
+```
+
+`append` is written differently from `len`. With `len`, the list goes inside the brackets: `len(names)`. With `append`, there's a dot after the list's name: `names.append("Linus")`. That's because `append` is something the list does **to itself**: "names, add Linus to yourself". You'll see this dot style a lot. Functions that belong to a value like this are called **methods**, and you'll meet more in later lessons.
+
+### The append trap
+
+`append` changes the list **in place**, and gives back nothing. You know what "gives back nothing" means in Python: `None`. So storing its result is a classic mistake:
+
+```python
+names = ["Ada", "Grace"]
+names = names.append("Linus")
+print(names)
+```
+
+```text
+None
+```
+
+`names.append("Linus")` did add Linus to the list. Then it gave back None, and `names = ...` stored that None, throwing the list away. Write `append` on a line of its own, with no `=`.
+
+<details>
+<summary>Quick check: what's in `basket` after `basket = []`, then `basket.append("tea")`, then `basket.append("cake")`?</summary>
+
+`["tea", "cake"]`. It starts empty, and each `append` adds one item to the end, in order.
+</details>
+
+## Doing something for each item: the for loop
+
+Now the real power of lists. Say you want to greet everyone on the list. You could write `print(f"Hello, {names[0]}")`, then the same for `names[1]`, then `names[2]`... but that's the six-variables problem again, and it breaks as soon as the list changes size.
+
+A **`for` loop** runs its indented lines **once for each item** in a list, however many there are:
+
+```python
+names = ["Ada", "Grace", "Linus"]
+for name in names:
+    print(f"Hello, {name}")
+print("Done")
+```
 
 ```text
 Hello, Ada
 Hello, Grace
 Hello, Linus
+Done
 ```
 
-Read it as: "**for** each **name in** the list names, do the indented lines". Each time round, called one **pass** of the loop, the variable `name` holds the next item: first "Ada", then "Grace", then "Linus". After the last item, the loop ends, and Python carries on with the first line after it that isn't indented.
+Read it as: "**for** each **name in** the list names, do the indented lines". The parts:
 
-You choose the loop variable's name. `for name in names`, `for n in numbers` and `for price in prices` are all common, and reading the plural list name with a singular loop name makes the code read like English.
+| Part | What it means |
+| --- | --- |
+| `for` | "Repeat the next block, once per item." |
+| `name` | The **loop variable**: holds the current item. You choose the name. |
+| `in names` | Which list to go through. |
+| `:` | "The block comes next, indented underneath". Same as `def` and `if`. |
+| The indented lines | The block. They run once for each item. |
 
-### Counting with range
+Here's what Python does, one **pass** of the loop at a time:
 
-To repeat something a set number of times, use `range`:
+| Pass | `name` is | The indented line prints |
+| --- | --- | --- |
+| 1 | "Ada" | Hello, Ada |
+| 2 | "Grace" | Hello, Grace |
+| 3 | "Linus" | Hello, Linus |
+| | (no items left) | The loop ends. Python moves on to the first unindented line, `print("Done")`. |
+
+Add a fourth name to the list, and the loop greets four people, with no other change. That's the point.
+
+A loop over an empty list runs **zero** times. The block is simply skipped:
+
+```python
+for n in []:
+    print("this never prints")
+print("done")
+```
+
+```text
+done
+```
+
+The same errors as with `def` and `if` apply. A missing colon is `SyntaxError: expected ':'`, and nothing indented under the `for` is `IndentationError: expected an indented block after 'for' statement on line 2`.
+
+<details>
+<summary>Quick check: `for city in ["Paris", "Rome"]:` with `print(city)` indented under it, then `print("end")` not indented. What's printed?</summary>
+
+`Paris`, then `Rome`, then `end`. The indented print runs once per item. "end" isn't indented, so it runs once, after the loop.
+</details>
+
+## The loop variable
+
+The name between `for` and `in` is the **loop variable**. It's an ordinary variable, and Python sets it for you: to the first item before the first pass, to the second item before the second pass, and so on.
+
+**You choose its name.** Python doesn't care what it is. These two loops do exactly the same thing:
+
+```python
+for name in ["Ada", "Grace", "Linus"]:
+    print(f"Hello, {name}")
+for x in ["Ada", "Grace", "Linus"]:
+    print(f"Hello, {x}")
+```
+
+Both print Hello, Ada, Hello, Grace and Hello, Linus. But `name` makes the code read like English. The usual habit is a plural name for the list and the singular for the loop variable: `for name in names`, `for price in prices`, `for score in scores`. Short names like `n` for numbers and `i` for counting are common too.
+
+Python doesn't link `name` to `names` because they look alike. The `in names` part is what says which list to use. The loop variable could be called anything.
+
+Because it's an ordinary variable, it still holds the last item after the loop ends:
+
+```python
+names = ["Ada", "Grace", "Linus"]
+for name in names:
+    print(name)
+print(f"After the loop, name is {name}")
+```
+
+```text
+Ada
+Grace
+Linus
+After the loop, name is Linus
+```
+
+<details>
+<summary>Quick check: in `for price in prices:`, what is `price` on the second pass?</summary>
+
+The second item of `prices`, which is `prices[1]`. On each pass, the loop variable holds the next item in order.
+</details>
+
+## Repeating a set number of times: range
+
+Sometimes you don't have a list. You just want to do something a set number of times. **`range`** makes the numbers to count with:
 
 ```python
 for i in range(3):
-    print(i)       # prints 0, then 1, then 2
+    print(i)
 ```
 
-`range(3)` counts **0, 1, 2**: it starts at 0 and stops **before** 3. Being out by one, like expecting 1, 2, 3, is called an **off-by-one** bug, and it's very common.
+```text
+0
+1
+2
+```
+
+`range(3)` counts **0, 1, 2**: three numbers, starting at 0, stopping **before** 3. It's the same "count from 0" idea as indexes. If you don't use the number at all, it simply repeats:
+
+```python
+for i in range(3):
+    print("Hip hip hooray!")
+```
+
+```text
+Hip hip hooray!
+Hip hip hooray!
+Hip hip hooray!
+```
+
+Give `range` two numbers, and it starts at the first and stops before the second: `range(1, 4)` is 1, 2, 3.
+
+The most common use with lists is `range(len(...))`, which gives every index of a list:
+
+```python
+names = ["Ada", "Grace", "Linus"]
+for i in range(len(names)):
+    print(i, names[i])
+```
+
+```text
+0 Ada
+1 Grace
+2 Linus
+```
+
+`len(names)` is 3, so `range(3)` gives 0, 1, 2: exactly the indexes. (`print` with commas between values shows them side by side, with a space.) When you only need the items, `for name in names` is simpler and safer. Use `range` when you need the position numbers too.
+
+<details>
+<summary>Quick check: what numbers does `range(5)` give? And `range(2, 5)`?</summary>
+
+`range(5)` gives 0, 1, 2, 3, 4: five numbers, stopping before 5. `range(2, 5)` gives 2, 3, 4.
+</details>
+
+## Off-by-one bugs
+
+You've now seen two places where Python counts in a way that's easy to get wrong by exactly one: indexes start at 0, and `range` stops **before** its last number. Being out by one is so common that it has a name: an **off-by-one** bug.
+
+They come in a few shapes. One too many:
+
+```python
+names = ["Ada", "Grace", "Linus"]
+for i in range(len(names) + 1):
+    print(names[i])
+```
+
+```text
+Ada
+Grace
+Linus
+Traceback (most recent call last):
+  File "my_script.py", line 3, in <module>
+IndexError: list index out of range
+```
+
+`range(4)` gives 0, 1, 2, 3, and there's no `names[3]`. The loop works for three passes, then crashes on the fourth. At least that one gives an error. This one doesn't:
+
+```python
+names = ["Ada", "Grace", "Linus"]
+for i in range(1, len(names)):
+    print(names[i])
+```
+
+```text
+Grace
+Linus
+```
+
+Someone counted "from 1, like a person would", and the first item, Ada, was silently skipped. No error at all, just a missing person. The `>` versus `>=` boundary bugs from the last lesson are the same family: right almost everywhere, wrong by one at the edge.
+
+How to catch them: check the **first** pass and the **last** pass by hand. What's `i` the first time? Is that the first item? What's `i` the last time? Is that the last item? And where you can, loop over the items directly with `for name in names`, which has no index to get wrong.
+
+<details>
+<summary>Quick check: a loop is supposed to print the numbers 1 to 10. Someone writes `for i in range(10): print(i)`. What's wrong?</summary>
+
+It prints 0 to 9. `range(10)` starts at 0 and stops before 10. They need `range(1, 11)`. That's an off-by-one at both ends.
+</details>
 
 ## The patterns you'll see everywhere
 
-Almost every loop in real code is one of a few shapes. Learn to spot them and you can read most loops at a glance.
+Almost every loop in real code is one of a few shapes. Learn to spot them and you can read most loops at a glance. All three share one structure:
 
-### The running total
+1. A result variable is set up **before** the loop.
+2. The loop updates it **inside**, once per item.
+3. The result is used **after** the loop.
+
+### Pattern 1: the running total
+
+The problem: add up a list of prices.
 
 ```python
-total = 0                    # 1. start BEFORE the loop
+prices = [10, 20, 30]
+total = 0
 for price in prices:
-    total = total + price    # 2. add each item INSIDE the loop
-print(total)                 # 3. use the result AFTER the loop
+    total = total + price
+    print(f"added {price}, total is now {total}")
+print(f"Final total: {total}")
 ```
 
-Follow it for `prices = [10, 20, 30]`: total starts at 0, becomes 10, then 30, then 60. After the loop, it prints 60.
-
-### Counting
-
-```python
-count = 0
-for score in scores:
-    if score >= 50:
-        count = count + 1
+```text
+added 10, total is now 10
+added 20, total is now 30
+added 30, total is now 60
+Final total: 60
 ```
 
-The same shape, but it only adds 1 when a condition is True. Notice the `if` is indented inside the loop, and the line it controls is indented again inside the `if`.
+The print inside the loop is just there so you can watch it work. Pass by pass:
 
-### Building a new list
+| | `price` | `total` before | `total = total + price` | `total` after |
+| --- | --- | --- | --- | --- |
+| Before the loop | | | `total = 0` | 0 |
+| Pass 1 | 10 | 0 | 0 + 10 | 10 |
+| Pass 2 | 20 | 10 | 10 + 20 | 30 |
+| Pass 3 | 30 | 30 | 30 + 30 | 60 |
+| After the loop | | | | 60 |
 
-```python
-passed = []                  # an empty list
-for score in scores:
-    if score >= 50:
-        passed.append(score)
-```
+This is the **running total**: a variable that starts at 0 before the loop, has each item added to it inside, and holds the total afterwards. It uses `total = total + price`, the "take the old value, add, store it back" idea from the first lesson, once per pass.
 
-The same shape again, but it collects items into a new list instead of adding them up.
-
-In all three: the result variable starts **before** the loop, the work happens **inside**, and the result is used **after**.
+Why must `total = 0` come before the loop? Because the loop would otherwise use a `total` that doesn't exist yet on its first pass. And if it's **inside** the loop, it resets to 0 every pass. That's this lesson's second task.
 
 <details>
 <summary>Quick check: using the running-total pattern on `[5, 5, 5]`, what's the total after the second pass?</summary>
@@ -315,24 +770,256 @@ In all three: the result variable starts **before** the loop, the work happens *
 `10`. It starts at 0, becomes 5 after the first pass, then 10 after the second. (15 after the third.)
 </details>
 
-## Indentation decides what repeats
+### Pattern 2: counting
 
-Lines indented under the `for` run **once per item**. Lines that aren't run **once**, before or after the loop. Moving a single line in or out by one level completely changes what the code does. This lesson's second task is exactly that bug.
-
-## Don't divide by zero
-
-To find an average, you add everything up and divide by how many there are: `total / len(numbers)`. But if the list is **empty**, `len` is 0, and dividing by zero crashes with `ZeroDivisionError`. Real code checks first:
+The problem: how many students passed? Not the total of their scores, the **number** of them.
 
 ```python
-if len(numbers) == 0:
-    return 0
+scores = [72, 45, 90, 61, 38, 85]
+count = 0
+for score in scores:
+    if score >= 50:
+        count = count + 1
+print(count)
 ```
 
-That check comes **before** the loop, inside the function. Because `return` ends the function, the rest never runs for an empty list. Handling the empty case is something the checks in this lesson's exercise test for.
+```text
+4
+```
 
-<Callout title="Python's shortcuts">
-Python has built-in functions for common jobs: `sum(prices)` adds a list up, `max(scores)` and `min(scores)` find the biggest and smallest, and `sorted(names)` gives a sorted copy. Experienced programmers use them a lot, but they're doing the same loops underneath. Knowing the loop helps you read both. For the exercise, write the loops yourself.
-</Callout>
+The same shape as the running total, but it adds **1**, and only when a condition is True. Notice the `if` is indented inside the loop, and the line it controls is indented again inside the `if`. Pass by pass:
+
+| `score` | `score >= 50`? | `count` after |
+| --- | --- | --- |
+| 72 | True | 1 |
+| 45 | False | 1 (unchanged) |
+| 90 | True | 2 |
+| 61 | True | 3 |
+| 38 | False | 3 (unchanged) |
+| 85 | True | 4 |
+
+This is the **counting pattern**: a count that starts at 0, and goes up by 1 inside the loop whenever an item matches.
+
+<details>
+<summary>Quick check: with the same scores, how would you count the scores **under** 50?</summary>
+
+Same code, with the condition flipped: `if score < 50:`. It gives 2 (45 and 38).
+</details>
+
+### Pattern 3: building a new list
+
+The problem: not how many passed, but **which** scores.
+
+```python
+scores = [72, 45, 90, 61, 38, 85]
+passed = []
+for score in scores:
+    if score >= 50:
+        passed.append(score)
+print(passed)
+```
+
+```text
+[72, 90, 61, 85]
+```
+
+The same shape again. The result starts as an **empty list** before the loop. Inside, `append` adds each item that matches. After the loop, the new list holds them all, in their original order. The original `scores` list isn't changed.
+
+This is **building a new list**: start with `[]`, append what you want inside the loop.
+
+<details>
+<summary>Quick check: in the code above, what would `passed` be if every score were under 50?</summary>
+
+`[]`, an empty list. It started empty, and nothing was ever appended. That's not an error: "nobody passed" is a perfectly good answer.
+</details>
+
+## Indentation decides what repeats
+
+Lines indented under the `for` run **once per item**. Lines level with the `for` run **once**, before or after the loop. Moving a single line in or out by one level completely changes what the code does, and Python gives no error, because every version is valid code.
+
+Here's the same running total three ways. Only one line moves.
+
+**The print inside the loop:**
+
+```python
+prices = [10, 20, 30]
+total = 0
+for price in prices:
+    total = total + price
+    print(total)
+```
+
+```text
+10
+30
+60
+```
+
+It prints once per pass, showing the total so far.
+
+**The print after the loop:**
+
+```python
+prices = [10, 20, 30]
+total = 0
+for price in prices:
+    total = total + price
+print(total)
+```
+
+```text
+60
+```
+
+It prints once, after every price has been added. Usually what you want.
+
+**`total = 0` inside the loop:**
+
+```python
+prices = [10, 20, 30]
+for price in prices:
+    total = 0
+    total = total + price
+print(total)
+```
+
+```text
+30
+```
+
+The total is reset to 0 on every pass, so only the last price survives.
+
+### A return inside the loop
+
+Inside a function, there's one more version, and it catches a lot of people. Remember that `return` ends the function immediately:
+
+```python
+def average(numbers):
+    total = 0
+    for n in numbers:
+        total = total + n
+        return total / len(numbers)
+
+print(average([10, 20, 30]))
+```
+
+```text
+3.3333333333333335
+```
+
+The `return` is indented inside the loop, so it runs on the **first** pass. The function adds 10, divides by 3, and leaves, before 20 and 30 are ever added. The right answer is 20.0, with the `return` moved back level with the `for`, so it runs once, after the loop.
+
+| Where the line is | How often it runs |
+| --- | --- |
+| Before the `for`, same level | Once, before the loop |
+| Indented under the `for` | Once per item |
+| Indented under an `if` inside the loop | Once per item that matches |
+| After the loop, back level with `for` | Once, after the loop |
+| A `return` indented under the `for` | Once, on the first pass, and the function ends |
+
+When a loop gives a strange result, check what's inside it and what's outside.
+
+<details>
+<summary>Quick check: a count_passing function always gives back 0 or 1, never more. What's the likely indentation mistake?</summary>
+
+The `return count` line is indented inside the loop, so the function ends on the first pass, after looking at one score. It should be back level with the `for`.
+</details>
+
+## Empty lists and dividing by zero
+
+An average is a running total divided by how many there are: `total / len(numbers)`. What if the list is **empty**? Say a class has no test results yet.
+
+```python
+def average(numbers):
+    total = 0
+    for n in numbers:
+        total = total + n
+    return total / len(numbers)
+
+print(average([]))
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 7, in <module>
+  File "my_script.py", line 5, in average
+ZeroDivisionError: division by zero
+```
+
+Follow it. The loop over an empty list runs zero times, so `total` stays 0. `len([])` is 0. So the last line works out 0 / 0, and dividing by zero is impossible, so Python stops with a **ZeroDivisionError**.
+
+This traceback has two "File" lines, because the error happened inside a function. Read them top to bottom as a route: line 7 called `average`, and inside `average`, line 5 is where it broke. The last line, as always, says what went wrong.
+
+Real code checks for the empty case **first**:
+
+```python
+def average(numbers):
+    if len(numbers) == 0:
+        return 0
+    total = 0
+    for n in numbers:
+        total = total + n
+    return total / len(numbers)
+
+print(average([72, 45, 90, 61, 38, 85]))
+print(average([10, 20]))
+print(average([]))
+```
+
+```text
+65.16666666666667
+15.0
+0
+```
+
+The check sits at the start of the function, before the loop. You know from the last lesson that a `return` inside an `if` ends the function there. So for an empty list, the function returns 0 straight away, and the division never happens. For any other list, the `if` is False, and the function carries on as normal.
+
+Returning 0 for "no scores" is a choice. Some programs return None, or show "no results yet" instead. What matters is deciding, instead of crashing. Empty lists are exactly the kind of tricky input hidden checks like to try, and this lesson's exercise does.
+
+(`65.16666666666667` is just how Python shows 391 divided by 6. The checks round it to 65.17.)
+
+<details>
+<summary>Quick check: why does the empty check have to come before the division, not after it?</summary>
+
+Because the division crashes when the list is empty. Python never gets to any line after a crash. The check has to return before Python reaches the line that divides.
+</details>
+
+## Python's shortcuts: sum, max, min and sorted
+
+The patterns above are so common that Python has built-in functions for some of them:
+
+```python
+prices = [10, 20, 30]
+print(sum(prices))
+print(max(prices))
+print(min(prices))
+print(sorted(["Linus", "Ada", "Grace"]))
+print(sum([]))
+print(max([]))
+```
+
+```text
+60
+30
+10
+['Ada', 'Grace', 'Linus']
+0
+Traceback (most recent call last):
+  File "my_script.py", line 7, in <module>
+ValueError: max() iterable argument is empty
+```
+
+- **`sum`** adds a list up: the running total in one word. The sum of an empty list is 0.
+- **`max`** and **`min`** find the biggest and smallest. But there's no biggest item in an empty list, so `max([])` crashes. ("Iterable" is Python's word for "something you can loop over", like a list.)
+- **`sorted`** gives back a **new**, sorted copy. Text is sorted alphabetically. The original list isn't changed.
+
+Experienced programmers use these all the time. But they're doing the same loops underneath, and they have the same edge cases: notice the empty list again. Knowing the loop helps you read both, and spot when the shortcut won't do (like counting only the scores that pass, which needs a condition). For this lesson's exercise, write the loops yourself.
+
+<details>
+<summary>Quick check: what does `max([3, 9, 4])` give? And `sorted([3, 9, 4])`?</summary>
+
+`max` gives `9`. `sorted` gives `[3, 4, 9]`, a new list in order.
+</details>
 
 <ConsultantNote>
 Loops are where performance problems hide. A loop that asks the database a question for every one of 10,000 customers can turn a one-second page into a one-minute page. When a client says "it's slow", look for loops doing expensive work.
@@ -342,13 +1029,20 @@ Loops are where performance problems hide. A loop that asks the database a quest
 
 | Word | Meaning |
 | --- | --- |
-| **List** | Many values, in order, in square brackets |
-| **Index** | An item's position, counted from 0. -1 is the last. |
-| **`len()`** | How many items are in a list |
-| **`.append()`** | Adds an item to the end of a list |
+| **List** | Many values, in order, in square brackets. `[]` is an empty list. |
+| **Index** | An item's position, counted from 0 |
+| **Negative index** | Counting from the end: -1 is the last item |
+| **IndexError** | Python's error when there's no item at that position |
+| **`len()`** | How many items are in a list, or characters in text |
+| **`.append()`** | Adds an item to the end of a list, in place. Gives back None. |
+| **Method** | A function that belongs to a value, written with a dot, like `names.append(...)` |
 | **`for` loop** | Runs its indented lines once for each item |
+| **Pass** | One time round a loop |
 | **Loop variable** | The name that holds the current item, like `name` in `for name in names` |
-| **`range(n)`** | Counts 0, 1, … up to n-1 |
-| **Running total / counting / building a list** | The three most common loop patterns |
-| **Off-by-one** | Being out by one, often from counting from 0 |
-| **ZeroDivisionError** | The error from dividing by zero |
+| **`range(n)`** | Counts 0, 1, … up to n-1. `range(a, b)` counts from a up to b-1. |
+| **Running total** | Start at 0 before the loop, add each item inside, use the total after |
+| **Counting pattern** | Start at 0, add 1 inside the loop whenever an item matches |
+| **Building a list** | Start with `[]`, append the items you want inside the loop |
+| **Off-by-one** | Being out by one, often from counting from 0, or from where `range` stops |
+| **ZeroDivisionError** | The error from dividing by zero, for example by the length of an empty list |
+| **`sum` / `max` / `min` / `sorted`** | Built-in shortcuts: add up, biggest, smallest, sorted copy |

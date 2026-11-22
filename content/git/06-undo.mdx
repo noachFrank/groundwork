@@ -3,7 +3,7 @@ id: undo-mistakes
 title: Undoing mistakes safely
 order: 6
 topic: git-and-github
-minutes: 55
+minutes: 90
 summary: The right way to undo each kind of mistake, from an unsaved change to a bad commit that's already shared, and how to recover work you thought was lost.
 connectivity: offline
 prerequisites:
@@ -13,9 +13,9 @@ prerequisites:
   - id: ignore-and-history
     need: helpful
     why: Why a pushed secret can't be taken back.
-revision: 2
+revision: 3
 teaches: [git-restore, restore-staged, commit-amend, git-reset, rewrite-history, git-revert, git-reflog, revoke-key, undo-choice]
-uses: [commit, git-commit, commit-am, git-push, git-pull, remote, head-ref, commit-id, git-log, git-status, secrets-in-history, secret, api-key, branch, git-switch, css-intro, add-content, gitignore, dotenv-file]
+uses: [commit, staging, git-add, git-commit, commit-am, git-push, git-pull, push-rejected, force-push, remote, origin, head-ref, commit-id, git-show, git-log, git-status, secrets-in-history, secret, api-key, branch, git-switch, git-branch-delete, css-intro, add-content, gitignore, dotenv-file]
 predict:
   id: p1
   type: mcq
@@ -30,26 +30,48 @@ predict:
 tasks:
   - id: undo-two-ways
     type: terminal
-    title: Undo an unsaved change, then a commit
+    title: Undo five kinds of mistake, then rescue a lost commit
     instructions: |
-      Two of the most common rescues. This continues in your `my-site` repository.
+      The most common rescues, one after another, in your `my-site` repository. After each one, look at what `git status` or `git log` says, and match it to the lesson.
     steps:
       - text: Open PowerShell and go into your website's repository.
         command: cd $HOME\Groundwork-Practice\git-lesson\my-site
-      - text: Wreck the home page by replacing everything in it with one word.
+      - text: "**Mistake 1: a change you don't want.** Wreck the home page by replacing everything in it with one word."
         command: Set-Content index.html "oops"; Get-Content index.html
       - text: Git sees the change. It isn't committed, so the last commit still has the good version.
         command: git status
       - text: Throw away the uncommitted change and get the committed version back.
         command: git restore index.html; Get-Content index.html
-      - text: Now make a bad commit, and imagine you'd already pushed it.
+      - text: "**Mistake 2: staged something by accident.** Add a draft line to the About page, stage it, and check the status: it's under **Changes to be committed**."
+        command: Add-Content about.html "<p>Draft</p>"; git add about.html; git status
+      - text: "Un-stage it. The status moves it back to **Changes not staged for commit**, and the file still has your draft line: only the staging was undone."
+        command: git restore --staged about.html; git status; Get-Content about.html
+      - text: You don't want the draft after all, so throw that change away too.
+        command: git restore about.html
+      - text: "**Mistake 3: a typo in a commit message.** Make a commit with a misspelled message, and look at it in the log. Note its ID."
+        command: 'Add-Content style.css "h1 { font-size: 3em; }"; git commit -am "Make the heading biger"; git log --oneline -1'
+      - text: "Fix it with `--amend`. The log shows the corrected message, and a **different ID**: amend replaced the commit with a new one."
+        command: git commit --amend -m "Make the heading bigger"; git log --oneline -2
+      - text: "**Mistake 4: a commit you didn't mean to make yet.** Undo the last commit, keeping its changes. The log no longer shows it, and the status shows its change staged, ready to commit again."
+        command: git reset --soft HEAD~1; git log --oneline -1; git status
+      - text: Commit it again.
+        command: git commit -m "Make the heading bigger"
+      - text: "**Mistake 5: a bad commit that's already shared.** Make a bad commit, and imagine you'd already pushed it."
         command: 'Add-Content style.css "body { background: hotpink; }"; git commit -am "Make the background pink"'
       - text: Revert it. Git makes a new commit that does the exact opposite.
         command: git revert HEAD --no-edit
       - text: The pink line has gone from the file, and both commits are in the history. Nothing was erased.
         command: Get-Content style.css; git log --oneline > ..\undo-log.txt; Get-Content ..\undo-log.txt
-      - text: "Finally, look at the reflog: Git's private diary of everywhere HEAD has been. It's how lost work gets found. Press **Q** to exit if it fills the screen."
+      - text: "Look at the revert commit. Its message says which commit it reverts, and its diff is the pink line with a `-`."
+        command: git show HEAD
+      - text: "**The rescue.** Make a branch, commit an idea on it, then go back to main and force-delete the branch with `-D`. Note the ID in `(was ...)`."
+        command: git switch -c experiment; Set-Content idea.html "<h1>A risky idea</h1>"; git add idea.html; git commit -m "Try a risky idea"; git switch main; git branch -D experiment
+      - text: The commit seems gone. idea.html isn't in the folder, and even `git log --all` doesn't list it.
+        command: Get-ChildItem; git log --oneline --all -3
+      - text: "But the reflog remembers. Look for the line ending `commit: Try a risky idea`. The code at the start of that line is the commit's ID. Press **Q** if it fills the screen."
         command: git reflog
+      - text: "Bring it back on a new branch called `rescued`. **Replace 10a41ed with the ID from your reflog.** idea.html is back. Save the proof, then return to main."
+        command: git switch -c rescued 10a41ed; Get-ChildItem; git log --oneline -1 > ..\rescued.txt; git switch main
     checks:
       - path: git-lesson/my-site/index.html
         contains: "<h1>"
@@ -62,6 +84,13 @@ tasks:
       - path: git-lesson/undo-log.txt
         contains: Revert "Make the background pink"
         hint: After reverting, run `git log --oneline > ..\undo-log.txt`.
+      - path: git-lesson/undo-log.txt
+        contains: Make the heading bigger
+        notContains: biger
+        hint: Run `git commit --amend -m "Make the heading bigger"` straight after the misspelled commit, then save the log again with `git log --oneline > ..\undo-log.txt`.
+      - path: git-lesson/rescued.txt
+        contains: Try a risky idea
+        hint: "Find the `commit: Try a risky idea` line in `git reflog`, then run `git switch -c rescued` with that line's ID, and `git log --oneline -1 > ..\\rescued.txt`."
   - id: pushed-a-key
     type: case
     title: "\"I pushed the API key\""
@@ -115,6 +144,60 @@ recall:
     type: self
     prompt: Why is `git revert` safer than rewriting history for commits that are already shared?
     modelAnswer: Revert adds a new commit instead of changing old ones, so everyone's history stays the same and they can just pull it. Rewriting history makes everyone's copies disagree with the remote, which causes confusing errors and can lose work.
+  - id: r5
+    type: mcq
+    prompt: You staged a file by accident. You want it out of the next commit, but you want to keep your edits. Which command?
+    options:
+      - git restore file
+      - git restore --staged file
+      - git revert
+      - git reset --hard
+    answer: 1
+    why: "--staged only undoes the staging. Plain `git restore file` would throw the edits away."
+  - id: r6
+    type: mcq
+    prompt: You amend a commit. What happens to its ID?
+    options:
+      - It stays the same
+      - It changes, because amend replaces the commit with a new one
+      - It's deleted
+      - It gets a version number
+    answer: 1
+    why: A commit's ID is worked out from its contents and message. Change either, and it's a different commit. That's why amending a pushed commit causes trouble.
+  - id: r7
+    type: mcq
+    prompt: 'After amending a commit you''d already pushed, `git status` says your branch and origin/main "have diverged". Why?'
+    options:
+      - Git is broken
+      - The remote still has the old commit, and you have a new one in its place. The two histories now disagree
+      - Someone deleted the remote
+      - You need to commit again
+    answer: 1
+    why: That's rewriting history. Your push will be rejected, and the tempting fix, a force push, would cause trouble for anyone who pulled the old commit.
+  - id: r8
+    type: mcq
+    prompt: You deleted a branch with `git branch -D`, and then realized you needed its commit. What do you do?
+    options:
+      - It's gone for good
+      - Find the commit's ID in `git reflog`, then `git switch -c rescued <id>`
+      - git revert
+      - Clone the repository again
+    answer: 1
+    why: Deleting a branch only removes the label. The commit is still in .git for a while, and the reflog remembers its ID.
+  - id: r9
+    type: mcq
+    prompt: A live API key was pushed to a public repository. What's the one fix that actually protects you?
+    options:
+      - git revert the commit
+      - Delete the file and push again
+      - Revoke the key with the service that issued it, and make a new one
+      - Make the repository private
+    answer: 2
+    why: Once pushed, it may already have been copied. Revoking makes the leaked key stop working, wherever it is. Cleaning history comes after.
+  - id: r10
+    type: self
+    prompt: Before choosing an undo command, what's the one question to ask, and why does it matter?
+    modelAnswer: Has anyone else got this commit yet, meaning have I pushed it? If not, I can rewrite it with amend or reset, because only my copy changes. If I have, I should use revert, which adds a new commit instead of changing old ones, so everyone's copies stay in agreement.
 cards:
   - id: undo-map
     front: Which undo command for which mistake?
@@ -128,6 +211,18 @@ cards:
   - id: leaked-secret
     front: A secret was pushed. What's the order of actions?
     back: 1. Revoke and replace the secret. 2. Check for misuse. 3. Prevent a repeat (.gitignore, secret scanning). Cleaning history comes last.
+  - id: restore-staged
+    front: "`git restore file` compared with `git restore --staged file`?"
+    back: Plain restore throws away your uncommitted edits to the file, for good. --staged only un-stages it, and keeps your edits.
+  - id: reset-modes
+    front: "`git reset --soft HEAD~1` compared with `git reset --hard`?"
+    back: --soft removes the last commit but keeps its changes, staged. --hard throws away commits and uncommitted changes. Only reset commits you haven't pushed.
+  - id: rewrite
+    front: What is "rewriting history", and when is it unsafe?
+    back: Replacing or removing commits, as amend and reset do. Safe on commits only you have. Unsafe once pushed, because everyone else's copy still has the old commits.
+  - id: revert
+    front: What does `git revert HEAD` do?
+    back: Makes a new commit that does the exact opposite of the latest one. History only moves forward, so it's safe after pushing.
 testOut:
   - id: t1
     type: mcq
@@ -148,6 +243,8 @@ testOut:
 docs:
   - title: "Pro Git book: Undoing Things"
     url: https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things
+  - title: "Pro Git book: Reset Demystified"
+    url: https://git-scm.com/book/en/v2/Git-Tools-Reset-Demystified
   - title: "GitHub Docs: Removing sensitive data from a repository"
     url: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
 videos: []
@@ -160,9 +257,18 @@ videos: []
 - How to get back work you thought was lost.
 - The one mistake no Git command can fix.
 
+The task walks through each mistake in turn, in your own repository. The sections below follow the same order.
+
 ## Almost everything in Git can be undone
 
-That's one of the best things about Git. The trick is picking the right undo for the situation. And the most important question is always:
+That's one of the best things about Git. The trick is picking the right undo for the situation. Remember the three places a change can be, from the first Git lesson:
+
+```text
+your folder      →      staging area      →      history (commits)      →      the remote
+(changed files)  git add (lined up)     git commit                     git push   (shared)
+```
+
+Each undo command works on one of those places. And the most important question is always:
 
 > **Has anyone else got this commit yet?**
 
@@ -170,57 +276,328 @@ In other words: have you pushed it? If not, it only exists on your computer, and
 
 ## Which undo?
 
-| The mistake | The fix | Safe after pushing? |
-| --- | --- | --- |
-| Changed a file, haven't committed, want it back as it was | `git restore file` | Yes. Nothing was shared. |
-| Staged something by accident | `git restore --staged file` | Yes. It's just un-staged, and your changes stay. |
-| Last commit's message is wrong, or you forgot a file | `git commit --amend` | **No.** Only before pushing. |
-| Last commit was a mistake, not pushed | `git reset --soft HEAD~1` | **No.** Only before pushing. |
-| A commit that's already been pushed | `git revert <commit>` | **Yes.** This is what it's for. |
+Here's the whole map. The sections after it take each one in turn.
 
-Here's what each one does:
+| The mistake | Where it is | The fix | Safe after pushing? |
+| --- | --- | --- | --- |
+| Changed a file, haven't committed, want it back as it was | Your folder | `git restore file` | Yes. Nothing was shared. |
+| Staged something by accident | Staging area | `git restore --staged file` | Yes. It's just un-staged, and your changes stay. |
+| Last commit's message is wrong, or you forgot a file | History, not pushed | `git commit --amend` | **No.** Only before pushing. |
+| Last commit was a mistake, not pushed | History, not pushed | `git reset --soft HEAD~1` | **No.** Only before pushing. |
+| A commit that's already been pushed | Shared | `git revert <commit>` | **Yes.** This is what it's for. |
 
-- **`git restore index.html`** throws away your uncommitted changes to that file and puts back the version from the last commit.
-- **`git restore --staged index.html`** takes the file out of staging. Your edits stay in the file.
-- **`git commit --amend`** replaces the last commit with a new one that includes anything you've just staged, and lets you rewrite its message.
-- **`git reset --soft HEAD~1`** removes the last commit, but keeps its changes in your files, staged, so you can redo it properly.
-- **`git revert HEAD`** makes a brand-new commit that does the exact **opposite** of the commit you name. Here, HEAD, the latest. Everything that commit added is removed, and everything it removed is put back.
+## git restore: throwing away a change
+
+### The problem
+
+You've edited a file, it's gone wrong, and you just want it back the way it was at the last commit. You haven't committed the mess.
+
+### The command
+
+**`git restore index.html`** throws away your uncommitted changes to that file and puts back the version from the last commit. In the task, you replace the whole home page with "oops", and `git status` shows it as modified:
+
+```text
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   index.html
+```
+
+Notice the second hint: Git has been suggesting `git restore` all along. After running it, `Get-Content index.html` shows the full page again.
 
 <Callout kind="warn" title="Commands that throw work away">
-`git restore file` (and `git reset --hard`, which you'll see in AI answers) discard uncommitted changes **permanently**. Those changes were never committed, so Git has no copy of them. Read twice before running them.
+`git restore file` discards uncommitted changes **permanently**. Those changes were never committed, so Git has no copy of them. There's no undo for this undo. Read twice before running it, and make sure it's the file you mean.
 </Callout>
 
 <details>
-<summary>Quick check: you committed a typo in a message five minutes ago and haven't pushed. Which fix?</summary>
+<summary>Quick check: you spent an hour editing a file, never committed, then ran `git restore` on it by mistake. Can Git get the hour's work back?</summary>
 
-`git commit --amend`. It's not pushed yet, so rewriting the last commit is safe.
+No. Git only has copies of what was committed. The uncommitted edits are gone. That's the strongest argument for committing often.
 </details>
 
-## Why revert is the safe choice once it's shared
+## git restore --staged: un-staging
+
+### The problem
+
+You ran `git add .` and it staged a file you didn't mean to include in the next commit. You want to keep your edits in the file. You just don't want them in **this** commit.
+
+### The command
+
+**`git restore --staged about.html`** takes the file out of staging. In the task:
+
+Before, the draft line is staged:
+
+```text
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	modified:   about.html
+```
+
+After `git restore --staged about.html`, it's back to just changed:
+
+```text
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   about.html
+```
+
+And the file still has the draft line. Only the staging was undone. That's the difference that matters:
+
+| Command | Staging | Your edits in the file |
+| --- | --- | --- |
+| `git restore --staged file` | Undone | **Kept** |
+| `git restore file` | (unchanged) | **Thrown away** |
+
+<details>
+<summary>Quick check: you want a staged file out of the next commit, but you've done good work in it. Which do you run, `git restore` or `git restore --staged`?</summary>
+
+`git restore --staged`. It only un-stages. Plain `git restore` would throw your work away.
+</details>
+
+## git commit --amend: fixing the last commit
+
+### The problem
+
+You've just committed, and immediately spot a typo in the message. Or you forgot to stage one file that belonged in the commit. You haven't pushed.
+
+### The command
+
+**`git commit --amend`** replaces the last commit with a new one, made from the last commit plus anything you've staged since, with a message you can rewrite:
+
+```powershell
+git commit --amend -m "Make the heading bigger"
+```
+
+To add a forgotten file: `git add` it first, then amend.
+
+In the task, the log before and after:
+
+```text
+PS> git log --oneline -1
+7df4984 Make the heading biger
+
+PS> git commit --amend -m "Make the heading bigger"; git log --oneline -2
+be984ab Make the heading bigger
+36d1b53 Merge branch 'main' of ..\shared-copy
+```
+
+The message is fixed, and the misspelled commit is gone from the log. But look at the ID: `7df4984` became `be984ab`. **Amend doesn't edit a commit. It makes a new one and throws the old one away.** A commit's ID is worked out from everything in it, including the message, so a different message means a different commit.
+
+That's harmless while the commit is only on your laptop. Why it's a problem once you've pushed is coming up in a moment.
+
+<details>
+<summary>Quick check: is amending a commit the same as editing it?</summary>
+
+No. Amend replaces the last commit with a brand-new one, with a new ID. The old commit is no longer on your branch.
+</details>
+
+## git reset --soft: taking back the last commit
+
+### The problem
+
+You committed too soon. Maybe the change isn't finished, or it should have been two commits. You want the commit gone, but not the work in it.
+
+### The command
+
+```powershell
+git reset --soft HEAD~1
+```
+
+| Part | Meaning |
+| --- | --- |
+| `git reset` | Move the branch label to a different commit |
+| `--soft` | Keep the changes from the removed commits, staged |
+| `HEAD~1` | Move it to one commit before the latest |
+
+Remember from *Branches and merging*: a branch is a label pointing at a commit. `reset` moves that label backwards. The commit it moved off is no longer on the branch. With `--soft`, everything it changed is left in your staging area, ready to commit again. In the task:
+
+```text
+PS> git reset --soft HEAD~1; git log --oneline -1; git status
+36d1b53 Merge branch 'main' of ..\shared-copy
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	modified:   style.css
+```
+
+The heading commit has gone from the log, and its change to style.css is staged. Commit again, and you're back where you were.
+
+### The dangerous version
+
+You'll see `git reset --hard` in AI answers and on websites. **`--hard`** moves the label back **and throws away all uncommitted changes**, in every file. It printed this, after wiping out a change that hadn't been committed:
+
+```text
+HEAD is now at 3b19953 Revert "Make the background pink"
+```
+
+No warning, no "are you sure?". Like `git restore`, it destroys work Git never had a copy of. Don't use it until you know exactly what it will throw away.
+
+<details>
+<summary>Quick check: after `git reset --soft HEAD~1`, where are the changes from the commit you removed?</summary>
+
+Staged, in your staging area, and in your files. Nothing was lost. Only the commit itself was taken back.
+</details>
+
+## Why rewriting history is unsafe once it's shared
 
 `amend` and `reset` **rewrite history**: they replace or remove commits. That's fine when the commits only exist on your laptop.
 
-But if teammates already pulled the old commits, their copies now disagree with yours about what happened. Pushing gets rejected, people get confused, and someone eventually force-pushes and loses work.
+Here's what happens when they don't. In a throwaway practice setup, a commit "Fix the prices" was pushed, then amended to fix its message. The remote still has the old commit. Your copy has a new one in its place. `git status` notices:
 
-`revert` doesn't rewrite anything. It **adds** a new commit that cancels out the bad one. History only moves forward, so everyone can just pull as normal. The mistake and its undo both stay in the history, which is honest and useful.
+```text
+On branch main
+Your branch and 'origin/main' have diverged,
+and have 1 and 1 different commits each, respectively.
+  (use "git pull" if you want to integrate the remote branch with yours)
+```
+
+**Diverged** means the two histories split: each has a commit the other doesn't. And the push is rejected:
+
+```text
+ ! [rejected]        main -> main (non-fast-forward)
+error: failed to push some refs to '...shared.git'
+hint: Updates were rejected because the tip of your current branch is behind
+hint: its remote counterpart.
+```
+
+Now the options are all bad. Pulling merges the old commit back in, so the history has both versions of the same change. Force pushing, from the last lesson, makes the remote match you, and every teammate who already pulled the old commit now has a history that disagrees with the remote. Their next pull gets confusing, and someone eventually loses work.
+
+So the rule is simple: **only amend or reset commits you haven't pushed.**
+
+<details>
+<summary>Quick check: you amended a commit yesterday, before pushing. Today you pushed. Is that a problem?</summary>
+
+No. When you amended, the commit only existed on your laptop, so nobody had the old one. Rewriting history is only a problem for commits someone else already has.
+</details>
+
+## git revert: the safe undo for shared commits
+
+### The problem
+
+A bad commit is already pushed. Teammates have pulled it. The site is broken. You need it undone, without rewriting anything.
+
+### The command
+
+**`git revert HEAD`** makes a **brand-new commit** that does the exact **opposite** of the commit you name: here HEAD, the latest. Everything that commit added is removed, and everything it removed is put back. You can name any commit, by ID: `git revert a9d4ac8`.
+
+In the task, the pink background commit added one line to style.css. The revert:
+
+```text
+PS> git revert HEAD --no-edit
+[main 3b19953] Revert "Make the background pink"
+ 1 file changed, 1 deletion(-)
+```
+
+And `git show HEAD` shows what it is:
+
+```text
+    Revert "Make the background pink"
+
+    This reverts commit a9d4ac8a204f4f6c13ea4314f65e1c121df9e3a1.
+
+...
+ h1 { font-size: 3em; }
+-body { background: hotpink; }
+```
+
+The pink commit added that line with `+`. The revert removes it with `-`. Git also wrote a message saying exactly which commit it undoes. (`--no-edit` accepts that message, as with merges.)
+
+### Why it's safe
+
+`revert` doesn't rewrite anything. It **adds** a commit. History only moves forward, so everyone can just pull as normal, exactly like any other commit. The mistake and its undo both stay in the history, which is honest and useful: anyone reading the log can see what happened.
+
+```text
+3b19953 Revert "Make the background pink"
+a9d4ac8 Make the background pink
+be984ab Make the heading bigger
+```
+
+<details>
+<summary>Quick check: after a revert, is the bad commit still in the history?</summary>
+
+Yes. Revert never removes anything. It adds a new commit that cancels the bad one out. Both stay in the log.
+</details>
 
 ## The safety net: reflog
 
-Deleted a branch you needed? Reset too far? `git reflog` is Git's private diary: a list of everywhere HEAD has pointed recently, on your computer, including commits that no longer show up in `git log`.
+### The problem
 
-Find the commit you want in that list, note its ID, and get it back on a new branch:
+You deleted a branch you still needed, or reset too far. The commit doesn't show in `git log`, even with `--all`. Is it gone?
+
+Usually not. Deleting a branch only removes a **label**. The commit itself is still in `.git`, for a while at least (Git clears out unreachable commits after a few weeks). You just need its ID.
+
+### git reflog
+
+**`git reflog`** is Git's private diary: a list of every place HEAD has pointed recently, on your computer, newest first. Every commit, switch, merge, reset and amend gets a line. Here's the real reflog from the task, just after deleting the experiment branch:
 
 ```text
-git switch -c rescued ab12cd3
+3b19953 HEAD@{0}: checkout: moving from experiment to main
+10a41ed HEAD@{1}: commit: Try a risky idea
+3b19953 HEAD@{2}: checkout: moving from main to experiment
+3b19953 HEAD@{3}: revert: Revert "Make the background pink"
+a9d4ac8 HEAD@{4}: commit: Make the background pink
+be984ab HEAD@{5}: commit: Make the heading bigger
+36d1b53 HEAD@{6}: reset: moving to HEAD~1
+be984ab HEAD@{7}: commit (amend): Make the heading bigger
 ```
 
-Commits are very hard to truly lose in Git. Uncommitted changes are easy to lose. That's one more reason to commit often.
+Each line: the commit HEAD pointed at, a step number (`HEAD@{0}` is now, `HEAD@{1}` the step before), and what happened. You can read the whole task backwards in it: the amend, the reset, the revert, the switch to experiment, the risky commit, and the switch back.
+
+Line 2 is the one you need: `10a41ed`, "Try a risky idea". Put a new branch label on it:
+
+```powershell
+git switch -c rescued 10a41ed
+```
+
+and the commit, with idea.html, is back. (Your ID will be different. Copy it from your own reflog.)
+
+The reflog is only on your computer. It isn't pushed, and a teammate's reflog knows nothing about yours.
+
+Commits are very hard to truly lose in Git. **Uncommitted** changes are easy to lose: `git restore` and `git reset --hard` destroy them, and no reflog can help. That's one more reason to commit often.
+
+<details>
+<summary>Quick check: can the reflog bring back changes you threw away with `git restore`?</summary>
+
+No. The reflog only records commits HEAD has pointed at. Changes that were never committed were never in it.
+</details>
 
 ## The mistake revert can't fix
 
-If a password or API key was pushed, undoing the commit doesn't help. As you learned in *Keeping secrets out*, it's still in the history, and anyone who pulled, or any program that scanned the repository, may already have it.
+If a password or API key was pushed, undoing the commit doesn't help. As you saw in *Keeping secrets out, and reading history*, a deleted secret is still in the earlier commit. A revert just adds another commit, with the secret on a `-` line. And anyone who pulled, or any program that scanned the repository, may already have a copy.
 
-The only real fix is to **revoke the key** (cancel it, in the service that issued it) and **make a new one**. Cleaning the history afterwards is good housekeeping, not a rescue. Then add the file to `.gitignore` so it can't happen again.
+The only real fix is to **revoke the key**: cancel it, in the service that issued it, so it stops working. A leaked key that doesn't work is harmless, wherever it's been copied. Then:
+
+1. **Revoke** the old key, and **make a new one**. Put the new one in `.env`, never in the code. Do this first, straight away.
+2. **Check for misuse.** Look at the service's logs or bill for anything you didn't do.
+3. **Prevent a repeat.** Add the file to `.gitignore`. GitHub can also scan pushes for keys and block them.
+4. **Clean the history, if needed.** Possible, but slow and fiddly, and it's housekeeping, not a rescue.
+
+<details>
+<summary>Quick check: a teammate pushed a key, then rewrote the history to remove every trace of it. Are you safe?</summary>
+
+No. Someone may have copied it before the history was cleaned. Until the key is revoked, it still works for whoever has it.
+</details>
+
+## Choosing the right undo
+
+Put it all together as a few questions, in order:
+
+```text
+Is the mistake committed?
+├─ No ─ Is it staged?
+│        ├─ Yes ─ want to keep the edits? → git restore --staged file
+│        └─ want the file back as it was? → git restore file   (edits are lost)
+└─ Yes ─ Has it been pushed?
+         ├─ No  ─ fix the message or add a file → git commit --amend
+         │        take the whole commit back    → git reset --soft HEAD~1
+         └─ Yes ─ → git revert <commit>   (never amend, reset or force push)
+
+Did it contain a secret? → revoke the key first, whatever else you do.
+Lost a commit?           → git reflog, then git switch -c rescued <id>
+```
 
 <ConsultantNote>
 When something goes wrong on a client's project, staying calm and knowing the safe undo is worth a lot. "Revert first, investigate after" gets a broken site working again in minutes, without anyone rewriting history in a panic.
@@ -230,11 +607,13 @@ When something goes wrong on a client's project, staying calm and knowing the sa
 
 | Word | Meaning |
 | --- | --- |
-| **`git restore`** | Throws away uncommitted changes to a file |
+| **`git restore`** | Throws away uncommitted changes to a file, for good |
 | **`git restore --staged`** | Un-stages a file, keeping your changes |
-| **`git commit --amend`** | Replaces the last commit. Only before pushing. |
-| **`git reset --soft HEAD~1`** | Removes the last commit, keeping its changes. Only before pushing. |
+| **`git commit --amend`** | Replaces the last commit with a new one. Only before pushing. |
+| **`git reset --soft HEAD~1`** | Removes the last commit, keeping its changes staged. Only before pushing. |
+| **`git reset --hard`** | Moves the branch back and throws away uncommitted changes. Dangerous. |
 | **Rewriting history** | Replacing or removing commits. Unsafe once others have them. |
+| **Diverged** | Your branch and the remote's each have commits the other doesn't |
 | **`git revert`** | Adds a new commit that does the opposite of an old one. Safe after pushing. |
 | **reflog** | Git's diary of everywhere HEAD has been, for rescuing lost commits |
 | **Revoke** | Cancel a key, so it stops working |

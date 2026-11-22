@@ -3,8 +3,8 @@ id: addresses-and-ports
 title: "Addresses and ports: where things live"
 order: 2
 topic: networks-and-the-web
-minutes: 40
-summary: How an IP address finds a computer and a port finds the right program on it, plus TCP and UDP.
+minutes: 75
+summary: How an IP address finds a computer and a port finds the right program on it, private and public addresses, what your router does, packets, TCP and UDP, and what "refused" and "timed out" each tell you.
 connectivity: offline
 prerequisites:
   - id: the-trip
@@ -12,10 +12,13 @@ prerequisites:
     why: Gives the overall picture this lesson zooms into.
   - id: processes-and-ports
     need: essential
-    why: First introduces ports, listening and 127.0.0.1.
-revision: 2
+    why: First introduces ports, listening, 127.0.0.1 and Get-NetTCPConnection.
+  - id: javascript-in-node
+    need: helpful
+    why: Shows ECONNREFUSED, which this lesson explains properly.
+revision: 3
 teaches: [ip-address, ipv4-ipv6, private-public-ip, router-nat, well-known-ports, connection-refused, connection-timeout, firewall, packet, tcp, udp]
-uses: [ip-address-intro, ip-127, localhost, port, server-program, listen-address, port-in-use, request-trip, browser]
+uses: [curl-verbose, ip-address-intro, ip-127, localhost, port, server-program, listen-address, port-in-use, request-trip, browser, curl, terminal, powershell, practice-folder, redirect, five-stages, dns-intro, https-intro, econnrefused]
 predict:
   id: p1
   type: mcq
@@ -34,6 +37,39 @@ tasks:
     title: Two services, one computer
     instructions: |
       Your computer is running several small servers right now. They share one address, `localhost`, and differ only by port. The lab server will notice when your requests arrive.
+
+      Each reply names the service that answered and the port it listens on. Same address, different port, different program.
+  - id: see-addresses
+    type: terminal
+    title: Your addresses, packets, and two kinds of failure
+    instructions: |
+      You'll use: PowerShell, curl, and `>` to save output to a file (from *Getting comfortable in the terminal*), plus `Get-NetTCPConnection` (from *Programs, processes and ports*).
+
+      You'll find your own computer's private address and your router's, send a few packets, watch curl try IPv6 and then IPv4, cause a "refused" and a "timed out" side by side, and see which practice servers use TCP and which use UDP.
+    steps:
+      - text: Open PowerShell and move into your practice folder.
+        command: cd $HOME\Groundwork-Practice
+      - text: "Show your computer's network settings, save them to a file, and print the file. Look for the section for the connection you're using (often **Wireless LAN adapter Wi-Fi**). Find **IPv4 Address** (your computer's private address, probably starting `192.168.` or `10.`) and **Default Gateway** (your router)."
+        command: ipconfig > my-addresses.txt; Get-Content my-addresses.txt
+      - text: "Send four small test packets to your own computer and count the replies. You'll see four `Reply from 127.0.0.1` lines and `Lost = 0 (0% loss)`."
+        command: ping -n 4 127.0.0.1
+      - text: "Ask curl to describe what it's doing with `-v` (verbose). Near the top, find `Trying [::1]:4314...` and then `Connection refused` (curl tried the IPv6 address for this computer, and nothing listens there), then `Trying 127.0.0.1:4314...` and `Established connection` (the IPv4 address worked). The reply is at the bottom."
+        command: curl.exe -v http://localhost:4314/whoami
+      - text: "Connection refused: a computer that's there, and a port nobody's listening on. Notice how fast it fails: a few milliseconds."
+        command: curl.exe http://localhost:4389/whoami
+      - text: "Connection timed out: an address where nothing answers at all. `--connect-timeout 5` tells curl to give up after 5 seconds instead of waiting much longer. Count along: it takes the full 5 seconds, then says `Connection timed out after 5000 milliseconds`. (If you're not connected to any network at all, you may get a different error straight away instead.)"
+        command: curl.exe --connect-timeout 5 http://10.255.255.1/
+      - text: "TCP: list the practice web servers that are listening, and save the list. Both say `Listen`, at address `127.0.0.1`. Web servers use TCP, so they show up here."
+        command: Get-NetTCPConnection -State Listen -LocalPort 4311,4314 > lab-ports.txt; Get-Content lab-ports.txt
+      - text: "UDP: list the UDP ports open on `127.0.0.1`. Look for port **53** (or 4315): that's Groundwork's practice DNS server, which you'll use next lesson. DNS uses UDP, so it's in this list and not the TCP one. There's no State column: UDP has no connections, so nothing to be in a state. The other numbers belong to other programs on your computer."
+        command: Get-NetUDPEndpoint -LocalAddress 127.0.0.1
+    checks:
+      - path: my-addresses.txt
+        contains: IPv4
+        hint: This is created by the `ipconfig > my-addresses.txt` step. Are you in the practice folder?
+      - path: lab-ports.txt
+        contains: "4314"
+        hint: This is created by the `Get-NetTCPConnection ... > lab-ports.txt` step. Is Groundwork's black window still open? The practice servers only run while it is.
 recall:
   - id: r1
     type: mcq
@@ -58,6 +94,46 @@ recall:
     prompt: What IP address does `localhost` usually mean?
     accept: ['127\.0\.0\.1', '::1']
     answerText: 127.0.0.1
+  - id: r5
+    type: mcq
+    prompt: 'ipconfig says your IPv4 address is 192.168.1.154. A "what is my IP" website says 203.0.113.45. Which is right?'
+    options:
+      - The website. ipconfig is out of date
+      - ipconfig. The website is wrong
+      - Both. 192.168.1.154 is your computer's private address inside your home, and 203.0.113.45 is your router's public address, which the website sees
+      - Neither. Addresses change every second
+    answer: 2
+    why: Your router shares its one public address with every device in the house. Websites only ever see the router's public address.
+  - id: r6
+    type: mcq
+    prompt: 'curl fails in 3 milliseconds with "Could not connect to server". Another attempt waits, then says "Connection timed out". Which one suggests a firewall?'
+    options:
+      - The fast one
+      - The one that timed out
+      - Neither, firewalls only block websites
+      - Both equally
+    answer: 1
+    why: A fast refusal means a computer answered "nothing listening here". A firewall usually drops packets silently, so nothing ever answers and the connection times out.
+  - id: r7
+    type: mcq
+    prompt: Why is there IPv6 as well as IPv4?
+    options:
+      - IPv6 is faster
+      - IPv4 has only about 4 billion addresses, not enough for every device, so IPv6 has vastly more
+      - IPv6 is only for phones
+      - IPv4 is for names and IPv6 is for numbers
+    answer: 1
+    why: Four numbers from 0 to 255 give 256 × 256 × 256 × 256, about 4.3 billion. IPv6's much longer addresses have room for far more than there will ever be devices.
+  - id: r8
+    type: self
+    prompt: 'In your own words: what are packets, and what does TCP do with them that UDP doesn''t?'
+    modelAnswer: Data is split into small chunks called packets, which travel separately and can get lost or arrive out of order. TCP sets up a connection first, numbers the packets, confirms they arrived, re-sends lost ones and puts them back in order. UDP just sends each one and doesn't check.
+  - id: r9
+    type: mcq
+    prompt: 'Which address can be reached by any computer on the internet?'
+    options: [127.0.0.1, 192.168.0.15, 10.0.0.8, 104.20.23.154]
+    answer: 3
+    why: 127.0.0.1 is this computer, and 192.168.x.x and 10.x.x.x are private. 104.20.23.154 is a public address, the kind real websites have.
 cards:
   - id: ip-vs-port
     front: What's the difference between an IP address and a port?
@@ -71,6 +147,24 @@ cards:
   - id: localhost
     front: What does `localhost` mean?
     back: This computer. It usually maps to the address 127.0.0.1.
+  - id: v4-v6
+    front: What do IPv4 and IPv6 addresses look like?
+    back: 'IPv4: four numbers from 0 to 255 with dots, like 192.168.1.154. IPv6: longer, with colons, like 2606:4700:10::6814:179a. `::` stands for a run of zeros.'
+  - id: private
+    front: Which IPv4 addresses are private?
+    back: 10.x.x.x, 192.168.x.x and 172.16.x.x to 172.31.x.x. They only mean something inside one network. 127.0.0.1 always means this computer.
+  - id: router
+    front: What does your router do with your requests?
+    back: It sends them out using its one public address, remembers who asked, and passes the replies back to the right device. Requests that arrive from outside unasked go nowhere.
+  - id: refused-timeout
+    front: Connection refused vs connection timed out?
+    back: 'Refused: fast. A computer answered, but nothing listens on that port. Timed out: slow. Nothing answered at all, so suspect the wrong address, a computer that''s off, or a firewall.'
+  - id: firewall
+    front: What is a firewall, and what does it usually make you see?
+    back: Something that blocks some network connections on purpose. It usually drops them silently, so you see a timeout rather than a refusal.
+  - id: packet
+    front: What is a packet?
+    back: A small chunk of data, usually at most about 1,500 bytes. Everything sent over a network is split into packets and put back together at the other end.
 testOut:
   - id: t1
     type: mcq
@@ -84,11 +178,25 @@ testOut:
     options: [TCP guarantees ordered delivery, UDP guarantees ordered delivery, Neither is used on the web, They are the same]
     answer: 0
     why: TCP retransmits what's lost and keeps things in order, at the cost of some delay.
+  - id: t3
+    type: mcq
+    prompt: You run a server on your laptop listening on 0.0.0.0. A friend at another house can't reach it. Why?
+    options:
+      - 0.0.0.0 is broken
+      - Your laptop has a private address, and your router doesn't pass unasked-for requests from the internet to it
+      - Servers only work on Mondays
+      - Your friend needs IPv6
+    answer: 1
+    why: The request reaches your router's public address and stops there. The router has no reason to send it to your laptop.
 docs:
   - title: "MDN: Port"
     url: https://developer.mozilla.org/en-US/docs/Glossary/Port
   - title: "MDN: IP address"
     url: https://developer.mozilla.org/en-US/docs/Glossary/IP_Address
+  - title: "MDN: TCP"
+    url: https://developer.mozilla.org/en-US/docs/Glossary/TCP
+  - title: "Microsoft: ipconfig"
+    url: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ipconfig
 videos:
   - id: g2fT-g9PX9o
     title: Network Ports Explained
@@ -99,70 +207,385 @@ videos:
 
 ## In this lesson
 
-- What an **IP address** is, and how to tell private ones from public ones.
-- Ports again, with the numbers you'll see most often.
-- The difference between "connection refused" and "connection timed out", and what each one tells you.
-- **TCP** and **UDP**: two ways data travels.
+- What an **IP address** is, how to see your own, and the two formats: **IPv4** and **IPv6**.
+- **Private** and **public** addresses, and what your **router** does with them.
+- The standard port numbers you'll see most often.
+- **Packets**, and the two ways they're sent: **TCP** and **UDP**.
+- The difference between "connection **refused**" and "connection **timed out**", and what a **firewall** has to do with it.
+- Two tasks: talk to two services on one computer, then look at your own addresses and cause both kinds of failure.
 
-You met ports and `127.0.0.1` in *Programs, processes and ports*. This lesson fills in the rest of the picture.
+In *The trip a web request takes*, stage 1 found an address and stage 2 connected to it. This lesson zooms into those two stages. You met ports and `127.0.0.1` in *Programs, processes and ports*, and you'll build on both.
 
 ## IP addresses find computers
 
-Every device on a network, whether it's a laptop, a phone, a server or a smart TV, has an **IP address**: a number other devices use to reach it, like a street address for a house. (IP stands for Internet Protocol.)
+Lesson 1 gave the short version: computers reach each other by number, not by name. Here's the fuller picture.
 
-Most look like four numbers from 0 to 255, separated by dots: `142.250.190.78`. That format is **IPv4**. There are only about 4 billion of them, which isn't enough for every device on Earth, so there's a newer, much longer format called **IPv6**, like `2607:f8b0:4009::200e`. They do the same job, and you'll see both.
+Every device on a network, whether it's a laptop, a phone, a server or a smart TV, has an **IP address**: the number other devices use to reach it. Like a street address for a house, it's what anything sent to that device is labelled with, so the network knows where to deliver it.
 
-A few are worth recognizing at a glance:
+Your computer has one right now. You can see it with the command **`ipconfig`** ("IP configuration"), which lists each network connection your computer has. Here's the Wi-Fi part of what it printed on one computer:
 
-| Address | What it means |
+```text
+Wireless LAN adapter Wi-Fi:
+
+   Connection-specific DNS Suffix  . :
+   IPv6 Address. . . . . . . . . . . : 2001:db8:a336:5800:9fec:c73d:2448:aeec
+   Temporary IPv6 Address. . . . . . : 2001:db8:a336:5800:b0ea:f35c:a4ac:5bd
+   Link-local IPv6 Address . . . . . : fe80::404e:39a4:bbe4:660d%11
+   IPv4 Address. . . . . . . . . . . : 192.168.1.154
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : fe80::6e15:dbff:fe1e:57ae%11
+                                       192.168.1.1
+```
+
+(We changed the start of the two long IPv6 addresses, because those can identify a real home. Everything else is as printed.)
+
+| Line | What it means |
 | --- | --- |
-| `127.0.0.1` | This computer, also known as `localhost`. Never leaves the machine. |
-| `192.168.x.x` or `10.x.x.x` | **Private.** Only meaningful inside one home or office network. |
-| Almost anything else | **Public**: reachable from across the internet. |
+| `Wireless LAN adapter Wi-Fi` | This section is about the Wi-Fi connection. An **adapter** is the part of the computer that connects to a network. You may also see Ethernet (a cable) and some that say "Media disconnected", meaning unused. |
+| `IPv4 Address ... 192.168.1.154` | This computer's address on this network, in the classic format. |
+| `IPv6 Address` lines | Its addresses in the newer, longer format. More on both formats next. |
+| `Subnet Mask` | Which addresses count as "this same network". You can ignore it for now. |
+| `Default Gateway ... 192.168.1.1` | The address of your **router**, the box your internet comes through. Anything not on this network gets sent there. More on routers below. |
+
+In the task, you'll run `ipconfig` on your own computer and find these two lines: your address and your router's.
+
+<details>
+<summary>Quick check: does every device in your house have the same IP address?</summary>
+
+No. On your home network, each device has its own address, like 192.168.1.154 for one laptop and 192.168.1.160 for a phone. They do share one address **out on the internet**, though: the router's. That's coming up.
+</details>
+
+## IPv4 and IPv6: two formats
+
+### IPv4
+
+Most addresses you'll see look like `192.168.1.154`: four numbers from 0 to 255, separated by dots. That format is **IPv4** (IP version 4), from the early 1980s.
+
+Each of the four numbers fits in one byte, which is why they stop at 255. So there are 256 × 256 × 256 × 256 possible addresses: about 4.3 billion. That sounded like plenty in 1981. Today there are far more phones, laptops, servers and smart devices than that. IPv4 addresses ran out years ago, and the internet has been stretching them ever since (you'll see how, under routers).
+
+### IPv6
+
+The long-term fix is **IPv6**, a newer format with addresses so long that the world will never run out. An IPv6 address is eight groups of up to four characters, separated by colons. The characters are the digits 0 to 9 and the letters a to f (a way of writing numbers called hexadecimal). For example:
+
+```text
+2606:4700:10::6814:179a
+```
+
+`::` is a shortcut: it stands for "a run of groups that are all zero", so addresses don't have to spell out the zeros. The shortest IPv6 address of all is `::1`, which means "this computer", exactly like `127.0.0.1` does in IPv4.
+
+They do the same job, and most computers today have both. When curl or a browser looks up a name, it often gets both kinds of address back (lesson 1's `Resolve-DnsName example.com` showed `A` rows for IPv4 and `AAAA` rows for IPv6), and it tries them.
+
+### Seeing both in action
+
+You'll see this in the task. `localhost` means both `::1` and `127.0.0.1`, and curl's `-v` (verbose) option makes it describe each thing it does. This is the start of what it printed for `curl.exe -v http://localhost:4314/whoami`:
+
+```text
+* Host localhost:4314 was resolved.
+* IPv6: ::1
+* IPv4: 127.0.0.1
+*   Trying [::1]:4314...
+* connect to ::1 port 4314 from :: port 55329 failed: Connection refused
+*   Trying 127.0.0.1:4314...
+* Established connection to localhost (127.0.0.1 port 4314) from 127.0.0.1 port 55330
+```
+
+- `was resolved`, then `IPv6: ::1` and `IPv4: 127.0.0.1`: stage 1. The name `localhost` stands for one address of each kind.
+- `Trying [::1]:4314...`: curl tries the IPv6 one first. (In web addresses, IPv6 addresses go in square brackets, so their colons don't get mixed up with the colon before the port.)
+- `failed: Connection refused`: the practice server only listens on `127.0.0.1`, the IPv4 address, so nothing answers at `::1`. (Refused is explained properly below.)
+- `Trying 127.0.0.1:4314...` then `Established connection`: curl falls back to the IPv4 address, and that works.
+
+This happens all the time without you noticing, and it only costs a moment.
+
+<details>
+<summary>Quick check: is `fe80::404e:39a4:bbe4:660d` an IPv4 or an IPv6 address?</summary>
+
+IPv6. It has colons and letters, and a `::`. IPv4 addresses are always four plain numbers with dots.
+</details>
+
+## Private and public addresses
+
+### The problem: not enough addresses
+
+If every device in the world needed its own IPv4 address, they'd have run out long ago. The trick that saved IPv4: most devices don't get a worldwide address at all.
+
+Some ranges of addresses are set aside as **private**. They only mean something inside one network, like one home or one office, and they're never used out on the internet. Millions of homes all use the same private addresses, and that's fine, because they never meet.
+
+| Address | What it is |
+| --- | --- |
+| `127.0.0.1` (and `::1`) | This computer, also known as `localhost`. It never leaves the machine. |
+| `192.168.x.x` | **Private.** Most home networks use these. |
+| `10.x.x.x` | **Private.** Common in offices. |
+| `172.16.x.x` to `172.31.x.x` | **Private.** Less common, but you'll see them. |
+| Almost anything else | **Public**: one particular device on the internet, reachable from anywhere. |
+
+(`x` means any number from 0 to 255.)
+
+So the `192.168.1.154` above is private. Thousands of other laptops have exactly that address right now, each in a different home. A real website's server, like `104.20.23.154` from lesson 1, has a public address: there's only one of it in the world, so anyone can reach it.
+
+<details>
+<summary>Quick check: a colleague says "my server is at 10.0.0.8, connect to it". You're at home. Will it work?</summary>
+
+No, not from your home. 10.x.x.x is private: it only means something inside your colleague's network. From your home, 10.0.0.8 is either nothing, or some other device on **your** network.
+</details>
+
+## Routers: one public address for the whole house
+
+### What the router does
+
+If your laptop's address is private, how does it talk to public websites? Through your **router**: the box that connects your home network to the internet (often the same box as your Wi-Fi). It has two sides:
+
+- Inside, it has a private address, like `192.168.1.1`. That's the **Default Gateway** in `ipconfig`.
+- Outside, your internet provider gives it **one public address**. Say it's `203.0.113.45` (that's a made-up example).
+
+Every device in your house shares that one public address. Here's a request from your laptop, step by step:
+
+1. Your laptop (`192.168.1.154`) sends a request to `104.20.23.154`. That address isn't on the home network, so it goes to the default gateway: the router.
+2. The router swaps the sender address for its own public one, `203.0.113.45`, and makes a note: "this conversation belongs to 192.168.1.154".
+3. The website sees a request from `203.0.113.45`, and replies to that address.
+4. The reply arrives at the router. It checks its notes, sees the conversation belongs to your laptop, and passes it in.
+
+This swapping is called **NAT**, Network Address Translation. You don't need to set it up: every home router does it.
+
+That's why websites that say "what is my IP address?" show a different number from `ipconfig`. They see the router's public address, because that's the only one that leaves your house.
 
 ### Why your laptop can't be reached from outside
 
-Your laptop probably has a private address like `192.168.1.23`, given to it by your home's **router** (the box your internet comes through). The router has one **public** address, and shares it for every device in the house. Requests from your devices go out through it, and replies come back through it.
+Now imagine a request arriving from the internet that nobody inside asked for. It reaches the router's public address and stops. The router has no note saying which device it's for, so it doesn't pass it on.
 
-But a request arriving **from** the internet only reaches the router. The router doesn't know which device inside it's for, so it doesn't pass it on. That's why a server on your laptop can't normally be reached from outside, even if it listens on `0.0.0.0`. It's also part of what keeps home devices safe.
+That's why a server on your laptop can't normally be reached from another house, even if it listens on `0.0.0.0` (which you learned in *Programs, processes and ports* means "accept connections from other computers on this network"). Other devices in **your** house could reach it. The internet can't. It's also part of what keeps home devices safe.
+
+Real servers, the ones websites run on, are set up the other way round: they have a public address of their own, so anyone can reach them.
+
+(IPv6 has so many addresses that devices often get a public one each, like the `IPv6 Address` lines in `ipconfig`. Your router still blocks unasked-for requests from outside, using a firewall, which is coming up.)
 
 <details>
-<summary>Quick check: is `192.168.0.15` public or private?</summary>
+<summary>Quick check: a website you visit logs your IP address. Which address does it see: your laptop's 192.168.x.x one, or another?</summary>
 
-Private. Addresses starting 192.168 only mean something inside one local network.
+Another one: your router's public address. The private 192.168 address never leaves your home network. The router swapped it for its own public address on the way out.
 </details>
 
 ## Ports find programs
 
-You know this part: each server program **listens** on a numbered **port**, and the IP address gets a request to the building while the port is the apartment number. Some ports are traditionally used for particular jobs:
+You know this part from *Programs, processes and ports*: each server program **listens** on a numbered **port**. The IP address gets a request to the building, and the port is the apartment number inside it.
+
+The first task shows it. Groundwork runs two practice web services on your computer, at the same address, `localhost`, on different ports:
+
+```powershell
+curl.exe http://localhost:4311/whoami
+curl.exe http://localhost:4314/whoami
+```
+
+They print different replies, from different programs:
+
+```text
+You reached the WEBSITE service, listening on port 4311.
+You reached the API service, listening on port 4314.
+```
+
+### The standard ports
+
+Some ports are traditionally used for particular jobs, so everyone knows where to knock:
 
 | Port | Usually |
 | --- | --- |
 | 80 | HTTP (unencrypted web) |
 | 443 | HTTPS (encrypted web) |
-| 22 | SSH (logging in to a server's terminal) |
+| 22 | SSH (logging in to a server's terminal, from far away) |
+| 53 | DNS (looking up names, next lesson) |
 | 5432 | PostgreSQL, a popular database |
 
-So `https://example.com` really means `https://example.com:443`. The browser fills in the port when it's the standard one. Developers constantly run things on other ports, like `http://localhost:3000` or Vite's `5173`.
+These are conventions, not laws. Any program can listen on any free port. But a web server that wants visitors to find it without typing a number uses 443 (or 80).
 
-## Refused or timed out?
+That's why you rarely see port numbers on real websites. `https://example.com` really means `https://example.com:443`: the browser fills in the standard port for `https`, and `80` for `http`. You only see a number when it's **not** the standard one, like `http://localhost:4314`, or Vite's `5173`.
 
-When a connection fails, the exact words are a clue:
+Mixing them up gives confusing failures. `http://example.com:443` asks for plain HTTP on the HTTPS port, and the server, expecting encryption, can't make sense of it. If an address with an unusual port fails, check the scheme (`http` or `https`) matches the port.
 
-- **Connection refused**: the computer at that address answered, saying "nothing is listening on that port". The machine is reachable, but the service is down or on a different port. You saw this as ECONNREFUSED in the Node lesson.
-- **Connection timed out**: nothing answered at all, and eventually the request gave up. Suspect the wrong address, a computer that's off, or a **firewall**: a program or device that blocks some connections on purpose.
+<details>
+<summary>Quick check: `https://shop.example` and `https://shop.example:443`. Same place, or different?</summary>
 
-You'll see a refused connection for yourself in the task.
+The same. 443 is the standard port for HTTPS, so the browser uses it whenever you don't give one.
+</details>
 
-## TCP and UDP: two ways to send
+## Packets: how data actually travels
 
-Data doesn't travel as one big lump. It's split into small chunks called **packets**, each sent separately and put back together at the other end. Two sets of rules handle most of them:
+### The problem: big things, shared wires
 
-- **TCP** is like a phone call. It sets up a connection first, confirms that everything arrives, re-sends whatever gets lost, and keeps it all in the right order. The web, email and file transfers use it.
-- **UDP** is like posting postcards. It just sends, with no connection and no guarantee. It's faster, and fine when a lost packet doesn't matter much. Video calls and DNS lookups use it.
+A web page might be a few hundred thousand characters. A photo might be several million. If one computer sent a huge file as one lump, it would hog the wire, and if anything went wrong halfway, the whole lump would be lost.
+
+So data never travels as one lump. It's split into small chunks called **packets**, usually at most about 1,500 bytes each. Each packet is labelled with where it's from and where it's going (IP addresses), and travels on its own. At the other end, they're put back together. A 3 MB photo is about 2,000 packets.
+
+Along the way, packets pass from router to router across the internet. Each router looks at the destination address and passes the packet one hop closer. Packets from the same file can take different routes, arrive out of order, or get lost if a router somewhere is too busy.
+
+### Seeing packets
+
+You can't see your web requests' packets without special tools. But the **`ping`** command sends a few tiny test packets to an address and counts the replies. It's the simplest "is anything there?" test. This is real output from the task's command, `ping -n 4 127.0.0.1` (`-n 4` means "send 4"):
+
+```text
+Pinging 127.0.0.1 with 32 bytes of data:
+Reply from 127.0.0.1: bytes=32 time<1ms TTL=128
+Reply from 127.0.0.1: bytes=32 time<1ms TTL=128
+Reply from 127.0.0.1: bytes=32 time<1ms TTL=128
+Reply from 127.0.0.1: bytes=32 time<1ms TTL=128
+
+Ping statistics for 127.0.0.1:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 0ms, Average = 0ms
+```
+
+- `with 32 bytes of data`: each test packet carries 32 bytes. Tiny.
+- `Reply from 127.0.0.1 ... time<1ms`: one line per reply, and how long the round trip took: under a millisecond, because it never left the computer.
+- `Packets: Sent = 4, Received = 4, Lost = 0`: all four came back. On a bad Wi-Fi connection, you'd see some lost.
+- `TTL=128`: you can ignore it for now.
+
+Ping your router (the Default Gateway from `ipconfig`) and the times will be a few milliseconds. Ping a server on another continent and they'll be closer to 100. Many servers ignore pings on purpose, though, so no reply doesn't always mean nothing is there.
+
+<details>
+<summary>Quick check: you download a 3 MB photo. How many separate pieces travelled to your computer?</summary>
+
+About two thousand packets, each up to about 1,500 bytes, put back together by your computer into the one photo.
+</details>
+
+## TCP: the reliable way
+
+### The problem: packets get lost
+
+If packets can get lost or arrive out of order, how does a web page arrive complete and in the right order? A web page with a missing chunk in the middle would be broken.
+
+**TCP**, the Transmission Control Protocol, is the set of rules that fixes this. It's like a phone call:
+
+1. **It sets up a connection first.** Your computer sends "can we talk?", the server answers "yes", and your computer confirms. Only then does any data flow. This is called the **handshake**.
+2. **It numbers every packet**, so the other end can put them back in order.
+3. **The receiver confirms what arrived.** If something wasn't confirmed, the sender sends it again.
+4. **It closes the connection** when both sides are done.
+
+All that checking costs a little time, but nothing goes missing. The web, email and file transfers all use TCP. HTTP always travels over a TCP connection (with one newer exception you'll meet much later).
+
+### Seeing TCP
+
+You've already seen TCP connections, without the name:
+
+- In curl's `-v` output above, `Established connection to localhost (127.0.0.1 port 4314) from 127.0.0.1 port 55330` is the handshake finishing. Notice that **your** side has a port too, 55330. Your computer picks a spare one for each connection, so replies know where to go.
+- In *Programs, processes and ports*, you used `Get-NetTCPConnection` to find which program was listening on a port. The **TCP** in its name is this TCP. In the task, you'll list the two practice web servers:
+
+```text
+LocalAddress    LocalPort RemoteAddress    RemotePort State       AppliedSetting
+------------    --------- -------------    ---------- -----       --------------
+127.0.0.1       4314      0.0.0.0          0          Listen
+127.0.0.1       4311      0.0.0.0          0          Listen
+```
+
+`Listen` means each one is waiting for the first step of a handshake. `127.0.0.1` means they only accept connections from this computer.
+
+<details>
+<summary>Quick check: why does a web page use TCP rather than just firing off packets?</summary>
+
+Because every part of a page has to arrive, in order. TCP confirms each packet arrived, re-sends lost ones, and puts them back in order. Without that, pages would arrive with holes in them.
+</details>
+
+## UDP: the fast way
+
+### The problem: sometimes waiting is worse
+
+TCP's checking has a cost: when a packet is lost, everything waits until it's sent again. For a web page, waiting a moment is better than a hole. For a video call, it isn't. A bit of audio from half a second ago is useless once it finally arrives, and waiting for it makes the call freeze and stutter.
+
+**UDP**, the User Datagram Protocol, is the other set of rules. It's like posting postcards: no connection, no handshake, no confirmation, no re-sending. Each packet is just sent, and hopefully arrives. It's faster and simpler, and fine when a lost packet doesn't matter much, or when the program can just ask again.
+
+- **Video and voice calls, and online games** use it, because late data is worthless.
+- **DNS lookups** use it, because a question like "what's the address of example.com?" fits in one small packet, and so does the answer. Setting up a TCP connection first would take longer than the whole lookup. If the answer doesn't come, the computer simply asks again.
+
+### Seeing UDP
+
+Groundwork's practice DNS server, which you'll use next lesson, uses UDP. In the task, `Get-NetUDPEndpoint -LocalAddress 127.0.0.1` lists the UDP ports open on this computer's own address. This was the output on one computer (yours will have different numbers too, belonging to other programs):
+
+```text
+LocalAddress                             LocalPort
+------------                             ---------
+127.0.0.1                                56560
+127.0.0.1                                56497
+127.0.0.1                                53
+127.0.0.1                                1900
+```
+
+Port **53**, the standard DNS port, is the practice DNS server. (If something else on your computer already had port 53, it uses 4315 instead.) Notice what's missing compared with the TCP list: there's no State column, no `Listen`. UDP has no connections, so there's nothing to be in a state. A UDP program just waits for packets to arrive.
+
+<details>
+<summary>Quick check: a DNS answer gets lost on the way. What happens, given that DNS uses UDP?</summary>
+
+Nothing tells your computer it was lost. It just notices no answer came back within a moment, and asks again. That's quicker than TCP's connection setup would have been in the first place.
+</details>
+
+## When connecting fails: refused or timed out?
+
+Stage 2 of the trip, connecting, fails in two very different ways. The exact words are a clue, so it's worth knowing both by sight.
+
+### Connection refused
+
+This is what you get when you try a port where nothing is listening, as in the task:
+
+```text
+curl: (7) Failed to connect to localhost:4389 after 0 ms: Could not connect to server
+```
+
+Here's what happened underneath. Your computer started a TCP handshake: "can we talk, on port 4389?". The computer at that address **was there**, and answered straight away: "no, nothing is listening on that port". That answer is called a **refusal**.
+
+- It's **fast**: `after 0 ms`. A computer replied immediately.
+- It tells you the **address is right and the computer is up**. The problem is the program: it isn't running, it crashed, or it's on a different port.
+- The same thing has other names in other tools. In a browser: "localhost refused to connect" with `ERR_CONNECTION_REFUSED`. In Node, as you saw in *JavaScript outside the browser*: `ECONNREFUSED`. And you saw it inside curl's `-v` output above, for `::1`.
+
+### Connection timed out
+
+This is what you get from the task's other command, aimed at an address where nothing answers:
+
+```text
+curl: (28) Connection timed out after 5000 milliseconds
+```
+
+This time, your computer sent "can we talk?" and **nothing came back at all**. No yes, no no. Your computer can't tell the difference between "the reply is slow" and "there will never be a reply", so it waits, tries again, and eventually gives up. That's a **timeout**.
+
+- It's **slow**: here exactly 5,000 milliseconds, because the command told curl to give up after 5 seconds. Without that, it waits about 20 seconds on Windows, and a browser can wait longer.
+- It tells you **nothing answered**. Suspect the wrong address, a computer that's switched off or unplugged, or a **firewall** quietly blocking the way.
+- In a browser: "took too long to respond" with `ERR_CONNECTION_TIMED_OUT`. `ping` shows `Request timed out.` for each packet, and `Lost = 4 (100% loss)`.
+
+| | Refused | Timed out |
+| --- | --- | --- |
+| How fast it fails | Instantly | After many seconds |
+| Did anything answer? | Yes: the computer said "nothing here" | No |
+| Most likely cause | The program isn't running, or wrong port | Wrong address, computer off, or a firewall |
+| What to check | Is the server program running? Right port? | Right address? Is the computer up? Firewall rules? |
+
+<details>
+<summary>Quick check: a client's website gives `ERR_CONNECTION_REFUSED`. Is their server computer switched off?</summary>
+
+Probably not. "Refused" means something at that address answered. The computer is up, but the web server program on it isn't listening: it has probably stopped or crashed. Check that first.
+</details>
+
+## Firewalls: blocking on purpose
+
+### The problem
+
+A computer runs lots of programs, and some of them listen on ports. A server might run a website on 443, a remote-login service on 22, and a database on 5432. The website should be reachable by everyone. The database should never be reachable from the internet at all: anyone who got in could read every customer's data.
+
+A **firewall** is something that blocks some network connections on purpose, by rules like "allow port 443 from anywhere, allow port 22 only from the office, block everything else". It sits between the network and the programs, and checks each incoming packet against its rules before letting it through.
+
+### Where you'll meet them
+
+- **On your computer.** Windows has one built in, Windows Defender Firewall. The first time a program tries to listen for connections from other computers, Windows may pop up a box saying "Windows Defender Firewall has blocked some features of this app", asking whether to allow it. That's the firewall asking for a rule.
+- **In your router.** It blocks unasked-for connections from the internet, as you saw above.
+- **On real servers.** Cloud providers have firewall settings for each server, usually called security groups or firewall rules. A very common cause of "I deployed it but can't reach it" is a firewall rule that doesn't allow the port.
+
+### What a firewall makes you see
+
+Most firewalls **drop** blocked packets silently: no reply at all, so whoever's knocking can't even tell anything is there. So a firewall usually shows up as a **timeout**, not a refusal. That's the most useful thing to remember: refused means "the computer's there, the program isn't". Timed out often means "something is in the way".
+
+<details>
+<summary>Quick check: you start a server on a cloud computer, listening on port 8080. From your laptop, the connection times out. What's the first thing to check?</summary>
+
+The firewall rules for that server. A timeout means nothing answered, which is exactly what a firewall that doesn't allow port 8080 looks like. If the program had simply not been running, you'd more likely get a fast refusal.
+</details>
 
 <ConsultantNote>
-"Connection refused" and "connection timed out" are clues worth asking for by name. **Refused** means the computer answered but nothing is listening on that port, so the service is probably down. **Timed out** means nothing answered at all, so suspect a firewall or the wrong address.
+"Connection refused" and "connection timed out" are clues worth asking for by name. **Refused** means the computer answered but nothing is listening on that port, so the service is probably down. **Timed out** means nothing answered at all, so suspect a firewall or the wrong address. Asking a client "does it fail instantly, or after a long wait?" often tells you which, even when they didn't read the error.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -170,11 +593,20 @@ Data doesn't travel as one big lump. It's split into small chunks called **packe
 | Word | Meaning |
 | --- | --- |
 | **IP address** | The number a device on a network is reached at |
-| **IPv4 / IPv6** | The older dotted format, and the newer, longer one |
-| **Private / public address** | Only meaningful inside one network / reachable from the internet |
-| **Router** | The box that connects a home or office network to the internet |
-| **Connection refused** | The computer answered, but nothing listens on that port |
-| **Timed out** | Nothing answered at all |
-| **Firewall** | Something that blocks some connections on purpose |
-| **Packet** | A small chunk of data sent over a network |
-| **TCP / UDP** | Reliable, ordered delivery / fast, no guarantees |
+| **`ipconfig`** | Shows your computer's network connections and addresses |
+| **Adapter** | The part of a computer that connects to a network, like Wi-Fi or Ethernet |
+| **IPv4** | The older format: four numbers from 0 to 255, like 192.168.1.154. About 4.3 billion exist. |
+| **IPv6** | The newer, longer format with colons, like `2606:4700:10::6814:179a`. `::1` is this computer. |
+| **Private address** | 192.168.x.x, 10.x.x.x and 172.16 to 31.x.x: only meaningful inside one network |
+| **Public address** | An address that's unique on the whole internet and reachable from anywhere |
+| **Router** | The box that connects a home or office network to the internet. Your Default Gateway. |
+| **NAT** | The router swapping private addresses for its one public address, and back |
+| **Standard ports** | 80 for HTTP, 443 for HTTPS, 22 for SSH, 53 for DNS |
+| **Packet** | A small chunk of data, at most about 1,500 bytes, sent over a network on its own |
+| **`ping`** | Sends small test packets to an address and counts the replies |
+| **TCP** | Reliable, ordered delivery over a connection, like a phone call. The web uses it. |
+| **Handshake** | TCP's "can we talk?", "yes", "OK" before any data flows |
+| **UDP** | Fast delivery with no connection and no guarantees, like postcards. DNS and calls use it. |
+| **Connection refused** | Fast failure: the computer answered, but nothing listens on that port |
+| **Timed out** | Slow failure: nothing answered at all |
+| **Firewall** | Something that blocks some connections on purpose, usually by silently dropping them |

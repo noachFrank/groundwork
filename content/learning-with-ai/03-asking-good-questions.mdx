@@ -3,8 +3,8 @@ id: asking-good-questions
 title: Asking questions that get good answers
 order: 3
 topic: learning-with-ai
-minutes: 45
-summary: What to include when you ask AI or a person for help, and what you must never paste in, especially when the work belongs to a client.
+minutes: 70
+summary: How to read an error message, what to include when you ask AI or a person for help, how to cut a problem down to a minimal example, and what you must never paste in, especially when the work belongs to a client.
 connectivity: offline
 prerequisites:
   - id: when-ai-is-wrong
@@ -13,7 +13,7 @@ prerequisites:
   - id: ai-as-a-tutor
     need: helpful
     why: The tutor routine, which good questions make work.
-revision: 2
+revision: 3
 teaches: [error-message, good-question, minimal-example, secret, api-key, placeholder, private-data, rubber-duck]
 uses: [ai-assistant, prompt, script, code]
 predict:
@@ -35,7 +35,7 @@ tasks:
     prompt: |
       A learner sends this: "my python thing doesnt work pls fix"
 
-      Here's what's actually going on. They're on Windows 11. They wrote a script called `totals.py` that should add up the prices in a list. When they type `python totals.py` in PowerShell, they get: `'python' is not recognized as an internal or external command`. They installed Python yesterday from python.org. They've already tried restarting PowerShell.
+      Here's what's actually going on. They're on Windows 11. They wrote a script called `totals.py` that should add up the prices in a list. When they type `python totals.py` in PowerShell, they get: `python : The term 'python' is not recognized as the name of a cmdlet, function, script file, or operable program.` They installed Python yesterday from python.org. They've already tried restarting PowerShell.
 
       Write the message they should have sent.
     rubric:
@@ -48,7 +48,7 @@ tasks:
       I'm on Windows 11 and I'm trying to run a small Python script (`totals.py`) from PowerShell. I installed Python yesterday from python.org.
 
       When I type `python totals.py`, I get:
-      'python' is not recognized as an internal or external command
+      python : The term 'python' is not recognized as the name of a cmdlet, function, script file, or operable program.
 
       I've already tried closing and reopening PowerShell. What could cause this, and how can I check?
     gradingPrompt: |
@@ -56,6 +56,35 @@ tasks:
 
       My rewrite:
       {{ANSWER}}
+  - id: spot-the-leak
+    type: flaw
+    title: Spot the leak
+    language: text
+    instructions: |
+      A freelancer is about to paste this request for help into an AI assistant. It's a good question in most ways: it has the goal, the exact error, what they tried and their setup. But something in it should never leave their computer. Find a line that must be changed before it's sent.
+    code: |
+      Hi! I'm on Windows 11, using Python 3.13, working for a dental clinic.
+      My script send_reminder.py should text patients a reminder the day before.
+      When I run it, I get this error: 401 Unauthorized
+      Here's the line that connects to the text-message service:
+      client = SmsClient(api_key="sk_live_7Hq2LmX9pR4vT8nB3wZ6")
+      It was testing with this patient: Maria Lopez, 07700 900123, root canal.
+      I've already checked the phone number format. What does 401 mean?
+    flawLines: [5, 6]
+    lineNotes:
+      "1": Setup details like this are exactly what a helper needs. Nothing private here.
+      "2": The goal, in one sentence. Good.
+      "3": The exact error, copied. Good. Error messages almost never contain secrets.
+      "4": This just introduces the next line.
+      "7": What they've tried, and a clear question. Good.
+    explanation: |
+      Two lines should never be sent as they are.
+
+      **Line 5 contains a real API key.** `sk_live_...` is the key the clinic's account uses to prove who it is to the text-message service. Anyone who sees it can send messages as the clinic, on the clinic's bill. Replace it with a placeholder in the copy you paste: `api_key="YOUR_API_KEY_HERE"`. The helper can still see how the line is written, which is what matters for a 401 error.
+
+      **Line 6 contains private data**: a real patient's name, phone number and treatment. It isn't needed to answer the question at all. If an example is useful, invent one in the same format: `Test Person, 07700 900000, check-up`.
+
+      Everything else stays. A good question without the secrets is just as good a question.
   - id: client-data
     type: case
     title: The client's spreadsheet
@@ -103,6 +132,50 @@ recall:
     type: self
     prompt: List the four things a good request for help includes.
     modelAnswer: What I'm trying to do (the goal), the exact error or what happens instead, what I've already tried, and the setup that matters (operating system, versions, how things were installed). Plus a small piece of code or data that shows the problem, with anything private removed.
+  - id: r4
+    type: mcq
+    prompt: Your 300-line script crashes. What's a minimal example?
+    options:
+      - The whole 300 lines, so nothing is missing
+      - A one-sentence description of the script
+      - The fewest lines, and the least data, that still cause the same error
+      - The first ten lines of the script
+    answer: 2
+    why: You cut the problem down, checking it still fails each time, until nothing more can go. It's easy to help with, keeps private details out, and often shows you the cause.
+  - id: r5
+    type: mcq
+    prompt: Why does rubber duck debugging work, even though the duck says nothing?
+    options:
+      - Ducks are lucky
+      - Explaining each step out loud forces you to check what really happens, instead of what you assumed
+      - It gives your computer time to cool down
+      - It doesn't. It's a joke
+    answer: 1
+    why: In your head you skip over the parts you think you know. Saying every step out loud makes you notice the one that doesn't match.
+  - id: r6
+    type: mcq
+    prompt: Why replace a password with a placeholder, instead of just deleting that line before you share the code?
+    options:
+      - Deleting lines is against the rules
+      - The helper can still see how and where the password is used, which may be where the problem is
+      - Placeholders make the code run faster
+      - So the AI can guess the real password
+    answer: 1
+    why: The line's shape often matters. A placeholder keeps it, and hides only the secret part.
+  - id: r7
+    type: self
+    prompt: A spreadsheet of real customers is causing an error. How do you get help without sharing their details?
+    modelAnswer: Make a few rows of made-up data in exactly the same format, with the same columns, the same kind of dates and phone numbers, and the same oddities, check it still causes the error, and share that instead.
+  - id: r8
+    type: mcq
+    prompt: 'In the error `AttributeError: ''str'' object has no attribute ''initials''` after a line saying `File "tidy.py", line 5`, what does `line 5` tell you?'
+    options:
+      - The error happened five times
+      - Where to look. The problem was found on line 5 of tidy.py
+      - It's the fifth error today
+      - Nothing useful
+    answer: 1
+    why: Error messages usually say what went wrong and where. The "where" is the place to start looking.
 cards:
   - id: good-question
     front: What goes into a good request for help?
@@ -113,6 +186,18 @@ cards:
   - id: fake-data
     front: How do you get help with a problem in private data?
     back: Make a few rows of made-up data in the same format. It usually shows the problem just as well.
+  - id: error-message
+    front: How do you read an error message?
+    back: Find the line that says what went wrong (in Python, the last line) and the part that says where (a file and line number). Copy the whole thing when asking for help.
+  - id: minimal-example
+    front: How do you make a minimal example?
+    back: Copy the problem, then keep removing code and data, checking each time that it still fails, until nothing more can go.
+  - id: rubber-duck
+    front: What is rubber duck debugging?
+    back: Explaining your problem out loud, step by step, as if to someone who knows nothing. Halfway through, you often spot the answer yourself.
+  - id: api-key
+    front: What is an API key, and why does leaking one cost money?
+    back: A password a program uses to prove who it is to a service, such as a payment or text-message company. Anyone who has it can use the service as you, on your bill.
 testOut:
   - id: t1
     type: mcq
@@ -138,53 +223,117 @@ docs:
     url: https://stackoverflow.com/help/how-to-ask
   - title: "Stack Overflow: How to create a minimal, reproducible example"
     url: https://stackoverflow.com/help/minimal-reproducible-example
+  - title: "GitHub Docs: Keeping your API credentials secure"
+    url: https://docs.github.com/en/rest/authentication/keeping-your-api-credentials-secure
 videos: []
 ---
 
 ## In this lesson
 
 - Why the quality of an answer depends on the question.
+- What an **error message** is, how to read one, and why you copy it exactly.
 - The four things every request for help should include.
-- What an **error message** is, and why you copy it exactly.
-- What you must **never** paste into an AI, especially when the work belongs to a client.
+- How to cut a problem down to a **minimal example**, and why explaining it to a rubber duck works.
+- What you must **never** paste into an AI: **secrets** like passwords and **API keys**, and **private data** about real people. And what to paste instead.
 
 ## The answer can only be as good as the question
 
-Whoever you ask, whether it's an AI, a colleague or a forum, they can't see your screen. All they know is what you tell them. A vague question gets a guess. A clear question usually gets the answer.
+Whoever you ask, whether it's an AI, a colleague or a forum, they can't see your screen. In the first lesson you saw that a prompt is all an AI has to go on. People are the same: all they know is what you tell them. A vague question gets a guess. A clear question usually gets the answer.
 
 Compare these two:
 
 > my thing doesnt work pls fix
 
-> I'm on Windows 11, following lesson 3 of a course. I'm trying to run a script called `totals.py`. When I run it I get this error: `'python' is not recognized as an internal or external command`. I already tried closing and reopening the window. What could cause this?
+> I'm on Windows 11, following lesson 3 of a course. I'm trying to run a script called `totals.py` in PowerShell. When I run it I get this error: `python : The term 'python' is not recognized as the name of a cmdlet, function, script file, or operable program.` I already tried closing and reopening the window. What could cause this?
 
-The second one takes a minute longer to write, and gets a useful answer on the first try.
+The second one takes a minute longer to write, and gets a useful answer on the first try. The rest of this lesson takes it apart.
 
 ## Error messages
 
-When a program can't do what you asked, it usually tells you why with an **error message**: a few lines of text describing what went wrong. Often it appears in red. For example:
+### What they are
+
+When a program can't do what you asked, it usually tells you why with an **error message**: a few lines of text describing what went wrong. Often it appears in red. You saw two in the earlier lessons: Python's "'(' was never closed", and the `initials` mistake.
+
+Error messages can look scary, because they're written partly for the computer's makers. But they're one of the most helpful things a computer gives you. They usually say **what** went wrong, and often **where**.
+
+### Reading one: PowerShell
+
+Here's what you get in PowerShell, the black window Windows uses for typing commands, when you type `python totals.py` and Windows can't find Python. This was copied from really running it:
+
+```text
+python : The term 'python' is not recognized as the name of a cmdlet, function, script file, or operable program.
+Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:1 char:1
++ python totals.py
++ ~~~~~~
+    + CategoryInfo          : ObjectNotFound: (python:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+```
+
+Taking it apart:
+
+| Part | What it tells you |
+| --- | --- |
+| `python : The term 'python' is not recognized...` | **What** went wrong: Windows couldn't find anything called `python` to run |
+| `Check the spelling of the name...` | A suggestion. Worth doing: a typo causes this too. |
+| `At line:1 char:1` and the `~~~~~~` | **Where**: the first word of what you typed. The squiggles sit under the part it didn't understand. |
+| `CategoryInfo`, `FullyQualifiedErrorId` | Details for experts. `CommandNotFoundException` is a name helpers can search for. |
+
+You'll learn why "not recognized" happens, and how to fix it, in the *Environment variables and PATH* lesson. For now, notice that you could already read the important part.
+
+### Reading one: Python
+
+Python's error messages are called **tracebacks**. Here's one, from a three-line script that adds up some prices (copied from really running it; the folder name is shortened):
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\Groundwork-Practice\totals.py", line 2, in <module>
+    total = sum(prices)
+TypeError: unsupported operand type(s) for +: 'float' and 'str'
+```
+
+With Python, **read the last line first**. It says what went wrong: `TypeError`, then a description. Here, Python tried to add (`+`) a number (`float`) to a piece of text (`str`), and can't. Then look up for **where**: `File "...totals.py", line 2`, with that line printed underneath.
+
+### Why you copy it exactly
+
+When you ask for help, always include the error message **copied and pasted exactly**, all of it, not retyped from memory or summarized as "it said something about python".
+
+Here's why. When you type `python totals.py` in Windows' older black window, called Command Prompt, the same problem gives a different message, also copied from really running it:
 
 ```text
 'python' is not recognized as an internal or external command,
 operable program or batch file.
 ```
 
-Error messages can look scary, but they're one of the most helpful things a computer gives you. They usually say **what** went wrong, and often **where**. In this course you'll learn to read lots of them.
-
-When you ask for help, always include the error message **copied and pasted exactly**, not retyped from memory or summarized as "it said something about python". One changed word can point someone in completely the wrong direction.
+Same cause, different words. If you summarize either one as "it says python isn't recognized", your helper can't tell which window you were using, and can't search for the exact words other people have already asked about. Every word in an error is a clue. Retyping loses some, and summarizing loses most.
 
 <Callout title="How to copy text from a window">
 Select the text with your mouse, then press **Ctrl+C** to copy and **Ctrl+V** to paste. In some black terminal windows, selecting text and pressing **Enter**, or right-clicking, copies it. If you truly can't copy it, a clear photo or screenshot is the next best thing.
 </Callout>
 
+<details>
+<summary>Quick check: a Python error is twenty lines long. Which line do you read first?</summary>
+
+The last one. In Python it says what went wrong. Then look just above it for the file name and line number, to find where. (When asking for help, you still paste all twenty lines.)
+</details>
+
 ## The four things to include
 
-1. **What you're trying to do.** The goal, in a sentence. Sometimes the best answer is "there's an easier way to do that".
-2. **What actually happens.** The **exact** error message, or exactly what you see. "Nothing happens" is useful too, if that's the truth.
-3. **What you've already tried.** This saves time and rules out the obvious.
-4. **Your setup.** Which computer and system (for example, Windows 11), which program or course, which version, how things were installed. Many problems that only happen "on my machine" hide here.
+Here's the good question from the top of the lesson again, with each part labelled:
 
-If you can, add a **small example**: the fewest lines of code, or the smallest bit of data, that still shows the problem. People call this a **minimal example**. Cutting a problem down to its smallest form often reveals the answer before you even ask.
+| Part | In the example |
+| --- | --- |
+| **1. What you're trying to do** | "I'm trying to run a script called `totals.py`" |
+| **2. What actually happens** | The exact error message, pasted |
+| **3. What you've already tried** | "I already tried closing and reopening the window" |
+| **4. Your setup** | "Windows 11", "in PowerShell", "following lesson 3 of a course" |
+
+What each one does:
+
+1. **What you're trying to do.** The goal, in a sentence. Sometimes the best answer is "there's an easier way to do that", and nobody can say so without knowing the goal.
+2. **What actually happens.** The **exact** error message, or exactly what you see. "Nothing happens" is useful too, if that's the truth.
+3. **What you've already tried.** This saves time and rules out the obvious. Without it, the first answer is often the thing you did an hour ago.
+4. **Your setup.** Which computer and system (for example, Windows 11), which program or course, which version, how things were installed. Leave this out and you may get perfectly good instructions for a Mac. Many problems that only happen "on my machine" hide here.
 
 <details>
 <summary>Quick check: which of the four is missing from "I installed Python and it doesn't work"?</summary>
@@ -192,41 +341,131 @@ If you can, add a **small example**: the fewest lines of code, or the smallest b
 Almost all of them. There's no goal, no exact error, nothing about what was tried, and no setup details beyond "Python".
 </details>
 
-<Callout title="A useful side effect">
-Writing a clear question forces you to think clearly about the problem. Programmers call this **rubber duck debugging**: explaining a problem out loud, even to a rubber duck on your desk, often makes you spot the answer yourself halfway through.
-</Callout>
+## Minimal examples
+
+### The problem
+
+Imagine the real script that crashes is 300 lines long, and it reads a spreadsheet of 500 customer orders. Pasting all of it into a question has three problems. Your helper has to wade through 300 lines to find the one that matters. The spreadsheet is full of real customers' names, which mustn't be shared (more on that below). And it's long enough that you might miss something private in it.
+
+### What to do instead
+
+Make a **minimal example**: the fewest lines of code, and the smallest bit of data, that still show the same problem.
+
+The way to make one is simple, if a little slow:
+
+1. **Copy** the code and data somewhere separate, so you can't damage the real thing.
+2. **Remove a piece**: a few lines, or most of the data.
+3. **Run it again.** Same error? Keep the cut. Error gone? Put that piece back: it's part of the problem.
+4. **Repeat** until nothing more can go.
+
+For the price-adding script, the 300 lines and 500 orders might shrink to this, with three made-up prices:
+
+```python
+prices = [4.50, 3.20, "2.10"]
+total = sum(prices)
+print(total)
+```
+
+It still gives exactly the same `TypeError` as the full script, shown above. Now look at it again. Two of the prices are numbers, and one, `"2.10"`, is in quote marks. In the first lesson you saw that quote marks mean "this is text". That's the bug: one price was stored as text, and Python can't add text to a number.
+
+That happens a lot. **Cutting a problem down to its smallest form often reveals the answer before you even ask.** And if it doesn't, you now have a question anyone can answer in a minute, with nothing private in it.
+
+<details>
+<summary>Quick check: you remove ten lines from your copy and the error disappears. What does that tell you?</summary>
+
+That something in those ten lines is part of the problem. Put them back, then try removing fewer lines at a time to narrow it down.
+</details>
+
+## Rubber duck debugging
+
+Programmers have a strange-sounding trick: when they're stuck, they explain the problem, out loud, line by line, to a rubber duck on their desk. It's called **rubber duck debugging**. ("Debugging" means finding and fixing mistakes in code.)
+
+### Why it works
+
+In your head, you skip over the parts you think you understand. "Then it adds up the prices, obviously." Saying each step out loud, to someone who supposedly knows nothing, forces you to check what each step **really** does, instead of what you assumed. The duck doesn't need to answer. The explaining does the work.
+
+It sounds like this:
+
+> "OK, duck. Line one makes a list of prices: 4.50, 3.20, and then... 2.10, in quote marks. Hang on. Quote marks mean text. Why is that one in quote marks?"
+
+The duck can be anything: a pet, a mug, a patient friend. Writing a careful question for an AI often works the same way: by the time you've written down your goal, what happens and what you've tried, you've explained it to yourself. Many people find the answer halfway through writing, and never send the question.
+
+<details>
+<summary>Quick check: does rubber duck debugging work if you just think the explanation, quickly, in your head?</summary>
+
+Much less well. The point is to slow down and say, or write, every step in full, so you can't skip the ones you think you know. That's where the mistake usually hides.
+</details>
 
 ## What never goes in
 
-Anything you paste into an online AI tool is sent to another company's computers. Depending on the tool and its settings, it may be stored, or read by staff. So some things must never go in.
+From the first lesson: when you send a message to an AI assistant, it travels to another company's computers. Depending on the tool and its settings, what you paste may be stored, or read by staff, or used to improve the AI. And once it's sent, you can't take it back. So some things must never go in.
 
 ### Secrets
 
-A **secret** is anything that gives access to something: a password, or an **API key**. An API key is like a password that one program uses to prove who it is when it talks to another service, such as a payment company. You'll see them later in the course. They look like long random strings, for example `sk_live_51HxQ...`.
+A **secret** is anything that gives access to something: a password, a code that logs you into a system, or an **API key**.
 
-Never paste a real secret anywhere. Replace it with a **placeholder**: an obviously fake stand-in that shows where the real thing goes.
+**API keys** need a bit more explanation, because you'll meet them a lot. Programs often use services run by other companies: a payment company to take card payments, a text-message company to send reminders. When a program asks the service to do something, the service needs to know **who's asking**, so it knows whose account to charge. The program proves who it is with an API key: a long password, made for programs instead of people. They look like long random strings, often with a prefix that says what they are:
 
 ```text
-Before: password = "Tr0ub4dor&3"
-After:  password = "YOUR_PASSWORD_HERE"
+sk_live_7Hq2LmX9pR4vT8nB3wZ6
 ```
 
-The AI can still help, because it can see where the password is used, just not what it is.
+(That one is made up.) Anyone who has a copy of a real key can use the service **as you**: send messages, make charges, read data, all on your bill. That's why a leaked key is serious, and why automated programs constantly search the internet for leaked keys.
+
+Secrets hide in ordinary-looking lines of code, like this line from a script:
+
+```python
+client = SmsClient(api_key="sk_live_7Hq2LmX9pR4vT8nB3wZ6")
+```
+
+If you ever do paste a real secret somewhere it shouldn't go, don't just hope nobody noticed. Tell whoever manages that account, so the old key can be cancelled and a new one made.
+
+### Placeholders
+
+The fix is a **placeholder**: an obviously fake stand-in that shows where the real thing goes. You change the **copy you're about to paste**, not your real file:
+
+```text
+Before: client = SmsClient(api_key="sk_live_7Hq2LmX9pR4vT8nB3wZ6")
+After:  client = SmsClient(api_key="YOUR_API_KEY_HERE")
+```
+
+Why not just delete the line? Because the helper may need it. If the problem is in how the key is passed to the service, the line's shape is the clue. A placeholder keeps the shape and hides only the secret part.
+
+Why **obviously** fake? A realistic-looking fake, like a different random string, can confuse your helper ("is this the real key?"), and can confuse you later. `YOUR_API_KEY_HERE` can't be mistaken for anything else.
+
+<details>
+<summary>Quick check: you want help with a script that contains a database password. What do you do with the password?</summary>
+
+In the copy you're going to paste, replace it with a placeholder like `YOUR_PASSWORD_HERE`. Leave the rest of the line as it is, so the helper can see how it's used.
+</details>
 
 ### Private data
 
-Real people's details stay out: customers', patients' or employees' names, phone numbers, addresses, health information, and so on. This is **private data**, and in many countries laws protect it.
+Real people's details stay out too. This is **private data**: anything about a real, identifiable person, such as:
 
-Instead, use a few rows of **made-up data in the same format**. If the real spreadsheet has a name, a phone number and a date, invent three rows with a fake name, a fake number and a date. Problems almost always reproduce just as well.
+- names, phone numbers, email and home addresses
+- dates of birth, bank details, ID numbers
+- health information, like appointment reasons
+
+In many countries laws protect this data, and the company that collected it is responsible for it.
+
+Instead, use a few rows of **made-up data in the same format**. "Same format" is the important part, because the bug is often about the format:
+
+| | Name | Phone | Appointment |
+| --- | --- | --- | --- |
+| **Real (never share)** | Maria Lopez | 07700 900123 | 03/12/2026 root canal |
+| **Made up (safe)** | Test Person | 07700 900000 | 03/12/2026 check-up |
+
+Keep the same columns, the same style of date, the same spaces in phone numbers, and any oddities. If one real row has an empty phone number, give one made-up row an empty phone number too. Then check your made-up data still causes the same error. Problems almost always reproduce just as well.
 
 ### The client's rules
 
 Many organizations have rules about which AI tools may see their information, especially in healthcare, law and finance. When the work belongs to someone else, **ask what's allowed** before you paste anything.
 
 <details>
-<summary>Quick check: you want help with a script that contains a database password. What do you do with the password?</summary>
+<summary>Quick check: a customer spreadsheet crashes the script only on rows where the date is written like 3/12/26. What must your made-up rows include?</summary>
 
-Replace it with a placeholder like `YOUR_PASSWORD_HERE` before pasting.
+At least one date written the same way, like 3/12/26. If your made-up data only has neatly written dates, it won't show the problem.
 </details>
 
 <ConsultantNote>
@@ -237,10 +476,12 @@ Clients trust you with access to their systems and their customers' information.
 
 | Word | Meaning |
 | --- | --- |
-| **Error message** | Text a program shows when it can't do what you asked, saying what went wrong |
+| **Error message** | Text a program shows when it can't do what you asked, saying what went wrong and often where |
+| **Traceback** | Python's kind of error message. Read the last line first. |
 | **Minimal example** | The smallest code or data that still shows the problem |
-| **Rubber duck debugging** | Explaining a problem out loud until you spot the answer yourself |
+| **Debugging** | Finding and fixing mistakes in code |
+| **Rubber duck debugging** | Explaining a problem out loud, step by step, until you spot the answer yourself |
 | **Secret** | Anything that gives access: a password, an API key, an access token |
-| **API key** | A password one program uses to prove who it is to another service |
-| **Placeholder** | An obviously fake stand-in, like `YOUR_API_KEY_HERE` |
-| **Private data** | Real people's personal details. Never share it. Use made-up data instead. |
+| **API key** | A password one program uses to prove who it is to another service. Anyone who has it can use the service as you. |
+| **Placeholder** | An obviously fake stand-in, like `YOUR_API_KEY_HERE`, put in the copy you share |
+| **Private data** | Real people's personal details. Never share it. Use made-up data in the same format instead. |

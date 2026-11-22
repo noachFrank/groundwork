@@ -3,14 +3,14 @@ id: when-ai-is-wrong
 title: When AI is confidently wrong
 order: 2
 topic: learning-with-ai
-minutes: 45
-summary: How AI gets things wrong without sounding unsure, the kinds of mistakes to watch for, and the habits that catch them before they cost you.
+minutes: 70
+summary: How AI gets things wrong without sounding unsure, the kinds of mistakes to watch for, and the habits that catch them, from checking the official documentation to reading a script before you run it.
 connectivity: offline
 prerequisites:
   - id: ai-as-a-tutor
     need: essential
-    why: Introduces AI assistants and prompts.
-revision: 2
+    why: Introduces AI assistants, prompts and code.
+revision: 3
 teaches: [ai-hallucination, official-docs, script, comment, read-before-run, package-intro]
 uses: [ai-assistant, prompt, code]
 predict:
@@ -25,6 +25,38 @@ predict:
   answer: 1
   why: AI writes the most likely-sounding text, and a made-up setting can sound exactly as confident as a real one. Asking "are you sure?" often just gets a confident yes. The only real check is outside the AI.
 tasks:
+  - id: check-the-docs
+    type: flaw
+    title: Check it against the docs
+    language: python
+    instructions: |
+      Someone asked an AI for a few lines of Python that tidy up a customer's name. Python's official documentation lists every built-in way of changing a piece of text. Here's part of that list, copied from the docs:
+
+      `capitalize` `count` `find` `join` `lower` `replace` `split` `strip` `title` `upper`
+
+      (Each one is used by writing a dot and its name after some text, like `name.upper()`.) One line uses something that isn't in the documentation at all. Which one? You don't need to know Python: compare each name with the list.
+    code: |
+      # Tidy up a customer's name and print a greeting
+      name = "  ada LOVELACE  "
+      name = name.strip()
+      name = name.title()
+      initials = name.initials()
+      print("Hello, " + name)
+    flawLines: [5]
+    lineNotes:
+      "1": A comment. Python ignores lines that start with `#`.
+      "2": This stores some untidy text under the name `name`. No dot-name is used here.
+      "3": "`strip` is in the documentation's list. It removes the spaces at each end."
+      "4": "`title` is in the list. It makes each word start with a capital: Ada Lovelace."
+      "6": "`print` shows a message on the screen. It's not one of the text methods, but it's one of Python's most basic instructions, from the first lesson."
+    explanation: |
+      `initials` isn't in Python's documentation, because it doesn't exist. The AI invented it: it's exactly the kind of name that *sounds* like it should exist. When the code runs, Python stops at line 5 with this error (copied from really running it):
+
+      ```text
+      AttributeError: 'str' object has no attribute 'initials'
+      ```
+
+      That error means "text (Python calls it `str`) has nothing called `initials`". Notice that you could find the problem two ways: by checking the names against the official documentation before running anything, or by running it somewhere safe and reading the error. Both are checks from **outside** the AI. Asking the AI "are you sure?" is not.
   - id: cleanup-script
     type: flaw
     title: The clean-up script
@@ -32,7 +64,7 @@ tasks:
     instructions: |
       Someone asked an AI how to free up disk space, and it gave them this PowerShell script. It looks reasonable and explains itself nicely. One line could do serious damage. Which one?
 
-      (You don't need to know PowerShell yet. Read the comments and think about what each line does. `$env:TEMP` is your temp folder's location, stored in a setting called an environment variable.)
+      (You don't need to know PowerShell yet. Use the lesson's "read before you run" steps: find the lines that change things, then check every name they use. `$env:TEMP` is your temp folder's location, stored in a setting called an environment variable.)
     code: |
       # Free up space by clearing your temp folder
       Write-Host "Your temp folder is $env:TEMP"
@@ -108,6 +140,41 @@ recall:
     type: self
     prompt: Before running a command an AI gave you that deletes or changes files, what should you do?
     modelAnswer: Read every line and make sure I know what it does, check that every name and path is correct, and if I'm unsure, ask what each part does or try it on a test folder first. Never run something destructive that I don't understand.
+  - id: r4
+    type: mcq
+    prompt: You search for documentation about a tool and find three pages. Which is the official documentation?
+    options:
+      - A popular blog post titled "The ultimate guide"
+      - A forum answer with lots of votes
+      - The documentation on the website of the people who make the tool
+      - Whichever comes first in the search results
+    answer: 2
+    why: Official documentation is written by the makers of the tool, and lives on their own website. Blogs and forums can be helpful, but they can be out of date or wrong too.
+  - id: r5
+    type: mcq
+    prompt: 'A script''s first line is `# Delete old log files`. What does the computer do with that line?'
+    options:
+      - Deletes the old log files
+      - Nothing. It's a comment, a note for humans, so the computer skips it
+      - Checks that the rest of the script deletes log files
+      - Prints it on the screen
+    answer: 1
+    why: Comments are ignored by the computer. That also means a comment can be wrong, and the computer will still do whatever the code says.
+  - id: r6
+    type: mcq
+    prompt: When you read a script before running it, which lines deserve the most attention?
+    options:
+      - The comments
+      - Lines that print messages
+      - Lines that delete, move, install or change things, and every name they use
+      - The first and last lines only
+    answer: 2
+    why: Lines that only look or print are low risk. Lines that change things can do damage, and one misspelled name can change what they act on.
+  - id: r7
+    type: short
+    prompt: What's the word for a bundle of code that someone published so other people can install and reuse it?
+    accept: ['package', 'library']
+    answerText: A package
 cards:
   - id: why-wrong
     front: Why can AI be confidently wrong?
@@ -121,6 +188,15 @@ cards:
   - id: empty-var
     front: In a script, what happens if you misspell a variable name?
     back: Often it silently becomes empty. In a delete command, an empty path can point at far more than you meant, like the whole drive.
+  - id: official-docs
+    front: What is official documentation, and how do you find it?
+    back: The manual written by the people who made a tool, on their own website. Search for the exact name the AI used, and check the docs match the version you have.
+  - id: script-comment
+    front: What's a script, and what's a comment?
+    back: "A script is a short program in a text file, run from the top line to the bottom. A comment is a note for humans (in PowerShell and Python, a line starting with #) that the computer skips."
+  - id: read-before-run
+    front: What are the steps of "read before you run"?
+    back: Find the lines that change things. For each one, work out exactly what it acts on. Check every name matches. Ask about anything you don't understand. Try it on a test folder first.
 testOut:
   - id: t1
     type: mcq
@@ -143,8 +219,12 @@ testOut:
     answer: 1
     why: The missing variable becomes empty, leaving `\*`, which means everything at the root of the drive.
 docs:
+  - title: "Python docs: string methods"
+    url: https://docs.python.org/3/library/stdtypes.html#string-methods
   - title: "Microsoft: about Environment Variables (PowerShell)"
     url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_variables
+  - title: "Microsoft: Remove-Item"
+    url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/remove-item
   - title: "npm Docs: Searching for and choosing packages"
     url: https://docs.npmjs.com/searching-for-and-choosing-packages-to-download
 videos: []
@@ -152,48 +232,137 @@ videos: []
 
 ## In this lesson
 
-- Why AI can be completely wrong while sounding completely sure.
+- Why AI can be completely wrong while sounding completely sure, with a real example.
 - The five kinds of mistakes AI makes most often.
-- Habits that catch those mistakes before they cost you anything.
-- Your first look at a **script**, a short program, and how to read one even before you know the language.
+- **Official documentation**: what it is, how to find it, and how to check a claim against it.
+- Your first look at a **script**, a short program, and its **comments**, and how to read one before you know the language.
+- **Read before you run**: a step-by-step way to check anything that changes your files.
+- What a **package** is, and why an AI recommending one isn't enough reason to install it.
 
 ## Confident isn't the same as correct
 
-AI assistants write by predicting what text is most likely to come next, one word at a time, based on everything they've read. That makes them fluent, fast and usually helpful.
+### Why it happens
 
-It also means they produce **plausible** text: text that sounds right. A wrong answer can be every bit as plausible as a right one. When an AI states something false as if it were fact, people call it a **hallucination**. It isn't lying on purpose. It simply doesn't have a reliable sense of what it does and doesn't know.
+In the last lesson you saw that an AI assistant writes by predicting what text is most likely to come next, based on everything it has read. That makes it fluent, fast and usually helpful.
 
-So AI doesn't sound unsure when it's wrong. It sounds exactly the same as when it's right. **You can't judge an answer by its tone.**
+It also means it produces **plausible** text: text that sounds right. It isn't looking facts up in a reference book as it goes. It's writing what an answer to your question would usually look like. Most of the time, what usually comes next is also true. But a wrong answer can be every bit as plausible as a right one, and the AI has no reliable inner alarm that goes off when it's making something up.
+
+When an AI states something false as if it were fact, people call it a **hallucination**. It isn't lying on purpose. It simply doesn't have a reliable sense of what it does and doesn't know.
+
+### A real example
+
+Say you ask an AI for a few lines of Python that tidy up a customer's name and work out their initials. An answer could look like this:
+
+```python
+name = "  ada LOVELACE  "
+name = name.strip()
+name = name.title()
+initials = name.initials()
+```
+
+It looks tidy and confident. `strip` and `title` are real: they remove the extra spaces and fix the capitals. But `initials` doesn't exist. It's a name that sounds as if it ought to exist, so it's exactly what a "most likely next word" machine might produce. When the code actually runs, Python stops at that line with this, copied from really running it:
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\Groundwork-Practice\tidy.py", line 5, in <module>
+    initials = name.initials()
+               ^^^^^^^^^^^^^
+AttributeError: 'str' object has no attribute 'initials'
+```
+
+You don't need to understand all of that yet. The last line says it: text (`str` is Python's word for text) has no `initials`. The computer caught the mistake. The AI's tone gave no hint of it.
+
+### Why "are you sure?" doesn't work
+
+The natural reaction is to ask the AI "are you sure?". But the same machine that produced the wrong answer is now predicting the likely reply to "are you sure?", and a confident "Yes!" is a very likely reply. Sometimes it changes its answer instead, even when the first one was right. Either way, you've learned nothing you can rely on.
+
+So AI doesn't sound unsure when it's wrong. It sounds exactly the same as when it's right. **You can't judge an answer by its tone.** The check has to come from **outside** the AI: the official documentation, or trying it somewhere safe and seeing what really happens.
 
 <details>
-<summary>Quick check: if you ask an AI "are you sure?", is that a good test?</summary>
+<summary>Quick check: you ask two different AI assistants the same question and they agree. Is that a good check?</summary>
 
-No. It will often just say yes, just as confidently. The check has to come from outside the AI, such as the official documentation.
+Not really. Both learned from similar text and work in the same way, so they can easily be wrong in the same way. A real check comes from outside any AI: the official documentation, or testing it safely.
 </details>
 
 ## The usual kinds of wrong
 
 | What happens | Example |
 | --- | --- |
-| **Invented details** | A setting, command or option that doesn't exist |
-| **Out of date** | Instructions for an old version of a tool that has changed since |
-| **Almost right** | Something that works for the example but breaks on real data |
-| **Silencing the warning** | A "fix" that makes an error message go away by switching off the safety check that caused it |
+| **Invented details** | A setting, command or option that doesn't exist, like `name.initials()` above |
+| **Out of date** | Instructions for an old version of a tool. The AI learned from text up to a certain date, and tools keep changing. |
+| **Almost right** | Code that works for the example in your question, but breaks on real data, such as a name with no spaces in it |
+| **Silencing the warning** | A "fix" that makes an error message go away by switching off the safety check that caused it, so the real problem is still there, just hidden |
 | **One small slip** | A typo in one name, inside an answer that otherwise makes perfect sense |
 
-The last one is the sneakiest, and you'll find one in the task below.
+The last one is the sneakiest, and you'll find one in the clean-up script task.
 
-## Reading a script before you know the language
+## Official documentation: the source of truth
 
-The task in this lesson shows you a **script**. A script is a short program saved as a text file: a list of instructions the computer carries out in order, from the top line to the bottom. Scripts are usually written to automate a job, like tidying up files.
+### What it is
 
-You haven't learned any programming language yet, and that's fine. Scripts usually include **comments**: notes written for humans, which the computer ignores. In the language used in the task, a comment is any line starting with `#`:
+**Documentation**, or "docs", is the instruction manual for a tool. **Official documentation** is the manual written by the people who made the tool. If Python's makers say "text has these methods", that's the definition. There's no higher authority to appeal to.
+
+Everything else, blog posts, video tutorials, forum answers and AI assistants, is somebody's explanation of the tool. Those can be excellent, and you'll use them a lot. But they can be out of date or wrong, and when they disagree with the official docs, the docs win.
+
+### How to find it
+
+Official docs live on the tool maker's own website. Some you'll meet in this course:
+
+| Tool | Where its official docs are |
+| --- | --- |
+| Python | `docs.python.org` |
+| Node.js | `nodejs.org`, under Docs |
+| PowerShell and Windows | `learn.microsoft.com` |
+| npm (packages for JavaScript) | `docs.npmjs.com` |
+
+A good way to search is the tool's name, the exact thing you're checking, and the word "docs", for example *python string methods docs*. Then look at the website address before you trust the page: it should belong to the people who make the tool.
+
+Every Groundwork lesson also links to the official docs for what it teaches, under **Check the claims** at the bottom of the lesson.
+
+### How to check a claim
+
+Here's the check, using the `initials` example:
+
+1. **Pick out the exact name the AI used.** Here, `initials`.
+2. **Find the official docs page that would list it.** Python's docs have a page listing every built-in way of working with text, called "String Methods".
+3. **Search the page for the exact name.** In a browser, **Ctrl+F** opens a search box.
+
+On that page, the list of names includes `capitalize`, `count`, `find`, `join`, `lower`, `replace`, `split`, `strip`, `title` and `upper`, among others. `strip` and `title` are there. `initials` is not, anywhere. That's your answer, without running a single line.
+
+One more thing to watch: **versions**. Tools change over time, and docs usually have a version picker near the top. If the AI's answer is for version 4 and you have version 3, a setting that's real in one may not exist in the other.
+
+<details>
+<summary>Quick check: you search the official docs for a setting the AI mentioned, and it isn't there. What does that tell you?</summary>
+
+That you should be very suspicious of it. It may be invented, or from a different version or a different tool. Check the docs for the version you actually have before you use it, and don't tell anyone it's a fix.
+</details>
+
+## Scripts: reading one before you know the language
+
+### What a script is
+
+The tasks in this lesson show you two **scripts**. A script is a short program saved as a text file: a list of instructions the computer carries out in order, from the top line to the bottom. Scripts are usually written to automate a job, like tidying up files, so you don't have to do it by hand each time.
+
+Here's the clean-up script from the task, which an AI wrote for someone who wanted to free up disk space. It's in **PowerShell**, a language for giving instructions to Windows. You'll use PowerShell properly in the next module.
 
 ```powershell
 # Free up space by clearing your temp folder
+Write-Host "Your temp folder is $env:TEMP"
+$size = (Get-ChildItem $env:TEMP -Recurse | Measure-Object Length -Sum).Sum
+Write-Host "It holds $([math]::Round($size / 1MB)) MB"
+Remove-Item "$env:TMP_DIR\*" -Recurse -Force
+Write-Host "Done! Temp folder cleared."
 ```
 
-The computer skips that line completely. It's there to tell you what the script is for.
+The computer would run line 1, then line 2, and so on down to line 6. It doesn't skip ahead, and it doesn't stop to ask whether you're sure.
+
+### Comments
+
+Line 1 is different from the rest. It's a **comment**: a note written for humans, which the computer ignores. In PowerShell and in Python, a comment is any line starting with `#`. The computer skips it completely. It's there to tell you what the script is for.
+
+Comments are useful, but here's the catch: **a comment says what the writer meant, not what the code does.** The computer never checks that they match. This script's comment says "clearing your temp folder". As you'll see in a moment, line 5 doesn't do that at all. So read comments as a guide to the intention, then check that the code really does it.
+
+### Reading the instructions
 
 The other lines are instructions. You can already get a long way by reading each instruction's name. In this language, instruction names are often plain English:
 
@@ -204,25 +373,105 @@ The other lines are instructions. You can already get a long way by reading each
 | `Measure-Object` | Measures things | Adds up numbers, like file sizes. Changes nothing. |
 | `Remove-Item` | Removes items | **Deletes files.** |
 
-When you're checking a script, the lines that **change** things, especially ones that delete, deserve the most attention. Lines that only look or print are low risk.
+Lines 2 to 4 only look and print. Running just those three lines on a real computer prints this, copied from really running it:
+
+```text
+Your temp folder is C:\Users\sam\AppData\Local\Temp
+It holds 7519 MB
+```
+
+Nothing changed. Line 5 is the only line in the script that changes anything, so it's the one that deserves your attention.
 
 ### Names that stand for something
 
-Scripts often use a short name that stands for a longer value, so the script works on any computer. In the task, `$env:TEMP` stands for the location of your computer's temporary-files folder, wherever that happens to be. You'll learn exactly how this works in the *Environment variables and PATH* lesson. For now, just know that **if a name is spelled wrong, it stands for nothing at all**, and a script that uses it will go wrong in surprising ways.
+Scripts often use a short name that stands for a longer value, so the same script works on any computer. In this script, `$env:TEMP` stands for the location of your computer's temporary-files folder, wherever that happens to be. On the computer above, it became `C:\Users\sam\AppData\Local\Temp`. You'll learn exactly how these names work in the *Environment variables and PATH* lesson.
+
+For now, the key fact: **if a name is spelled wrong, it usually stands for nothing at all**, and the script doesn't stop to tell you. It carries on with an empty gap where the value should be.
 
 <details>
-<summary>Quick check: in the script language above, which matters more to check, a `Write-Host` line or a `Remove-Item` line?</summary>
+<summary>Quick check: a script's comment says "back up your photos". Can you be sure that's what it does?</summary>
 
-`Remove-Item`. It deletes things. `Write-Host` only prints a message.
+No. The computer ignores comments, so a comment only tells you what the writer intended. You have to read the instructions to know what the script really does.
 </details>
 
-## Habits that catch mistakes
+## Read before you run
 
-- **Check the official documentation.** **Documentation**, or "docs", is the instruction manual written by the people who made a tool. It's the source of truth. Each Groundwork lesson links to the official docs under "Check the claims". If an AI mentions a setting or command and it isn't in the docs, be suspicious.
-- **Test somewhere safe.** Try things on a practice folder, a copy of the data, or a test account, never the real thing first. Groundwork gives you a practice folder for exactly this reason.
-- **Read before you run.** Especially anything that deletes, moves, installs or changes settings. Read every line.
-- **Ask for the why.** "What does each line do?" often makes the AI catch its own mistake, and it always helps you learn.
-- **Be wary of unknown packages.** A **package** is a bundle of code that someone has published so other people can reuse it. AI sometimes recommends packages with names it invented, and attackers publish harmful packages under exactly those names. You'll learn properly how packages work in a later lesson. For now: never install something just because an AI named it.
+### Why it matters
+
+When you run a script, it does everything it says, in order, at computer speed. If it deletes files, they're gone before you could reach for the mouse. `Remove-Item` doesn't send files to the Recycle Bin: they're deleted for good. And as you've seen, the mistake might be one wrong word that you only spot if you look.
+
+**Read before you run** is the habit of reading every line of anything that deletes, moves, installs or changes things, before you run it. It takes a minute. Here's how.
+
+### The steps
+
+1. **Sort the lines.** For each line, ask: does this only **look** (list, measure, print), or does it **change** something (delete, move, rename, install, change a setting)? Comments you can read for intent, then set aside.
+2. **For each line that changes things, find exactly what it acts on.** Which files? Which folder? Written where?
+3. **Check every name.** Does each name match how it's spelled everywhere else in the script? Does it stand for what you think it does?
+4. **Ask about anything you don't understand.** "What does each line of this do?" is a great follow-up question to an AI, and it often catches its own mistake. Check its explanation against the docs if it matters.
+5. **Try it somewhere safe first.** A test folder, or a copy of the files, never the real thing.
+
+### The steps on the clean-up script
+
+1. **Sort:** lines 2, 3, 4 and 6 only look or print. Line 5, `Remove-Item`, deletes.
+2. **What does line 5 act on?** `"$env:TMP_DIR\*"`. The `*` means "everything", so: everything in the folder that `$env:TMP_DIR` stands for.
+3. **Check the names:** lines 2 and 3 say `$env:TEMP`. Line 5 says `$env:TMP_DIR`. They don't match. `TMP_DIR` isn't a name Windows sets, so it stands for nothing.
+
+Here's what PowerShell makes of that path, and of the correct one, copied from really asking it:
+
+```text
+With TMP_DIR: \*
+With TEMP:    C:\Users\sam\AppData\Local\Temp\*
+```
+
+With the wrong name, the folder part is simply gone. What's left, `\*`, means "everything at the very top of this drive": Windows itself, your programs, your files. `-Recurse` means "and everything inside every folder in there", and `-Force` means "including hidden and protected files". The script would try to delete the whole drive, then cheerfully print "Done! Temp folder cleared."
+
+You found that in three steps, without knowing PowerShell, just by reading.
+
+<details>
+<summary>Quick check: a script has twenty lines that print messages and one line that deletes files. How much of your checking time should go on the delete line?</summary>
+
+Most of it. Lines that only print or look can't do damage. The delete line can, so you work out exactly what it acts on and check every name in it.
+</details>
+
+## Packages: a first look
+
+### The problem they solve
+
+A lot of what programs need has been written thousands of times before: reading a date, sending an email, making a web page. Nobody wants to write it all again from scratch. So programmers publish their code for others to reuse.
+
+A **package** is a bundle of code that someone has published so other people can download it and use it in their own programs. For JavaScript, packages live on a huge public shelf called **npm**. For Python, the shelf is called PyPI. Anyone can put a package on these shelves, and you install one by typing its name in a single command.
+
+You'll learn properly how packages work, and install some, in the *Packages, npm, pip and lockfiles* lesson. For now, one important fact: **installing a package means running a stranger's code on your computer.** Most packages are written by honest people and used by millions. But anyone can publish one, under almost any name that isn't taken.
+
+### Why AI-recommended packages need checking
+
+AI assistants sometimes recommend packages that don't exist. It's the same hallucination as `name.initials()`: a name that sounds right. In the task scenario, the AI suggests `email-retry-helper`. When we asked npm for that package in November 2026, it replied:
+
+```text
+npm error 404 Not Found - GET https://registry.npmjs.org/email-retry-helper - Not found
+```
+
+"404 Not Found" means there's no package with that name at all. If you'd tried to install it, it would simply have failed. That sounds harmless, but attackers have noticed which names AI assistants tend to invent, and they publish harmful packages under exactly those names. Then the install works, and runs their code. So a package not existing today doesn't mean it's safe to install whatever turns up under that name tomorrow.
+
+### Checking a package's track record
+
+Every package on npm has its own page on `npmjs.com`, and Python packages have one on `pypi.org`. Before installing something an AI named, look at:
+
+| Look at | Good sign | Red flag |
+| --- | --- | --- |
+| **Does it exist?** | It has a page | No page, or a page created very recently |
+| **Downloads** | Lots, every week | Hardly any |
+| **Last updated** | Updated in the last year or so | Nothing for many years, or only one version, last week |
+| **Who publishes it** | A known person or organization, with a link to their code | No link to the code, or no information at all |
+| **Spelling** | Exactly the well-known name | One letter off a famous package's name |
+
+For comparison, `dotenv`, a well-known package you'll meet later, had over 200 million downloads in one week of November 2026, and has been published for more than ten years.
+
+<details>
+<summary>Quick check: an AI recommends a package, and you can't find it anywhere on npm. Is it fine to install it if it appears next month?</summary>
+
+No. It was probably invented by the AI, and a package that appears later under that exact name could have been published by someone hoping people will follow AI advice. Look for a well-known package that does the job instead, using the official docs or the package's track record.
+</details>
 
 <Callout title="Don't overcorrect">
 Most of the time, AI is right, and it's an excellent tool. The point isn't to distrust everything. It's to check **in proportion to the risk**: a quick look for something harmless, like a message printed on screen, and a careful one for anything that touches real files, money or customers.
@@ -236,9 +485,12 @@ When you give a client advice, your name is on it, not the AI's. "The AI said so
 
 | Word | Meaning |
 | --- | --- |
+| **Plausible** | Sounds right. Not the same as being right. |
 | **Hallucination** | When an AI states something false as if it were fact |
-| **Official documentation (docs)** | The manual written by the people who made a tool. The source of truth. |
+| **Official documentation (docs)** | The manual written by the people who made a tool, on their own website. The source of truth. |
 | **Script** | A short program saved as a text file, carried out from top to bottom |
-| **Comment** | A note in code for humans. The computer ignores it. In the task's language, it starts with `#`. |
-| **Read before you run** | Read every line of anything that changes or deletes things before running it |
-| **Package** | Code someone published so others can reuse it. Covered properly later. |
+| **Comment** | A note in code for humans. The computer ignores it. In PowerShell and Python, it starts with `#`. |
+| **PowerShell** | A language for giving instructions to Windows. Covered properly in the next module. |
+| **Read before you run** | Read every line of anything that changes or deletes things, check every name, and try it somewhere safe first |
+| **Package** | A bundle of code someone published so others can install and reuse it. Covered properly later. |
+| **npm** | The public shelf of JavaScript packages. Python's is called PyPI. |

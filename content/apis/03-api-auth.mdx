@@ -3,8 +3,8 @@ id: api-auth
 title: "Proving who's calling: API keys and tokens"
 order: 3
 topic: software-talking
-minutes: 55
-summary: How programs prove who they are to an API. Covers keys versus short-lived tokens, the Authorization header, scopes that limit what a token can do, and how keys leak and what to do when one does.
+minutes: 90
+summary: How programs prove who they are to an API. Covers keys versus short-lived tokens, the Authorization header, scopes that limit what a token can do, Basic auth and JWTs, and how keys leak and what to do when one does. You'll get a real token, use it, and watch the API refuse it in four different ways.
 connectivity: offline
 prerequisites:
   - id: api-errors
@@ -16,9 +16,12 @@ prerequisites:
   - id: cookies-and-sessions
     need: helpful
     why: Compares sessions and cookies with tokens.
-revision: 1
+  - id: rest-design
+    need: essential
+    why: The task sends POST requests with curl's -d and -H, as you did there.
+revision: 2
 teaches: [authentication-vs-authorization, authorization-header, bearer-token, access-token, token-expiry, scopes, client-credentials, requests-data-form, basic-auth, jwt-intro, key-rotation, least-privilege]
-uses: [api-key, api-key-header, secret, env-for-secrets, environment-variable, secrets-in-history, revoke-key, keys-in-browser, status-401-403, http-header, https, session, cookie, api, json, requests-intro, status-code-attr, response-json-py, keyword-arguments, function, return-statement, dictionary, dict-key-access, if-statement, f-string, run-and-check, reviewing-ai-code]
+uses: [api-key, api-key-header, secret, env-for-secrets, environment-variable, secrets-in-history, revoke-key, keys-in-browser, status-401-403, error-body, http-header, content-type, https, session, session-id, cookie, session-hijacking, api, json, json-object, query-string, requests-intro, status-code-attr, response-json-py, keyword-arguments, function, return-statement, dictionary, dict-key-access, if-statement, f-string, run-and-check, reviewing-ai-code, curl, curl-output-file, practice-folder, powershell, ps-variable, convertfrom-json, pipe]
 predict:
   id: p1
   type: mcq
@@ -31,6 +34,77 @@ predict:
   answer: 1
   why: Give each program only what it needs, for as short a time as practical, in a form you can cancel without changing anything else. That's the idea behind tokens with scopes, and it limits the damage when something leaks.
 tasks:
+  - id: token-by-hand
+    type: terminal
+    title: Get a token with curl, use it, and watch it fail
+    instructions: |
+      You'll do the whole token routine by hand: ask the token endpoint for a token, send it in the Authorization header, and then see the API refuse in four different ways (no token, the wrong format, too little scope, expired). Then you'll decode a Basic auth header and a JWT, to see that neither hides anything.
+
+      You'll use curl's `-s`, `-i`, `-o`, `-d` and `-H` (from *Designing REST APIs*), and `ConvertFrom-Json` with a PowerShell variable (from *Settings files*). Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir auth-lesson; cd auth-lesson
+      - text: "Ask for the sales report with no credentials at all. It's 401, and the `www-authenticate` header says what the API expects: a Bearer token."
+        command: curl.exe -s -i -o no-token.txt http://localhost:4314/reports/sales; Get-Content no-token.txt
+      - text: "Now get a token. This is the client credentials exchange: `-d` sends four form fields to the token endpoint. Read the answer: the token, its type, how many seconds it lasts, and its scope."
+        command: >-
+          curl.exe -s -o token.json -d "grant_type=client_credentials&client_id=reports-app&client_secret=practice-secret&scope=reports:read" http://localhost:4314/oauth/token; Get-Content token.json
+      - text: Keep just the token in a variable, so you don't have to copy it by hand.
+        command: $token = (Get-Content token.json -Raw | ConvertFrom-Json).access_token; $token
+      - text: "Send it in the Authorization header, with the word Bearer in front. Now it's 200, with the report."
+        command: >-
+          curl.exe -s -i -o report.txt -H "Authorization: Bearer $token" http://localhost:4314/reports/sales; Get-Content report.txt
+      - text: "Send the same token **without** the word Bearer. The API doesn't recognize the header's format, so it's as if you sent no token."
+        command: >-
+          curl.exe -s -o no-bearer.txt -H "Authorization: $token" http://localhost:4314/reports/sales; Get-Content no-bearer.txt
+      - text: "Get a second token, asking only for the `orders:read` scope, and try the report with it. The token is valid, but it isn't allowed to read reports: 403, insufficient_scope."
+        command: >-
+          $small = (curl.exe -s -d "grant_type=client_credentials&client_id=reports-app&client_secret=practice-secret&scope=orders:read" http://localhost:4314/oauth/token | ConvertFrom-Json).access_token; curl.exe -s -i -o wrong-scope.txt -H "Authorization: Bearer $small" http://localhost:4314/reports/sales; Get-Content wrong-scope.txt
+      - text: "The practice API treats the token `practice-expired-token` as one that has run out. Send it. It's 401 again, and the `www-authenticate` header says why: expired."
+        command: >-
+          curl.exe -s -i -o expired.txt -H "Authorization: Bearer practice-expired-token" http://localhost:4314/reports/sales; Get-Content expired.txt
+      - text: "Ask for a token with the wrong client secret. The token endpoint refuses: invalid_client."
+        command: >-
+          curl.exe -s -i -o bad-secret.txt -d "grant_type=client_credentials&client_id=reports-app&client_secret=guess&scope=reports:read" http://localhost:4314/oauth/token; Get-Content bad-secret.txt
+      - text: "Now Basic auth. `-u ada:practice-password` makes curl add an `Authorization: Basic ...` header, and `-v` with `--stderr` saves everything curl sent. Find the Authorization line in the output."
+        command: curl.exe -s -v -u ada:practice-password -o NUL --stderr basic-request.txt http://localhost:4314/hello; Get-Content basic-request.txt
+      - text: "Decode the text after `Basic`. This line asks .NET, the toolkit PowerShell is built on, to undo the base64 encoding. Out comes the username and password, in plain text."
+        command: >-
+          [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("YWRhOnByYWN0aWNlLXBhc3N3b3Jk")) | Out-File basic-decoded.txt; Get-Content basic-decoded.txt
+      - text: "Last, a JWT. Keep this sample token in a variable, take its middle chunk with `.Split(\".\")[1]` (split at the dots, take the second piece), and decode it the same way. Anyone can read what's inside."
+        command: >-
+          $jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJyZXBvcnRzLWFwcCIsInNjb3BlIjoicmVwb3J0czpyZWFkIiwiZXhwIjoxNzk4NzYxNjAwLCJpc3MiOiJwcmFjdGljZSJ9.Oaqyx0Cm3Usk59e9xkeVVqE0uohAheyuDvZ3w17c0g4"; [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($jwt.Split(".")[1])) | Out-File jwt-decoded.txt; Get-Content jwt-decoded.txt
+    checks:
+      - path: auth-lesson/no-token.txt
+        contains: Missing token
+        hint: Run the first curl step, with no Authorization header.
+      - path: auth-lesson/token.json
+        contains: access_token
+        hint: Run the token step. Check that the four form fields are spelled exactly as shown.
+      - path: auth-lesson/report.txt
+        contains: 200 OK
+        hint: Run the `$token = ...` step first, then the report step with "Authorization Bearer" and the token, in the same window.
+      - path: auth-lesson/no-bearer.txt
+        contains: Missing token
+        hint: Run the step that sends the token without the word Bearer.
+      - path: auth-lesson/wrong-scope.txt
+        contains: insufficient_scope
+        hint: Run the step that asks for the orders:read scope, then uses that token for the report.
+      - path: auth-lesson/expired.txt
+        contains: expired
+        hint: Run the step with practice-expired-token, with -i so the headers are saved.
+      - path: auth-lesson/bad-secret.txt
+        contains: invalid_client
+        hint: Run the step with client_secret=guess.
+      - path: auth-lesson/basic-request.txt
+        contains: "Authorization: Basic"
+        hint: Run the curl step with -v, -u and --stderr basic-request.txt.
+      - path: auth-lesson/basic-decoded.txt
+        contains: ada:practice-password
+        hint: Run the decoding step exactly as shown, with the text in double quotes.
+      - path: auth-lesson/jwt-decoded.txt
+        contains: reports:read
+        hint: Run the JWT step as one line. It sets $jwt and decodes its middle chunk.
   - id: token-call
     type: python
     title: Get a token, then use it
@@ -180,6 +254,76 @@ recall:
     type: self
     prompt: An API key was accidentally committed to a public GitHub repository an hour ago. What do you do, in order?
     modelAnswer: Revoke or rotate the key immediately in the provider's dashboard, and create a new one stored in an environment variable or secret store. Update the program to use the new key. Check the provider's logs for any use you don't recognize. Then remove the key from the code, remembering it's still in the Git history, which is why revoking it comes first.
+  - id: r5
+    type: mcq
+    prompt: 'You send `Authorization: at_6d40877ec0e7` (the token, without the word Bearer) and get 401. Why?'
+    options:
+      - The header's format is wrong. The API expects the word Bearer, a space, then the token, so it can't find a token at all
+      - The token has expired
+      - The token lacks a scope
+      - Tokens can't be sent in headers
+    answer: 0
+    why: The Authorization header starts with the type of credential (Bearer, Basic and so on). Without it, the API doesn't recognize what you sent.
+  - id: r6
+    type: mcq
+    prompt: 'A token was issued with `"scope": "orders:read"`. It asks for the sales report, which needs reports:read. Which status comes back?'
+    options:
+      - 403 Forbidden, because the token is valid but not allowed to do this
+      - 401 Unauthorized
+      - 404 Not Found
+      - 200 OK
+    answer: 0
+    why: The API knows who's calling (the token is real), so it's not a 401. The token's scopes don't include reports:read, so it's a 403.
+  - id: r7
+    type: mcq
+    prompt: 'A token answer says `"expires_in": 3600`. What does your program do when that time has passed?'
+    options:
+      - Ask the token endpoint for a new token, the same way it got the first one
+      - Ask the user for their password
+      - Keep using the old token, it will be fine
+      - Wait an hour
+    answer: 0
+    why: An expired token gets 401. Getting a fresh one is routine. With client credentials, the program just repeats the exchange.
+  - id: r8
+    type: mcq
+    prompt: 'In Python, what does `requests.post(url, data={"grant_type": "client_credentials", "scope": "reports:read"})` send as the body?'
+    options:
+      - 'grant_type=client_credentials&scope=reports%3Aread, as form fields'
+      - 'A JSON object'
+      - Nothing, data= is ignored
+      - A header called data
+    answer: 0
+    why: data= sends a dictionary as form fields, name=value pairs joined by &, the way an HTML form would. json= would send JSON instead.
+  - id: r9
+    type: mcq
+    prompt: 'An API uses Basic auth. Why must it only ever be used over HTTPS?'
+    options:
+      - The header holds the username and password in base64, which anyone can decode. Only HTTPS's encryption stops people on the network from reading it
+      - Because Basic auth is slow
+      - Because HTTP has no headers
+      - It doesn't matter
+    answer: 0
+    why: Base64 is an encoding, not encryption. YWRhOnByYWN0aWNlLXBhc3N3b3Jk decodes straight back to ada:practice-password.
+  - id: r10
+    type: mcq
+    prompt: You decode a JWT's middle chunk and see `{"sub":"reports-app","scope":"reports:read","exp":1798761600}`. What stops someone changing the scope to admin?
+    options:
+      - The signature in the third chunk. Change the middle and the signature no longer matches, so the server rejects it
+      - Nothing
+      - The base64 encoding
+      - The token is encrypted
+    answer: 0
+    why: Anyone can read a JWT, and anyone can edit the text, but only the server can make a matching signature.
+  - id: r11
+    type: mcq
+    prompt: A reporting tool only reads sales reports. Following least privilege, what credential should it get?
+    options:
+      - Its own token or key, with only the reports:read scope
+      - The admin key, so it never hits a permission error
+      - The same key every other system uses
+      - The owner's password
+    answer: 0
+    why: If that credential leaks, the damage is limited to reading reports, and you can cancel it without touching anything else.
 cards:
   - id: auth-terms
     front: Authentication vs. authorization, with the status codes?
@@ -193,6 +337,24 @@ cards:
   - id: key-vs-token
     front: API key vs. access token?
     back: "Key: long-lived, often all-powerful, and replaced by hand. Token: short-lived, scoped, and issued by a token endpoint in exchange for a client id and secret (or a user's consent)."
+  - id: client-credentials
+    front: The client credentials exchange, in one request?
+    back: "POST to the token endpoint with form fields grant_type=client_credentials, client_id, client_secret and scope. The JSON answer has access_token, token_type (Bearer), expires_in and scope."
+  - id: data-vs-json
+    front: requests data= vs. json=?
+    back: "data= sends a dictionary as form fields (a=1&b=2), like an HTML form. json= sends it as JSON. Token endpoints traditionally want form fields."
+  - id: basic
+    front: What is Basic auth, and what's its weakness?
+    back: "Authorization: Basic followed by username:password in base64, sent with every request. Base64 is easy to decode, so it's only acceptable over HTTPS, and the real password travels every time."
+  - id: jwt
+    front: What's inside a JWT?
+    back: "Three base64 chunks separated by dots: a header, readable details (who, scopes, expiry), and a signature. Anyone can read it. The signature only stops it being changed, so never put secrets in one."
+  - id: rotation
+    front: What is key rotation, and when do you do it?
+    back: Making a new key, switching every program to it, then turning the old one off. Regularly, and immediately after any leak.
+  - id: least-privilege
+    front: What does least privilege mean?
+    back: Give each program or person only the access it needs, and nothing more. Then a leak does limited damage, and you can cancel one credential without breaking the rest.
 testOut:
   - id: t1
     type: mcq
@@ -221,6 +383,8 @@ docs:
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Authorization
   - title: "OAuth 2.0: Client credentials"
     url: https://oauth.net/2/grant-types/client-credentials/
+  - title: "jwt.io: Introduction to JSON Web Tokens"
+    url: https://jwt.io/introduction
 videos: []
 ---
 
@@ -229,44 +393,108 @@ videos: []
 In *APIs and JSON* you sent an API key in an `X-API-Key` header. That's one way for a program to prove who it is. This lesson covers the others, and why they exist:
 
 - **Authentication** and **authorization**: two different questions.
-- The **Authorization** header and **bearer tokens**.
-- **Access tokens** that expire, and **scopes** that limit them.
-- Getting a token with **client credentials**.
-- How keys and tokens **leak**, and what to do when one does.
+- The **Authorization** header, and **bearer tokens**.
+- **Access tokens** that **expire**, and **scopes** that limit them.
+- Getting a token with **client credentials**, and Python's **`data=`**.
+- **Basic auth** and **JWTs**, two formats you'll meet everywhere.
+- How keys and tokens **leak**, **key rotation**, and **least privilege**.
+
+In the first task you'll do it all by hand with curl, and watch the API refuse in four different ways. In the second, you'll write it in Python.
 
 ## Two different questions
 
-Every protected API asks two separate questions:
+You met 401 and 403 in the last lesson. They come from two separate questions every protected API asks:
 
-1. **Authentication**: **who are you?** Proving your identity, with a key, a token or a password.
-2. **Authorization**: **what are you allowed to do?** Checking that identity's permissions.
+1. **Authentication**: **who are you?** The caller proves its identity, with a key, a token or a password.
+2. **Authorization**: **what are you allowed to do?** The API checks that identity's permissions for this action.
 
-They fail differently. A missing or invalid credential gets **401 Unauthorized** (despite the name, it's about authentication). A valid credential without permission gets **403 Forbidden**. You saw both in the last lesson, and you'll get both from the practice API in the task.
+They always happen in that order: the API can't decide what you may do until it knows who you are. And they fail differently:
+
+| Question | Fails with | Example |
+| --- | --- | --- |
+| Who are you? (authentication) | **401 Unauthorized** | No token, a made-up token, an expired token |
+| What may you do? (authorization) | **403 Forbidden** | A real token that isn't allowed to read reports |
+
+The names are confusing, because 401 says "Unauthorized" when it really means "unauthenticated". That's just a historical accident. Remember it by the question: 401 is "who?", 403 is "not you".
+
+<details>
+<summary>Quick check: a script's API key was deleted by an admin. Will its next request get 401 or 403?</summary>
+
+401. The API no longer recognizes the key, so it doesn't know who's calling. That's authentication failing.
+</details>
 
 ## API keys: simple, but blunt
 
-An **API key** is a long secret string that identifies a program. You've used one. Keys are popular because they're simple, but they have weaknesses:
+An **API key** is a long secret string that identifies a program. You've used one: `X-API-Key: practice-key`. Keys are popular because they're simple. You copy one from the service's website, put it in an environment variable, and send it with every request.
+
+But they have weaknesses:
 
 - They usually **never expire**. A key leaked three years ago still works today.
 - They're often **all-powerful**: one key can do everything the account can.
 - Replacing one means updating every program that uses it, by hand.
 
-They're fine for many server-to-server uses, as long as they're stored in environment variables and **rotated** (replaced with a new one, and the old one turned off) now and then, and immediately after any leak.
+They're fine for many server-to-server uses, as long as they're stored in environment variables and replaced now and then, and immediately after any leak. (That replacing has a name, **rotation**, and its own section near the end.)
+
+Tokens fix those weaknesses, at the cost of one extra step. That's most of this lesson.
 
 ## Tokens: short-lived and limited
 
-An **access token** is also a secret string, but it's **issued** for a purpose and has limits built in:
+### The problem tokens solve
 
-- It **expires**, often after an hour (`expires_in: 3600`). A leaked token is only useful for a short while. When it runs out, the program simply asks for a new one.
-- It has **scopes**: a list of what it may do, like `reports:read` or `orders:write`. A token that can only read reports can't delete anything, even if it's stolen.
+Imagine a hotel. You don't get a master key that opens every door forever. At the desk, you prove who you are once, and get a key card that opens **your room** and the gym, and **stops working** when you check out. Lose it, and the damage is small and short.
 
-Tokens are sent in the standard **Authorization** header, with the word **Bearer** in front:
+An **access token** is that key card. It's a secret string, like a key, but it's **issued** for a purpose, with limits built in:
 
-```text
-Authorization: Bearer at_6d40877ec0e7e87ddd59
+- It **expires**.
+- It has **scopes**: a list of what it may do.
+
+You get one from a **token endpoint**: an address whose only job is handing out tokens in exchange for proof of who you are. You'll do that exchange in a moment. First, what a token looks like when it arrives. Here's the practice API's real answer:
+
+```json
+{"access_token":"at_f2d06c59429aabd8de90","token_type":"Bearer","expires_in":3600,"scope":"reports:read"}
 ```
 
-"Bearer" means "whoever holds this may use it". There's no extra check that it's really you, so a token has to be guarded like a password.
+| Field | Means |
+| --- | --- |
+| `access_token` | The token itself. This is what you send with each request |
+| `token_type` | How to send it: as a **Bearer** token (next section) |
+| `expires_in` | How many seconds it lasts: 3600 is one hour |
+| `scope` | What it's allowed to do: read reports, and nothing else |
+
+### Token expiry
+
+**Token expiry** means a token stops working after a while, often an hour. That sounds like a nuisance, but it's the point: if a token leaks, into a log file or a screenshot, it's only useful to an attacker for a short while.
+
+When a token runs out, the API answers 401. The practice API treats one special token, `practice-expired-token`, as expired, so you can see the real answer:
+
+```text
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+www-authenticate: Bearer error="invalid_token", error_description="The access token expired"
+...
+{"error":"invalid_token","error_description":"The access token expired. Get a new one."}
+```
+
+The **`www-authenticate`** header is how an API says, in a standard way, what kind of credential it wants and what was wrong with yours. Here: a Bearer token, and this one expired.
+
+What should your program do? Simply get a new token, the same way it got the first, and carry on. Good programs do this automatically. They never ask a person.
+
+### Scopes
+
+**Scopes** are limits on what a token may do, written as short names like `reports:read` or `orders:write`. The program asks for the scopes it needs when it gets the token, and the API checks them on every request.
+
+A token with only `orders:read` asking for the sales report gets this real answer:
+
+```text
+HTTP/1.1 403 Forbidden
+content-type: application/json
+...
+{"error":"insufficient_scope","error_description":"This token is valid, but it lacks the reports:read scope."}
+```
+
+403, not 401: the API knows exactly which token this is (authentication worked), but that token isn't allowed to read reports (authorization failed). Scopes are what turn "who are you?" into "what may you do?".
+
+So a token that can only read reports can't delete anything, even if it's stolen.
 
 <details>
 <summary>Quick check: a token is valid but only has the orders:read scope. It asks for the sales report, which needs reports:read. What status comes back?</summary>
@@ -274,9 +502,131 @@ Authorization: Bearer at_6d40877ec0e7e87ddd59
 403 Forbidden. The API knows who's calling (authentication worked) but that token isn't allowed to read reports (authorization failed).
 </details>
 
+## The Authorization header and bearer tokens
+
+### One standard place for credentials
+
+An API key travels in a header each API names for itself: `X-API-Key`, `X-Invoicely-Key`, `api-key`. That works, but every API is different.
+
+HTTP has one **standard** header for credentials, called **Authorization**. Its value always has two parts: the **type** of credential, a space, then the credential itself:
+
+```text
+Authorization: Bearer at_f2d06c59429aabd8de90
+```
+
+| Part | Means |
+| --- | --- |
+| `Authorization:` | The standard header name for "here's my proof" |
+| `Bearer` | The type: a bearer token |
+| `at_f2d06c59429aabd8de90` | The token itself |
+
+You'll meet another type, `Basic`, later in this lesson. The type comes first so the API knows how to read the rest.
+
+### What "bearer" means
+
+A **bearer token** is one where **whoever holds it may use it**, like cash or a concert ticket. The API doesn't check that the person sending it is the one it was issued to. It only checks the token.
+
+That makes bearer tokens simple to use, and it's also why they must be guarded like passwords. Anyone who copies one from a log, a screenshot or a chat can use it until it expires.
+
+### Seeing it work, and fail
+
+With curl, you add the header with `-H`:
+
+```powershell
+curl.exe -s -i -H "Authorization: Bearer $token" http://localhost:4314/reports/sales
+```
+
+`$token` is a PowerShell variable holding the token, and PowerShell puts its value into the text before curl runs. Real answer:
+
+```text
+HTTP/1.1 200 OK
+content-type: application/json
+...
+{"orders":17,"revenue":363}
+```
+
+(Your numbers will differ. The report counts every order in the practice API, including the ones you created.)
+
+Now three ways to get it wrong, all real answers:
+
+| You send | You get |
+| --- | --- |
+| No Authorization header | `401` `Missing token. Send the header Authorization: Bearer <access_token>`, and `www-authenticate: Bearer realm="practice"` |
+| `Authorization: at_f2d...` (no `Bearer`) | `401` `Missing token...`: without the type, the API can't find a token at all |
+| `Authorization: Bearer made-up-token` | `401` `invalid_token`, `That token is not valid.` |
+
+The second one catches people out. The token is fine, but the header's format isn't, so the API treats it as missing.
+
+In Python, it's the same header in a dictionary:
+
+```python
+response = requests.get(BASE + "/reports/sales", headers={"Authorization": "Bearer " + token})
+```
+
+Notice the space after `Bearer`, inside the quotes. Without it, you'd send `Bearerat_f2d...`, which fails the same way.
+
+<details>
+<summary>Quick check: someone finds a valid bearer token in an old log file. Can they use it?</summary>
+
+Yes, until it expires. Whoever holds a bearer token may use it. That's why tokens must never be logged, and why they expire.
+</details>
+
 ## Getting a token: client credentials
 
-Where does a program get a token? From a **token endpoint**: an address that hands out tokens in exchange for proof. For a program acting on its own behalf (not for a particular person), that proof is a **client id** and a **client secret**, issued when the program was registered with the service. This is called the **client credentials** flow:
+### The exchange
+
+Where does a program get a token? From the token endpoint, in exchange for proof. For a program acting on its **own** behalf (not for a particular person), that proof is a **client id** and a **client secret**, issued when the program was registered with the service. The client id is like a username for the program, and the client secret is like its password.
+
+This exchange is called the **client credentials** flow. It's two steps:
+
+```text
+1. your program  →  POST /oauth/token  (client id, client secret, scope)
+                 ←  access token, expires in 3600 seconds
+2. your program  →  GET /reports/sales  (Authorization: Bearer <token>)
+                 ←  the report
+```
+
+Step 1 happens once an hour, or whenever the token runs out. Step 2 happens on every API call, with the same token, until it expires.
+
+### What the request looks like
+
+Here's step 1 with curl:
+
+```powershell
+curl.exe -s -d "grant_type=client_credentials&client_id=reports-app&client_secret=practice-secret&scope=reports:read" http://localhost:4314/oauth/token
+```
+
+The body isn't JSON. It's **form fields**: `name=value` pairs joined by `&`, the same layout as a query string, the way an HTML form sends what you typed. Token endpoints traditionally expect this. Here's what curl really sent, tidied up from its trace:
+
+```text
+POST /oauth/token HTTP/1.1
+Host: localhost:4314
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 100
+
+grant_type=client_credentials&client_id=reports-app&client_secret=practice-secret&scope=reports:read
+```
+
+- `Content-Type: application/x-www-form-urlencoded` is the official name for form fields. curl adds it for you with `-d`.
+- `grant_type=client_credentials` says which kind of exchange this is. ("Grant" is OAuth's word for "a way of getting a token". You'll meet another in the next lesson.)
+- `client_id` and `client_secret` prove which program this is.
+- `scope` asks for what the token should be allowed to do.
+
+Get the secret wrong, and the token endpoint refuses with a real 401:
+
+```text
+{"error":"invalid_client","error_description":"Wrong client_id or client_secret."}
+```
+
+Ask for a scope that doesn't exist, and you get a 400:
+
+```text
+{"error":"invalid_scope","error_description":"Unknown scope: orders:write. Use orders:read or reports:read."}
+```
+
+### data=: form fields from Python
+
+In Python, the same request uses **`data=`** instead of `json=`:
 
 ```python
 response = requests.post(BASE + "/oauth/token", data={
@@ -288,32 +638,156 @@ response = requests.post(BASE + "/oauth/token", data={
 token = response.json()["access_token"]
 ```
 
-- **`data=`** sends the dictionary as **form fields**, the way an HTML form would, rather than as JSON. Token endpoints traditionally expect this format. (`json=` sends JSON, and the API's documentation says which one it wants.)
-- `grant_type` says which kind of exchange this is.
-- The answer includes the `access_token`, its `token_type` ("Bearer"), `expires_in` (seconds), and the `scope` it was given.
+- **`data=`** takes a dictionary and sends it as form fields, `name=value&name=value`, with the form Content-Type. It's Python's version of curl's `-d "a=1&b=2"`.
+- **`json=`**, from *Designing REST APIs*, sends the dictionary as JSON instead.
 
-This is one part of a standard called **OAuth 2.0**. The next lesson covers its most famous part, "Log in with Google".
+Which one? Whichever the API's documentation asks for. Token endpoints almost always want `data=`. Most other endpoints that take a body want `json=`. Use the wrong one, and the server can't find the fields it expects, so it answers 400.
 
-## Other things you'll see
+This exchange is one part of a standard called **OAuth 2.0**. The next lesson covers its most famous part, "Log in with Google".
 
-- **Basic auth** sends a username and password with **every** request, in the Authorization header. They're only lightly encoded, not encrypted, so it's only acceptable over HTTPS, and tokens are usually better.
-- **JWTs** (JSON Web Tokens, said "jots") are a very common token format. A JWT is three chunks of text separated by dots. The middle chunk holds readable details, like who it's for, its scopes and when it expires, and the last is a signature proving the server issued it. Anyone can **read** a JWT, so it must never hold secrets. They return in Stage 4.
-- **Sessions and cookies** from *Cookies and sessions* do the same job for websites in a browser. Tokens are more common for mobile apps and programs calling APIs.
+<details>
+<summary>Quick check: in the client credentials flow, how often does the program send its client secret?</summary>
+
+Only when it asks the token endpoint for a new token, about once an hour. Every other request sends the short-lived token instead. So the long-lived secret travels much less often.
+</details>
+
+## Basic auth: a password with every request
+
+You'll meet an older, simpler method in many APIs and tools. **Basic auth** sends a username and password with **every** request, in the Authorization header, with the type `Basic`.
+
+curl does it with `-u`:
+
+```powershell
+curl.exe -s -v -u ada:practice-password -o NUL --stderr basic-request.txt http://localhost:4314/hello
+```
+
+`-v` (verbose) makes curl report everything it sends and receives, and `--stderr` saves that report in a file. Here's the request part of it, real:
+
+```text
+> GET /hello HTTP/1.1
+> Host: localhost:4314
+> Authorization: Basic YWRhOnByYWN0aWNlLXBhc3N3b3Jk
+> User-Agent: curl/8.15.0
+> Accept: */*
+```
+
+(The `>` marks what curl sent. The practice API doesn't check Basic auth, but that doesn't matter here: you're looking at what was **sent**.)
+
+`YWRhOnByYWN0aWNlLXBhc3N3b3Jk` looks scrambled, but it isn't secret at all. It's `ada:practice-password` in **base64**: a way of writing any text using only letters, digits, `+` and `/`, so it travels safely in a header. Anyone can turn it back. In the task, one line of PowerShell does exactly that:
+
+```text
+ada:practice-password
+```
+
+So Basic auth has two weaknesses:
+
+- Base64 is an **encoding**, not encryption. Anyone who sees the header has the password. That's why Basic auth is only acceptable over **HTTPS**, whose encryption hides the whole request from anyone on the network.
+- The **real password** travels with every single request, so there are many more chances for it to leak, and it never expires.
+
+Tokens are usually a better choice. But Basic auth is common in older systems, internal tools, and for sending a client id and secret to token endpoints.
+
+<details>
+<summary>Quick check: a colleague says "it's fine, Basic auth scrambles the password". Is it?</summary>
+
+No. It's base64, which anyone can decode in one line. Only HTTPS keeps it hidden on the network, and the password is still sent every time.
+</details>
+
+## JWTs: tokens you can read
+
+The practice API's tokens, like `at_f2d06c59429aabd8de90`, are random strings. They mean nothing on their own: the API looks each one up in its own records. Many real APIs use a different kind of token instead, called a **JWT** (JSON Web Token, said "jot").
+
+A JWT is three chunks of base64 text, separated by dots. Here's a real one, made for this lesson:
+
+```text
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJyZXBvcnRzLWFwcCIsInNjb3BlIjoicmVwb3J0czpyZWFkIiwiZXhwIjoxNzk4NzYxNjAwLCJpc3MiOiJwcmFjdGljZSJ9.Oaqyx0Cm3Usk59e9xkeVVqE0uohAheyuDvZ3w17c0g4
+```
+
+Decode the first two chunks, as you'll do in the task, and you get:
+
+```text
+{"alg":"HS256","typ":"JWT"}
+{"sub":"reports-app","scope":"reports:read","exp":1798761600,"iss":"practice"}
+```
+
+| Chunk | Holds |
+| --- | --- |
+| 1. Header | What kind of token this is, and how it's signed (`HS256`) |
+| 2. Payload | The details: who it's for (`sub`, "subject"), its scope, when it expires (`exp`, in seconds since 1970, here 1 January 2027), and who issued it (`iss`) |
+| 3. Signature | Proof that the server issued it, and that nobody has changed chunks 1 and 2 |
+
+The **signature** is made by the server with a secret key only it knows. If anyone edits the payload, say changing the scope to `admin`, the signature no longer matches, and the server rejects the token. That's why the API doesn't need to look a JWT up: it can check the signature and read the details straight from the token.
+
+The important lesson: **anyone can read a JWT.** The signature stops it being **changed**, not being **read**. So a JWT must never hold secrets, like passwords or card numbers. JWTs come back in the Stage 4 security lessons.
+
+<details>
+<summary>Quick check: someone decodes a JWT, changes "reports:read" to "admin" in the middle, and sends it. What happens?</summary>
+
+The server rejects it. The signature was made for the original middle chunk, and only the server can make a new one, so the changed token doesn't match.
+</details>
+
+## Sessions, keys and tokens side by side
+
+You've now met three ways to prove who's calling:
+
+| | Session cookie | API key | Access token |
+| --- | --- | --- | --- |
+| Used by | Websites, in a browser | Programs | Programs and apps |
+| Sent in | The Cookie header, by the browser | A header like X-API-Key | Authorization: Bearer |
+| Expires | When the session ends | Usually never | Often after an hour |
+| Limits | Whatever the user may do | Often everything | Its scopes |
+
+Sessions from *Cookies and sessions* do the job for websites in a browser. Tokens are more common for mobile apps and programs calling APIs.
 
 ## How credentials leak
 
-The usual ways, all of them common:
+### The usual ways
 
-- **Committed to Git**, even "just for a minute". It's in the history forever, as you saw in Stage 1, and bots scan public repositories for keys within minutes.
+All of these are common:
+
+- **Committed to Git**, even "just for a minute". It's in the history forever, as you saw in *Keeping secrets out, and reading history*, and bots scan public repositories for keys within minutes.
 - **Put in browser code**, where anyone can read it with F12.
 - **Written to logs**: printing a URL or headers that contain a key. The flaw task is exactly this.
+- **In a URL**, like `?key=abc123`. Addresses are recorded by servers, proxies and browsers' history.
 - **Pasted into chats, tickets or AI assistants** while asking for help.
 
-When one leaks, the order matters: **revoke or rotate it first**, then clean up. Deleting it from the code doesn't help while the old key still works.
+### Key rotation
 
-<Callout kind="warn" title="Least privilege">
-Give each program its own credential, with only the scopes it needs. If the reporting tool's token leaks, the attacker can read reports and nothing else, and you can cancel just that one. This idea is called **least privilege**, and Stage 4 builds on it.
-</Callout>
+**Key rotation** means replacing a key with a new one, and turning the old one off. Done carefully, it's four steps:
+
+1. **Create** a new key in the service's dashboard. Most services let two keys work at once, for exactly this reason.
+2. **Update** every program that uses the key, usually by changing an environment variable.
+3. **Check** everything still works with the new key.
+4. **Revoke** the old key, so it stops working.
+
+Good teams rotate keys regularly, every few months, so it's a practiced routine and not a panic. And they rotate **immediately** after any leak.
+
+After a leak, the order changes: **revoke first**, then clean up. Deleting the key from the code doesn't help while the old key still works, and it's still in the Git history anyway.
+
+<details>
+<summary>Quick check: a key leaked in a public repository. A teammate deletes it from the code and pushes. Are you safe?</summary>
+
+No. The key still works, and it's still in the Git history. Revoke or rotate it at the service first, then clean up the code.
+</details>
+
+## Least privilege
+
+Put it all together, and you get one principle that runs through all of security: **least privilege**. Give each program, and each person, only the access it needs, and nothing more.
+
+In practice:
+
+- **Its own credential.** Each program gets its own key or token, not one shared by five systems.
+- **Only the scopes it needs.** The reporting tool gets `reports:read`, not everything.
+- **As short-lived as practical.** Tokens that expire beat keys that don't.
+
+Then, if the reporting tool's token leaks, the attacker can read reports for an hour, and nothing else. And you can cancel just that one credential, without breaking anything else. Compare that with one all-powerful key shared by every system: leak it, and everything is exposed, and replacing it breaks everything at once.
+
+Stage 4 builds on this idea a lot.
+
+<details>
+<summary>Quick check: why give each system its own key, rather than one shared key?</summary>
+
+So a leak only exposes one system's access, and you can revoke that one key without breaking all the others. You can also see which system made which requests.
+</details>
 
 <ConsultantNote>
 Ask early in any engagement: "Where are your API keys, who can see them, and when were they last rotated?" You'll often find one all-powerful key shared by five systems and two ex-employees, written in a document. Moving to one scoped credential per system, kept in environment variables or a secret manager, is a cheap, high-value recommendation, and it makes the next leak a ten-minute fix instead of a crisis.
@@ -325,14 +799,17 @@ Ask early in any engagement: "Where are your API keys, who can see them, and whe
 | --- | --- |
 | **Authentication** | Proving who you are (fails with 401) |
 | **Authorization** | What you're allowed to do (fails with 403) |
-| **Authorization header** | The standard request header for credentials |
+| **Authorization header** | The standard request header for credentials: a type, a space, then the credential |
 | **Bearer token** | "Whoever holds this may use it", sent as `Authorization: Bearer …` |
-| **Access token** | A short-lived credential issued for a purpose |
+| **Access token** | A short-lived credential issued for a purpose, with scopes |
+| **Token endpoint** | The address that hands out tokens in exchange for proof |
 | **Token expiry** | Tokens stop working after a while, often an hour |
 | **Scopes** | Limits on what a token may do, like reports:read |
+| **`www-authenticate`** | A response header saying what credential the API wants, and what was wrong |
 | **Client credentials** | Getting a token with a program's client id and secret |
 | **`data=`** | Sends a dictionary as form fields instead of JSON |
-| **Basic auth** | A username and password with every request. HTTPS only |
-| **JWT** | A common, readable, signed token format |
+| **Basic auth** | A username and password, base64-encoded, with every request. HTTPS only |
+| **Base64** | A way of writing any text with plain letters and digits. Anyone can decode it |
+| **JWT** | A common token format: readable details plus a signature. Never put secrets in one |
 | **Key rotation** | Replacing a key with a new one, and turning the old one off |
 | **Least privilege** | Give each program only the access it needs, and nothing more |

@@ -3,8 +3,8 @@ id: firewalls-and-vpns
 title: "Firewalls and VPNs: who gets in, and private roads"
 order: 9
 topic: networks-and-the-web
-minutes: 55
-summary: How firewall rules decide which connections are allowed, why databases should never face the internet, and what a VPN really does, for a company and for someone in a café.
+minutes: 85
+summary: How firewall rules decide which connections are allowed, why databases should never face the internet, and what a VPN really does, for a company and for someone in a café. You'll read your own computer's firewall settings and rules.
 connectivity: offline
 prerequisites:
   - id: addresses-and-ports
@@ -13,12 +13,18 @@ prerequisites:
   - id: proxies
     need: essential
     why: The task uses .startsWith() from there.
+  - id: your-network
+    need: essential
+    why: Test-NetConnection, ipconfig and tracert come back here.
+  - id: processes-and-ports
+    need: helpful
+    why: Get-NetTCPConnection and listening on 127.0.0.1 are used in the task.
   - id: load-balancers
     need: helpful
     why: The design task builds on public and private parts of a system.
-revision: 1
+revision: 2
 teaches: [firewall-rule, inbound-outbound, default-deny, host-network-firewall, security-group, network-segmentation, vpn, corporate-vpn, consumer-vpn, split-tunneling, zero-trust]
-uses: [firewall, port, well-known-ports, ip-address, private-public-ip, router-nat, connection-timeout, encryption, https, padlock-meaning, dns, database, server-computer, ssh, load-balancer, reverse-proxy, single-point-of-failure, architecture-diagram, js-function, const-let, js-object, js-dot-access, js-array, for-of, triple-equals, js-string-methods, js-logic-operators, run-and-check]
+uses: [firewall, port, well-known-ports, ip-address, private-public-ip, router-nat, connection-refused, connection-timeout, encryption, https, padlock-meaning, dns, database, server-computer, ssh, load-balancer, reverse-proxy, single-point-of-failure, cdn, ddos-intro, architecture-diagram, js-function, const-let, js-object, js-dot-access, js-array, for-of, triple-equals, js-string-methods, js-logic-operators, run-and-check, test-netconnection, ipconfig, tracert, default-gateway, listen-address, ip-127, localhost, pipe, redirect, terminal, powershell, practice-folder]
 predict:
   id: p1
   type: mcq
@@ -31,6 +37,37 @@ predict:
   answer: 1
   why: A VPN moves your trust from the local network to the VPN company. It hides your traffic from the café and your internet provider, but the VPN provider sees it instead, and the websites you log in to still know exactly who you are.
 tasks:
+  - id: own-firewall
+    type: terminal
+    title: Read your own computer's firewall
+    instructions: |
+      Windows has a firewall built in, and PowerShell can show you its settings and rules. You'll only **look**: nothing here changes any setting, and none of it needs administrator rights.
+
+      You'll use `|` and `>` (from *The terminal*) and `Get-NetTCPConnection` (from *Processes and ports*). Groundwork must be running for the last step. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir firewall-lesson; cd firewall-lesson
+      - text: "Show the firewall's three profiles and what each does when no rule matches. `-PolicyStore ActiveStore` asks for the settings actually in force. `Format-Table` lays the chosen columns out as a table. Look for Block under DefaultInboundAction."
+        command: Get-NetFirewallProfile -PolicyStore ActiveStore | Format-Table Name, Enabled, DefaultInboundAction, DefaultOutboundAction > firewall-profiles.txt; Get-Content firewall-profiles.txt
+      - text: "Look at one real rule that Windows ships with, for its update-sharing feature. The first command shows its direction and action, and the second adds its protocol and port. `>>` adds to the end of the file instead of replacing it. `Format-List` shows one property per line."
+        command: Get-NetFirewallRule -Name DeliveryOptimization-TCP-In | Format-List DisplayName, Direction, Action, Enabled > one-rule.txt; Get-NetFirewallRule -Name DeliveryOptimization-TCP-In | Get-NetFirewallPortFilter | Format-List Protocol, LocalPort >> one-rule.txt; Get-Content one-rule.txt
+      - text: Count the inbound rules that are switched on and allow something. These are the holes in the default deny. Expect a few hundred, most of them for Windows' own features.
+        command: '"Inbound allow rules: " + (Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow).Count > rule-count.txt; Get-Content rule-count.txt'
+      - text: "See why Windows never asked you to allow Groundwork through the firewall: its practice API listens only on 127.0.0.1, which other computers can't reach anyway."
+        command: Get-NetTCPConnection -State Listen -LocalPort 4314 | Format-Table LocalAddress, LocalPort, State > groundwork-listen.txt; Get-Content groundwork-listen.txt
+    checks:
+      - path: firewall-lesson/firewall-profiles.txt
+        contains: Block
+        hint: Run the Get-NetFirewallProfile step, including `-PolicyStore ActiveStore`. Without it, Windows may show NotConfigured instead of Block.
+      - path: firewall-lesson/one-rule.txt
+        contains: LocalPort
+        hint: Run both commands in the Get-NetFirewallRule step, the second with `>>`. If Windows says no rule has that name, your edition of Windows may not include it. Ask for help in that case.
+      - path: firewall-lesson/rule-count.txt
+        contains: "Inbound allow rules:"
+        hint: Copy the whole counting step, including the quotes at the start.
+      - path: firewall-lesson/groundwork-listen.txt
+        contains: 127.0.0.1
+        hint: Is Groundwork running? Its practice API listens on port 4314. Run the Get-NetTCPConnection step again.
   - id: firewall-rules
     type: javascript
     title: Write a firewall's rule check
@@ -200,6 +237,50 @@ recall:
     type: self
     prompt: A client asks whether buying a consumer VPN will "make the company secure". What do you tell them?
     modelAnswer: A consumer VPN encrypts traffic from a device to the VPN company's server. That helps on untrusted Wi-Fi, but it doesn't stop phishing, weak passwords, viruses or unpatched software, and the VPN company can see the traffic instead. For staff reaching company systems, they want a company VPN (or a zero-trust access tool), together with good passwords, MFA and updates.
+  - id: r5
+    type: mcq
+    prompt: Your laptop's firewall blocks inbound and allows outbound. You open a website. Why does the web page get back in?
+    options:
+      - The page is the reply to a connection your laptop started, and firewalls let replies to outbound connections back in
+      - Web pages don't count as traffic
+      - The website has an inbound rule on your laptop
+      - It doesn't. Websites only work with the firewall off
+    answer: 0
+    why: Direction is about who starts the connection. Your laptop started it, so it's outbound, and the answers travel back over that same connection. Inbound rules are for strangers starting new connections to you.
+  - id: r6
+    type: mcq
+    prompt: A cloud server's web app works, but the developer's database tool gets "connection timed out" on port 5432. What's the most likely cause?
+    options:
+      - The security group has no rule allowing port 5432 from where the developer is, so the connection is silently dropped
+      - The database has crashed
+      - DNS is broken
+      - The certificate expired
+    answer: 0
+    why: A silent timeout is the firewall signature. And that's the right setting, since the database shouldn't be reachable from the internet. The developer should come in through the VPN instead.
+  - id: r7
+    type: mcq
+    prompt: A company has a strong firewall around its office network. Why does it still want the firewall on each laptop switched on?
+    options:
+      - Laptops leave the office, and even inside it, one infected machine shouldn't be able to reach every other one
+      - The network firewall only works on Mondays
+      - Laptops are faster with it on
+      - It doesn't need it
+    answer: 0
+    why: A network firewall only guards the edge of the network. A host firewall travels with the laptop to cafés and homes, and limits what a compromised neighbor can reach.
+  - id: r8
+    type: mcq
+    prompt: With a full (not split) company VPN on, you run tracert to a public website. What's different?
+    options:
+      - The route goes through the VPN tunnel to the company first, so the hops after your laptop are the company's network, not your home router and provider
+      - Nothing at all
+      - tracert stops working forever
+      - The website's IP address changes
+    answer: 0
+    why: All traffic enters the tunnel, comes out at the company's VPN gateway, and continues to the internet from there.
+  - id: r9
+    type: self
+    prompt: An attacker steals one employee's VPN password. Compare what they can reach under the old "inside is trusted" model and under zero trust.
+    modelAnswer: Under the old model, once connected to the VPN they're "inside", and can reach every system on the private network that the network allows. Under zero trust, every app checks the user and the device on every request, so they also need that employee's second factor and a healthy company device, and even then only reach the apps that employee is allowed to use.
 cards:
   - id: rules
     front: How does a firewall decide?
@@ -213,6 +294,21 @@ cards:
   - id: zero-trust
     front: What does "zero trust" mean?
     back: Don't trust a connection just because it's inside the network or on the VPN. Check the user and device on every request, for each app.
+  - id: in-out
+    front: Inbound vs. outbound, and what about the replies?
+    back: "Inbound: someone else starts a connection to you. Outbound: you start one. Replies travel back over the connection you started, so they're let in automatically. A typical computer blocks inbound and allows outbound."
+  - id: host-net
+    front: Host firewall vs. network firewall?
+    back: "Host: on one computer, like Windows' firewall, and it goes wherever the laptop goes. Network: guards everything behind it, like an office firewall or a home router. Real setups use both."
+  - id: sg
+    front: What's a security group?
+    back: "A cloud server's firewall rules, set in the cloud provider's dashboard: which ports are allowed in, from which addresses or from which other security groups. Anything not listed is denied."
+  - id: tunnel
+    front: What does a VPN tunnel actually do to your traffic?
+    back: "Each packet is encrypted and wrapped inside another packet addressed to the VPN server. The local network only sees scrambled packets going to the VPN server. The VPN server unwraps them and sends them on."
+  - id: split
+    front: Split tunneling vs. a full tunnel?
+    back: "Split: only company traffic goes through the VPN, and everything else goes straight out. Faster, but the company can't see or filter the rest. Full: everything goes through the company first."
 testOut:
   - id: t1
     type: mcq
@@ -237,6 +333,8 @@ docs:
     url: https://www.cloudflare.com/learning/access-management/what-is-a-vpn/
   - title: "Microsoft Learn: Windows Firewall overview"
     url: https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/
+  - title: "Microsoft Learn: Get-NetFirewallRule"
+    url: https://learn.microsoft.com/en-us/powershell/module/netsecurity/get-netfirewallrule
 videos: []
 ---
 
@@ -244,28 +342,91 @@ videos: []
 
 In *Addresses and ports* you met a **firewall** as "something that blocks some connections on purpose", the usual reason a connection times out. This lesson looks at how they decide, and at **VPNs**, which are often sold as security but do something quite specific:
 
-- **Firewall rules**: inbound and outbound, ports, sources, and **default deny**.
-- Firewalls on your own computer and around whole networks, including the cloud's **security groups**.
+- **Firewall rules**: what each part of a rule means, read from a real rule on your own computer.
+- **Inbound and outbound**, and **default deny**, which your computer already uses.
+- Firewalls on your own computer and around whole networks, and the cloud's **security groups**.
 - **Network segmentation**: public and private zones.
-- **VPNs**: the company kind and the consumer kind, and what each really protects.
+- **VPNs**: what the tunnel really does, the company kind and the consumer kind, and **split tunneling**.
 - **Zero trust**, the idea that's replacing "inside the network means safe".
 
-## How a firewall decides
+## The problem: every listening program is a door
 
-A firewall checks each connection against a list of **rules**, in order. A rule says, roughly:
+Picture a server on the internet running a shop. Several programs on it listen on ports: the website on 443, SSH on 22 so the developer can log in, and the database on 5432. In *Processes and ports* you saw that a program listening on `0.0.0.0` accepts connections from any computer that can reach it. On the internet, that's every computer in the world.
+
+And the world is knocking. Automated scanners try every public IP address, every few minutes, on common ports: "is there a database on 5432? Remote desktop on 3389? Let's try some passwords." A brand-new cloud server typically sees its first scan within minutes of starting.
+
+The website **should** be reachable by everyone. The database **shouldn't** be reachable by anyone except the website. You could rely on every program being perfectly configured and every password being strong. Or you could put something in front that refuses the connections nobody should be making, before they reach the program at all. That's the firewall's job.
+
+## Firewall rules
+
+A firewall checks each new connection against a list of **rules**. A rule says, roughly:
 
 > **Allow** (or deny) connections **coming in** to port **443**, **from** any address.
 
-Each rule looks at a few things:
+Here's a real one. Windows ships with it, for the feature that shares Windows updates between computers. In the task you'll print it from your own computer:
 
-- **Direction**: **inbound** (someone connecting to you) or **outbound** (you connecting out).
-- **Port**: which service, like 443 for HTTPS or 22 for SSH.
+```text
+DisplayName : Delivery Optimization (TCP-In)
+Direction   : Inbound
+Action      : Allow
+Enabled     : True
+
+Protocol  : TCP
+LocalPort : 7680
+```
+
+Line by line:
+
+| Line | Meaning |
+| --- | --- |
+| `DisplayName` | A human-readable name, so people know what the rule is for |
+| `Direction : Inbound` | It's about connections **other** computers start **to** this one |
+| `Action : Allow` | If a connection matches, let it through |
+| `Enabled : True` | The rule is switched on. Rules can be kept but switched off |
+| `Protocol : TCP` | It only applies to TCP connections, not UDP |
+| `LocalPort : 7680` | Only connections to port 7680 on this computer |
+
+Windows stores the **source**, which addresses the rule applies to, separately. For this rule it's `Any`: any computer may connect to port 7680.
+
+So every rule has the same few parts:
+
+- **Direction**: inbound or outbound (next section).
+- **Protocol and port**: which service, like TCP 443 for HTTPS or TCP 22 for SSH.
 - **Source**: which addresses it applies to. "Any", or a range like the office network, `10.0.0.something`.
 - **Action**: allow or deny.
 
-The first rule that matches decides. And the most important rule of all is the one at the end: **if nothing matched, deny**. This is **default deny**. You list exactly what should get through, so anything you forgot is blocked rather than accidentally open.
+The firewall checks the rules **in order**, and the **first** rule that matches decides. In the JavaScript task you'll write exactly that decision.
 
-A typical web server's inbound rules:
+<details>
+<summary>Quick check: a rule says "Inbound, TCP, port 22, from 10.0.0.x, Allow". A connection arrives on port 22 from 203.0.113.9. Does this rule let it in?</summary>
+
+No. The port matches, but the source doesn't: 203.0.113.9 doesn't start with 10.0.0. The rule doesn't apply, so the firewall moves on to the next rule.
+</details>
+
+## Inbound and outbound
+
+**Direction** is about **who starts the connection**:
+
+- **Inbound**: another computer starts a connection **to** yours. Someone visiting a website on your server, or a scanner trying your database port.
+- **Outbound**: your computer starts a connection **out**. Your browser opening a website, or `npm install` downloading packages.
+
+The common confusion: when you open a website, the page comes **in** to your computer. Isn't that inbound? No. Your browser **started** the connection, so it's outbound, and the page is the **reply**, travelling back over that same connection. Firewalls remember the connections you started and let their replies back in automatically. Inbound rules are only about **strangers starting new connections** to you.
+
+That's why the most common setting for an ordinary computer is: **block inbound, allow outbound**. You can open any website you like, and nobody out there can start a connection to you. Your own computer is almost certainly set up like that, as you'll see next.
+
+<details>
+<summary>Quick check: your firewall blocks all inbound connections. Can you still download a file in your browser?</summary>
+
+Yes. The download is the reply to a connection your browser started, which is outbound. Replies to your own outbound connections are let back in.
+</details>
+
+## Default deny
+
+What happens to a connection that **no** rule matches? That's the most important decision of all.
+
+**Default deny** means: if nothing matched, **block it**. You list exactly what should get through, and everything else is refused. If someone forgets a rule, the forgotten thing is blocked, which is annoying, rather than open, which is dangerous. Security people call that "failing safe".
+
+A typical web server's inbound rules, with default deny at the end:
 
 | # | Direction | Port | From | Action |
 | --- | --- | --- | --- | --- |
@@ -273,52 +434,233 @@ A typical web server's inbound rules:
 | 2 | In | 22 | 10.0.0.x (office) | Allow |
 | (end) | In | anything | anything | **Deny** |
 
-In the task you'll write exactly this decision in JavaScript.
+Walk four connections through it, checking rules from the top:
+
+| Connection | Rule 1? | Rule 2? | Result |
+| --- | --- | --- | --- |
+| Port 443 from 198.51.100.20 | Matches | | Allowed by rule 1 |
+| Port 22 from 10.0.0.5 | Wrong port | Matches | Allowed by rule 2 |
+| Port 22 from 203.0.113.9 | Wrong port | Wrong source | Denied by default |
+| Port 5432 from 203.0.113.9 | Wrong port | Wrong port | Denied by default |
+
+Nobody wrote a rule about the database port, 5432, and it's blocked anyway. That's default deny working.
+
+### Your own computer already does this
+
+In the task you'll ask Windows for its firewall's defaults. On a typical Windows computer it prints:
+
+```text
+Name    Enabled DefaultInboundAction DefaultOutboundAction
+----    ------- -------------------- ---------------------
+Domain     True                Block                 Allow
+Private    True                Block                 Allow
+Public     True                Block                 Allow
+```
+
+- Windows keeps three **profiles**, sets of settings for different kinds of network. **Public** is for networks like a café's, **Private** for your home, and **Domain** for a company network that manages your computer. Windows picks one based on which network you're on.
+- **Enabled True**: the firewall is on in all three.
+- **DefaultInboundAction Block**: an inbound connection that matches no rule is blocked. That's default deny.
+- **DefaultOutboundAction Allow**: outbound connections are allowed unless a rule blocks them.
+
+Then the inbound **allow** rules are the holes in that default deny. The task counts them: expect a few hundred, almost all for Windows' own features, like the Delivery Optimization rule above.
+
+<Callout title="Why the task says -PolicyStore ActiveStore">
+Without it, `Get-NetFirewallProfile` often shows `NotConfigured` instead of Block and Allow. That means "nobody changed this, so Windows' built-in default applies". Asking for the **active** settings shows what's actually in force.
+</Callout>
 
 <details>
-<summary>Quick check: with the table above, can someone at home connect to port 22?</summary>
+<summary>Quick check: with the table of rules above, can someone at home connect to port 22?</summary>
 
 No. Rule 2 only allows the office's addresses, so default deny blocks them. (They'd use the VPN, coming up.)
 </details>
 
 ## A firewall when it blocks: silence
 
-Firewalls usually block by **dropping** the packet silently, rather than answering "no". That's why a blocked connection **hangs and times out**, while a port with nothing listening gives an instant **connection refused**. Silence tells an attacker nothing, not even that the computer exists.
+When a firewall blocks a connection, it usually **drops** the packets silently, rather than answering "no". You saw two different failures in the health-check task in *Load balancers*:
 
-## Where firewalls live
+```text
+curl: (28) Operation timed out after 2001 milliseconds with 0 bytes received
+curl: (7) Failed to connect to localhost:4389 after 0 ms: Could not connect to server
+```
 
-- **On your own computer.** Windows has a built-in firewall. When a program first tries to listen on the network, Windows may ask "Allow access?" That's this firewall adding an inbound rule. (Groundwork listens only on `127.0.0.1`, which the firewall doesn't need to open, so it never asks.)
-- **Around a network.** Office routers and dedicated firewall boxes filter traffic for everything behind them.
-- **In the cloud.** Every cloud server sits behind rules you configure, called **security groups** in AWS and **network security groups** in Azure. They're firewalls managed through a web page.
+Error 7 came back in **0 ms**: the computer answered straight away, "nothing listens on that port". That's **connection refused**. Error 28 waited until curl gave up. A firewall that drops packets looks like the second kind from the outside: you send the connection request, nothing ever comes back, and eventually your tool times out. `Test-NetConnection` behaves the same way: `False` in a fraction of a second means refused, `False` after many seconds of waiting usually means something in the way is dropping it.
 
-A firewall on one computer is a **host firewall**, and one guarding a whole network is a **network firewall**. Real systems use both.
+Silence is on purpose. A refusal tells a scanner "there's a computer here". Silence tells it nothing, not even that the computer exists.
 
-## Segmentation: not everything belongs on the internet
+So when a client says "the connection just hangs", think firewall: a missing allow rule somewhere along the way.
+
+## Where firewalls live: host and network
+
+A firewall on one computer, protecting just that computer, is a **host firewall**. One that sits where a network meets the outside world, protecting everything behind it, is a **network firewall**.
+
+### Host firewalls
+
+Windows' built-in firewall, the one you'll read in the task, is a host firewall. When a program first tries to **listen** for connections from other computers, Windows may pop up "Allow access?". Clicking Allow adds an inbound rule for that program.
+
+Groundwork never asks. In the task you'll see why:
+
+```text
+LocalAddress LocalPort  State
+------------ ---------  -----
+127.0.0.1         4314 Listen
+```
+
+Its practice API listens only on `127.0.0.1`, which, as you saw in *Processes and ports*, only this computer can reach. There's nothing for the firewall to open.
+
+A host firewall goes **wherever the computer goes**: to the café, the hotel, the airport. It also protects a computer from its **neighbors** on the same network, which matters when one of them is infected.
+
+### Network firewalls
+
+An office has a dedicated firewall box, or a router with firewall features, where its network meets the internet. It filters traffic for every device behind it.
+
+Your home router is a simple one, even if it doesn't say so. Because of NAT, from *Addresses and ports*, a connection someone on the internet starts can't reach your laptop unless you've set up **port forwarding**: a router setting that says "send connections on this port to that device". Each port forward is a hole in your home's default deny, and an old forgotten one is worth checking for.
+
+Real setups use **both**. The network firewall keeps the outside world out, and each host firewall limits the damage if something inside goes wrong.
+
+<details>
+<summary>Quick check: the office has a good network firewall. A staff member takes their laptop to a café. Which firewall protects it there?</summary>
+
+Only its own host firewall. The office's network firewall only guards devices behind it, in the office.
+</details>
+
+## Security groups: firewalls in the cloud
+
+In the cloud you don't have a box to plug in. Instead, every cloud server sits behind rules you set in the cloud provider's dashboard. AWS calls them **security groups**, and Azure calls them **network security groups**. They're firewalls managed through a web page.
+
+A web server's security group, as you'd see it laid out in AWS:
+
+| Type | Protocol | Port range | Source |
+| --- | --- | --- | --- |
+| HTTPS | TCP | 443 | 0.0.0.0/0 |
+| SSH | TCP | 22 | 10.0.0.0/16 |
+
+- `0.0.0.0/0` is how the cloud writes "any address".
+- `10.0.0.0/16` is a range: every address starting `10.0.`. Here, the company's private network.
+- There's no deny row. Security groups only list what's **allowed**, and everything else is denied. Default deny is built in.
+
+One feature is especially useful: the **source** can be **another security group**, rather than addresses. The database's security group can say "allow port 5432 from members of the *web-servers* group". Add a fifth web server to that group and it can reach the database at once. Nothing else can, from anywhere.
+
+The failure you'll see when a rule is missing is the silence from above. "My database tool says connection timed out" usually means there's no rule allowing that port from where you are. For a database, that's usually **correct**: the fix is to come in through the VPN, not to open the port.
+
+<details>
+<summary>Quick check: a new cloud server's website times out for everyone, though the web server program is running fine. What do you check first?</summary>
+
+The security group. With default deny, if nobody added a rule allowing port 443 from 0.0.0.0/0, every visitor's connection is silently dropped.
+</details>
+
+## Network segmentation: not everything belongs on the internet
 
 Think back to the load balancer design: only the load balancer faced the internet, and the app servers and database were on a **private network**. That's **network segmentation**: splitting a system into zones, so each part is only reachable by what genuinely needs it.
 
 - **Public zone**: the website, the load balancer, the VPN gateway. Only on the ports they need.
 - **Private zone**: databases, admin tools, internal services. Unreachable from the internet at all.
 
+Firewall rules, often security groups, enforce the zones. For a shop, the allowed connections look like this, and everything else is denied:
+
+| From | To | Port | Why |
+| --- | --- | --- | --- |
+| The internet | Load balancer | 443 | Visitors use the shop |
+| Load balancer | App servers | 3000 | Passing requests on |
+| App servers | Database | 5432 | Reading and saving orders |
+| The internet | Database | any | **Denied.** Nobody outside needs it |
+
+Even if an attacker learns the database's password, they can't use it from the internet: there's no route in. They'd have to break into an app server first. Each zone is another wall.
+
+The same idea protects a CDN's origin, from the last lesson: the origin's firewall allows only the CDN's addresses, so attackers can't go round the CDN.
+
 <Callout kind="warn" title="The breaches that happen every week">
 Databases, remote desktop (port 3389) and admin panels left open to the internet "just for now" are among the most common causes of real break-ins. Automated scanners sweep the whole internet constantly, and they find an open database port within hours. If a developer needs access from home, that's what a VPN is for.
 </Callout>
 
+<details>
+<summary>Quick check: which parts of a shop belong in the public zone?</summary>
+
+Only the parts visitors must reach directly: the load balancer (or website) on 443, and the VPN gateway for staff. App servers, the database and admin tools go in the private zone.
+</details>
+
 ## VPNs: a private road through a public network
 
-A **VPN** (virtual private network) creates an **encrypted tunnel** from your device to a VPN server. Everything you send goes through the tunnel, comes out at the VPN server, and continues from there. Anyone in between, like the café's Wi-Fi or your internet provider, sees only scrambled data going to the VPN server.
+Two problems lead to the same tool.
 
-There are two quite different uses.
+- A staff member at home needs the admin panel, which lives in the private zone. Segmentation means it's unreachable from the internet, on purpose. How do they get in without opening it to everyone?
+- You're on café Wi-Fi. Anyone running that network, or anyone sharing it with the right tools, can see where your traffic goes. HTTPS hides **what** you send, but not **which** sites you connect to.
 
-### The company VPN
+A **VPN** (virtual private network) solves both by building an **encrypted tunnel** from your device to a **VPN server** somewhere else. Here's what happens, step by step, when a staff member at home connects to the company VPN and opens the admin panel at `10.0.1.20`:
 
-A **corporate VPN** lets staff outside the office reach the company's **private network**, as if they were plugged in at their desk. The admin panel and database stay off the internet, and staff connect to the VPN gateway first. That's the design in the task.
+1. The VPN app on her laptop (address `192.168.1.23` on her home network) connects to the company's **VPN gateway**, a server in the public zone at `198.51.100.5`. She logs in.
+2. The VPN app gives her laptop a second, **virtual network adapter**, with an address from the company's private range, like `10.8.0.14`. Run `ipconfig` while connected and it shows up as an extra adapter, next to Wi-Fi.
+3. She opens `10.0.1.20`. Her laptop **encrypts** that request and **wraps** it inside another packet addressed to `198.51.100.5`. That's the tunnel: a packet inside a packet.
+4. Her home router, her internet provider and everything on the way see only scrambled packets going to `198.51.100.5`. They can't tell what's inside or where it's really going.
+5. The VPN gateway unwraps and decrypts the packet. Inside is a request for `10.0.1.20` from `10.8.0.14`. The gateway is on the private network, so it sends it on.
+6. The admin panel answers. The reply goes back the same way: wrapped and encrypted by the gateway, unwrapped by her laptop.
 
-Often only traffic for company systems goes through the tunnel, and everything else, like YouTube, goes straight to the internet. This is **split tunneling**. It's faster, but the company can't see or filter that other traffic.
+To the admin panel, she looks like a computer on the company's network. To everyone in between, she's just talking to `198.51.100.5`.
 
-### The consumer VPN
+One way to see the tunnel from your own computer: with a VPN on, `tracert` shows a different path. Hop 1 is normally your own router. With a VPN sending all your traffic through the tunnel, the hops after your laptop are the VPN's network, because that's where your packets really go first.
 
-A **consumer VPN** (the kind advertised on podcasts) sends **all** your traffic through the VPN company's servers. What it really does:
+There are two quite different uses of this same tool.
+
+<details>
+<summary>Quick check: on café Wi-Fi with a VPN on, what can the café's network see?</summary>
+
+That you're sending scrambled packets to the VPN server's address, and roughly how much. Not which websites you're visiting, and not what you're sending.
+</details>
+
+## The corporate VPN
+
+A **corporate VPN** lets staff outside the office reach the company's **private network**, as if they were plugged in at their desk. It's the first problem above, solved: the admin panel and the database stay off the internet, and staff connect to the VPN gateway first. The gateway is the **only** private-zone door that faces the internet, and it demands a login (ideally with a second factor, like a code on a phone). That's the design in the architecture task.
+
+What it gives the company:
+
+- Private systems stay private. Only people who've logged in to the VPN can reach them.
+- One place to control access: when someone leaves, their VPN account is switched off.
+- Traffic between home and office is encrypted, even over home Wi-Fi.
+
+<details>
+<summary>Quick check: why is "open the admin panel to the internet, but with a strong password" worse than putting it behind a corporate VPN?</summary>
+
+Because then the admin panel itself is exposed to every scanner on the internet, and any weakness in it can be attacked directly. Behind the VPN, an attacker first has to get through the VPN login, and the admin panel isn't reachable at all from outside.
+</details>
+
+## Split tunneling
+
+Once the corporate VPN is on, which traffic goes through the tunnel? There are two choices.
+
+- **Full tunnel**: **everything** goes through the company first. YouTube, news sites, the lot. The company can filter and record all of it, but everything is slower, and the company's internet connection carries every employee's video calls and streaming.
+- **Split tunneling**: **only** traffic for company systems goes through the tunnel. Everything else goes straight from the laptop to the internet, as if the VPN weren't there.
+
+With split tunneling on, the laptop sorts each connection by its destination:
+
+| Destination | Goes |
+| --- | --- |
+| `10.0.1.20` (the admin panel, a company address) | Through the tunnel, to the VPN gateway |
+| The company's mail server | Through the tunnel |
+| youtube.com | Straight out, through home Wi-Fi |
+| A news site | Straight out |
+
+It's faster and cheaper, which is why it's common. The cost: the company can't see or filter the traffic that doesn't go through the tunnel, so a laptop with split tunneling is only as protected as its own host firewall and antivirus for everything else.
+
+<details>
+<summary>Quick check: with split tunneling, a staff member visits a dodgy website. Does the company's web filter see it?</summary>
+
+No. That traffic went straight out through her home connection, not through the tunnel, so it never passed the company's filter.
+</details>
+
+## The consumer VPN
+
+A **consumer VPN** (the kind advertised on podcasts) uses the same tunnel for the second problem: it sends **all** your traffic through the VPN company's servers, and from there out to the internet. There's no private network at the other end. It's purely about who can see your traffic on the way.
+
+Who sees what, when you visit `news.example` over HTTPS:
+
+| Who | Without a VPN | With a consumer VPN |
+| --- | --- | --- |
+| The café's Wi-Fi | That you connect to news.example | Only scrambled packets to the VPN server |
+| Your internet provider | That you connect to news.example | Only scrambled packets to the VPN server |
+| **The VPN company** | Nothing | That you connect to news.example |
+| news.example | Your IP address | The VPN server's IP address |
+| The pages you read | Hidden by HTTPS | Still hidden by HTTPS |
+
+Read the table and the trade is clear. A consumer VPN **moves** your trust from the local network and your provider to the VPN company. It doesn't remove the need for trust.
 
 | It does | It doesn't |
 | --- | --- |
@@ -326,13 +668,37 @@ A **consumer VPN** (the kind advertised on podcasts) sends **all** your traffic 
 | Make sites see the VPN server's IP address instead of yours | Stop viruses, phishing or weak passwords |
 | Help on untrusted Wi-Fi | Hide anything from the VPN company, which now sees your traffic |
 
-Notice that HTTPS already hides **what** you send to each site. A consumer VPN mainly hides **which** sites you connect to, and from whom. It moves your trust from the local network to the VPN company. Sometimes that's a good trade, but it isn't "security" in general.
+Sometimes that's a good trade, but it isn't "security" in general.
+
+<details>
+<summary>Quick check: you log in to your email through a consumer VPN. Does your email provider know it's you?</summary>
+
+Yes. You logged in. The VPN only changes which IP address the email provider sees, not who's logged in.
+</details>
 
 ## Zero trust
 
-The old model was a castle with a moat: everything inside the network (or on the VPN) is trusted, everything outside isn't. The trouble is that once an attacker gets inside, through one stolen password or one infected laptop, they can reach everything.
+The VPN model has a weakness built in. It's a castle with a moat: everything **inside** the network, or connected to the VPN, is trusted, and everything outside isn't. The trouble is what happens once an attacker is inside:
 
-**Zero trust** flips that: **don't trust a connection just because of where it comes from**. Check who the user is, and whether their device is healthy, for **each** app, on **every** request. Tools like Cloudflare Access, Microsoft Entra and Tailscale do this, often replacing the traditional VPN. You'll come back to it in Stage 4's security lessons.
+1. One employee's VPN password is stolen, through a fake login page.
+2. The attacker connects to the VPN. To the network, they're now "inside".
+3. From there, they can reach everything the network allows: every internal app, every file share, maybe the database. Nothing asks them again who they are.
+
+**Zero trust** flips that: **don't trust a connection just because of where it comes from**. Being inside the office, or on the VPN, earns nothing on its own. Instead, **every** app checks, on **every** request:
+
+- **Who** is this? A login, with a second factor.
+- **Which device**? Is it a company laptop, with updates installed and the disk encrypted?
+- **Is this person allowed this app?** The accountant gets the accounting system, not the server admin tools.
+
+With zero trust, the stolen password alone gets the attacker nowhere: they don't have the second factor or a healthy company device, and even with both, they'd only reach the apps that one employee uses.
+
+In practice, a zero-trust access tool sits in front of each internal app, often in place of the traditional VPN. Tools like Cloudflare Access, Microsoft Entra and Tailscale do this. You'll come back to it in Stage 4's security lessons.
+
+<details>
+<summary>Quick check: under zero trust, does a request from inside the office get less checking than one from home?</summary>
+
+No. Location earns nothing. Both have to prove who the user is and that the device is healthy, for each app.
+</details>
 
 ## JavaScript: && and ||
 
@@ -343,6 +709,9 @@ const fromMatches = rule.from === "any" || connection.from.startsWith(rule.from)
 if (portMatches && fromMatches) { ... }
 ```
 
+- The first line: the source matches if the rule says `"any"`, **or** the connection's address starts with the rule's address.
+- The second line: the rule applies only if the port matches **and** the source matches.
+
 <ConsultantNote>
 "What's open to the internet?" is one of the most valuable questions in any review, and it's quick to answer: list the cloud security group rules and the router's port forwards. Anything beyond the website, the load balancer and the VPN needs a very good reason. A small client with an open database or remote desktop is a breach waiting to happen, and closing it is usually an afternoon's work.
 </ConsultantNote>
@@ -351,14 +720,17 @@ if (portMatches && fromMatches) { ... }
 
 | Word | Meaning |
 | --- | --- |
-| **Firewall rule** | Direction, port, source and action, checked in order |
-| **Inbound / outbound** | Connections coming in to you / going out from you |
+| **Firewall rule** | Direction, protocol and port, source and action, checked in order |
+| **Inbound / outbound** | Connections others start to you / connections you start out. Replies to yours come back in |
 | **Default deny** | Anything not explicitly allowed is blocked |
-| **Host vs. network firewall** | Protecting one computer / a whole network |
-| **Security group** | A cloud server's firewall rules |
+| **Firewall profile** | Windows' sets of firewall settings for public, private and company networks |
+| **Host vs. network firewall** | Protecting one computer / everything behind it |
+| **Port forwarding** | A router setting that sends outside connections on a port to one device |
+| **Security group** | A cloud server's firewall rules, set in the provider's dashboard |
 | **Network segmentation** | Public and private zones, so only what must face the internet does |
 | **VPN** | An encrypted tunnel from your device to a VPN server |
+| **VPN gateway** | The VPN server at the company end of the tunnel |
 | **Corporate VPN** | Lets staff reach a company's private network from outside |
-| **Consumer VPN** | Sends your traffic through a VPN company, hiding it from the local network |
+| **Consumer VPN** | Sends your traffic through a VPN company, hiding it from the local network but not from them |
 | **Split tunneling** | Only company traffic goes through the VPN |
 | **Zero trust** | Check the user and device for every app, wherever they connect from |

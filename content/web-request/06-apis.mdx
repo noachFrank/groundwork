@@ -3,8 +3,8 @@ id: apis
 title: "APIs and JSON: software talking to software"
 order: 6
 topic: software-talking
-minutes: 60
-summary: How programs ask each other for things, what JSON is, and where the data behind an API comes from.
+minutes: 110
+summary: How programs ask each other for things, how to read API docs, calling an API from curl and Python, where API keys go (and where they must never go), and the database and SQL behind most APIs.
 connectivity: offline
 prerequisites:
   - id: https
@@ -16,9 +16,9 @@ prerequisites:
   - id: python-dicts-data
     need: essential
     why: API answers are JSON, read as lists and dictionaries.
-revision: 2
+revision: 3
 teaches: [api, rest, api-promise, requests-get, status-code-attr, response-json-py, api-key-header, keys-in-browser, database, table, sql, sql-select, sql-where, sql-join, foreign-key, left-join, api-docs]
-uses: [api-intro, json, json-object, json-array, http, http-method, url-path, http-header, status-code, requests-intro, keyword-arguments, import-module, function, return-statement, for-loop, running-total, if-statement, comparison-operators, dictionary, dict-key-access, none-value, type-conversion, api-key, secret, frontend, backend, browser-runs-js, run-and-check, json-loads]
+uses: [api-intro, json, json-object, json-array, http, http-method, url-path, http-header, status-code, status-families, response-body, content-type, requests-intro, keyword-arguments, curl, curl-output-file, terminal, powershell, practice-folder, network-tab, keyerror, environment-variable, devtools-console, import-module, function, return-statement, for-loop, running-total, if-statement, comparison-operators, dictionary, dict-key-access, none-value, type-conversion, api-key, secret, frontend, backend, browser-runs-js, run-and-check, json-loads]
 predict:
   id: p1
   type: mcq
@@ -106,6 +106,37 @@ tasks:
 
       def find_order(order_id):
           return requests.get(BASE + "/orders/" + str(order_id)).json()
+  - id: rest-by-hand
+    type: terminal
+    title: Use the practice API from its documentation
+    instructions: |
+      You'll use: curl with `-i`, `-s`, `-o`, `-H` and `-d` (from *The trip a web request takes* and *HTTP: how browsers and servers talk*), and `Set-Content` to write a file.
+
+      Keep the practice API's documentation from the Learn section open beside you. Every request here is one of its endpoints, and every answer should match what the docs promise.
+    steps:
+      - text: Open PowerShell and move into your practice folder.
+        command: cd $HOME\Groundwork-Practice
+      - text: "List the orders: `GET /orders`. You get a JSON array of order objects. (If you created orders in the HTTP lesson's lab, they're in the list too.)"
+        command: curl.exe http://localhost:4314/orders
+      - text: "Filter with a query, as the docs describe: only Grace's orders. The quotes keep the whole address together as one piece."
+        command: curl.exe "http://localhost:4314/orders?customer=grace"
+      - text: "One order that doesn't exist. The docs promise a `404` with a JSON error. Check it keeps its promise."
+        command: curl.exe -i http://localhost:4314/orders/999
+      - text: "Write a new order's details into a file, as JSON. (Typing JSON straight into a PowerShell command is unreliable, as the Learn section shows, so a file is the dependable way.)"
+        command: "Set-Content new-order.json '{\"customer\": \"Lin\", \"item\": \"Mouse\", \"total\": 25}'"
+      - text: "Try to create it without the key. The docs say creating needs `X-API-Key`, so expect `401 Unauthorized`. `-d \"@new-order.json\"` means \"send the contents of this file as the body\"."
+        command: 'curl.exe -i -H "Content-Type: application/json" -d "@new-order.json" http://localhost:4314/orders'
+      - text: "Now with the key, in a header, saving the response. Expect `201 Created`, a `location:` header saying where the new order lives, and the new order in the body, with its own id."
+        command: 'curl.exe -s -i -H "X-API-Key: practice-key" -H "Content-Type: application/json" -d "@new-order.json" -o created.txt http://localhost:4314/orders; Get-Content created.txt'
+      - text: "Read your new order back, using the path from the `location:` header in the last step. Replace `122` with your order's number."
+        command: curl.exe http://localhost:4314/orders/122
+    checks:
+      - path: new-order.json
+        contains: Lin
+        hint: This is created by the `Set-Content new-order.json ...` step.
+      - path: created.txt
+        contains: 201 Created
+        hint: This is created by the step that sends the key. If it says 401, check the `X-API-Key` header. If it says 400, check new-order.json contains the JSON exactly as given.
   - id: join-sql
     type: sql
     title: Look behind the API at the database
@@ -127,6 +158,47 @@ tasks:
       FROM customers
       JOIN orders ON orders.customer_id = customers.id
       WHERE orders.total > 20;
+    wrong: |
+      SELECT customers.name, orders.item
+      FROM customers
+      JOIN orders ON orders.customer_id = customers.id;
+  - id: select-where-sql
+    type: sql
+    title: SELECT and WHERE, one table
+    dataset: shop
+    instructions: |
+      You'll use: `SELECT`, `FROM` and `WHERE`, from this lesson's SQL sections.
+
+      The practice database has two tables: `customers` (id, name, city) and `orders` (id, customer_id, item, total, status).
+
+      **Your task:** show the **item** and **total** of every order whose status is **delivered**. Only those two columns.
+
+      The starter shows every column of every order, so run it first to see the data. Remember that text in a condition goes in single quotes.
+    starter: |
+      SELECT * FROM orders;
+    solution: |
+      SELECT item, total
+      FROM orders
+      WHERE status = 'delivered';
+    wrong: |
+      SELECT item, total
+      FROM orders;
+  - id: left-join-sql
+    type: sql
+    title: Keep everyone with LEFT JOIN
+    dataset: shop
+    instructions: |
+      You'll use: `LEFT JOIN ... ON`, from this lesson's LEFT JOIN section.
+
+      **Your task:** list **every** customer's **name**, with the **item** of each order they placed. Customers who have never ordered must still appear, with an empty item.
+
+      Try it with a plain `JOIN` first and count the names. Who's missing?
+    starter: |
+      SELECT * FROM customers;
+    solution: |
+      SELECT customers.name, orders.item
+      FROM customers
+      LEFT JOIN orders ON orders.customer_id = customers.id;
     wrong: |
       SELECT customers.name, orders.item
       FROM customers
@@ -157,6 +229,78 @@ recall:
     type: self
     prompt: Why is it safer for code to check an API's status code before using the response?
     modelAnswer: An API can answer with an error (like a 404 or 500), and then the body isn't the data you expected. Without a check, the code might crash or quietly use bad data. Checking lets you handle the failure on purpose.
+  - id: r5
+    type: mcq
+    prompt: Your code reads `order["total"]` from an API. The API changes the field's name to `amount`. What happens?
+    options:
+      - Nothing, the code adapts
+      - The code breaks, probably with a KeyError, because the API broke its promise about the response's shape
+      - The API sends a 500
+      - The status code changes to 404
+    answer: 1
+    why: An API is a promise about shapes. Code on the other side depends on every name. That's why good APIs never change shapes without warning.
+  - id: r6
+    type: mcq
+    prompt: In a REST API, which request would update order 102?
+    options: [GET /orders/102, PUT /orders/102, POST /update-order?id=102, GET /orders/102/update]
+    answer: 1
+    why: In REST, the path names the thing and the method says what to do. PUT (or PATCH) updates.
+  - id: r7
+    type: mcq
+    prompt: 'What does `response.json()` give you, for a body like `[{"id": 101}, {"id": 102}]`?'
+    options: [A string of text, A Python list of two dictionaries, A status code, A dictionary with the key "id"]
+    answer: 1
+    why: .json() turns the JSON body into Python data. A JSON array becomes a list, and each JSON object becomes a dictionary.
+  - id: r8
+    type: mcq
+    prompt: 'requests.get(...) for order 999 returns `<Response [404]>`. Your code then does `response.json()["item"]`. What happens?'
+    options:
+      - It returns None
+      - KeyError, because the body is an error message, not an order
+      - It returns the item
+      - The request is sent again
+    answer: 1
+    why: 'The body is `{"error": "No order with that id"}`, which has no "item" key. Check .status_code first.'
+  - id: r9
+    type: mcq
+    prompt: A developer puts a payment API key in their website's JavaScript, "hidden" in a variable called x. Who can read it?
+    options:
+      - Nobody, it's hidden
+      - Only other developers
+      - Anyone who opens the site and looks at its code or Network tab
+      - Only the payment company
+    answer: 2
+    why: Frontend code is downloaded to every visitor's browser. Variable names hide nothing. The key must live on the backend.
+  - id: r10
+    type: mcq
+    prompt: Why does the orders table store `customer_id` instead of the customer's name and city?
+    options:
+      - To save typing
+      - So each customer's details live in exactly one place, and orders point at them. That's a foreign key
+      - Because SQL can't store text
+      - To hide the customer's name
+    answer: 1
+    why: If Ada moves city, you change one row in customers, and every order still points at her.
+  - id: r11
+    type: mcq
+    prompt: 'What does `SELECT name FROM customers WHERE city = ''London'';` return, for the practice data?'
+    options: [Every customer's name, Ada, London, An error]
+    answer: 1
+    why: FROM picks the table, WHERE keeps only rows where city is London (just Ada's), and SELECT shows only the name column.
+  - id: r12
+    type: mcq
+    prompt: A plain JOIN of customers to orders leaves out Sam. Why, and what keeps him?
+    options:
+      - Sam has no orders, so no row matches. LEFT JOIN keeps every customer anyway
+      - Sam's name is too short. Use SELECT *
+      - The database is broken. Restart it
+      - JOIN removes the last row. Add ORDER BY
+    answer: 0
+    why: JOIN only keeps pairs that match. LEFT JOIN keeps every row from the first table, filling the other side with NULL.
+  - id: r13
+    type: self
+    prompt: What does good API documentation tell you about each endpoint? List as much as you can.
+    modelAnswer: The method and path, what it does, whether it needs a key or login and how to send it, what to put in the query or body, what comes back when it works (status and an example body), and which errors it can return and what they mean.
 cards:
   - id: api
     front: What is an API, in one sentence?
@@ -171,6 +315,36 @@ cards:
   - id: key
     front: Where should an API key never go?
     back: In browser code, or in a code repository. Anyone can read those. Keep keys on a server, in environment variables.
+  - id: rest
+    front: What is REST?
+    back: The common API style where the path names a thing (`/orders/102`) and the HTTP method says what to do with it (GET, POST, PUT, DELETE).
+  - id: promise
+    front: Why is an API called a promise?
+    back: '"Send a request shaped like this, and you''ll get an answer shaped like that." Programs on both sides rely on those shapes, so changing them breaks other people''s code.'
+  - id: docs
+    front: What does an API's documentation describe?
+    back: Every endpoint (method and path), what to send, how to authenticate, what comes back when it works, and which errors you might get.
+  - id: requests-get
+    front: What do `requests.get(url)`, `.status_code` and `.json()` do?
+    back: '`requests.get` sends a GET and returns a response. `.status_code` is its status as a number, like 200. `.json()` turns its JSON body into Python lists and dictionaries.'
+  - id: key-header
+    front: How is an API key usually sent?
+    back: 'In a request header, like `X-API-Key: practice-key` or `Authorization: Bearer ...`. Without it, the API answers 401.'
+  - id: database
+    front: Why do APIs keep their data in a database rather than in the program's memory?
+    back: A database keeps data safe when programs restart, lets many users read and write at once, and finds things quickly in huge amounts of data.
+  - id: table
+    front: What is a database table?
+    back: Data in rows and columns, like a spreadsheet. Each row is one record (one order), and each column is one detail (its total).
+  - id: foreign-key
+    front: What is a foreign key?
+    back: A column that points at a row in another table, like `orders.customer_id` pointing at `customers.id`.
+  - id: select-where
+    front: What do SELECT, FROM and WHERE each do?
+    back: 'SELECT: which columns to show. FROM: which table. WHERE: which rows to keep. Text values go in single quotes: `WHERE status = ''shipped''`.'
+  - id: left-join
+    front: JOIN vs LEFT JOIN?
+    back: JOIN keeps only rows that match on both sides. LEFT JOIN keeps every row from the first table, with NULL where nothing matched.
 testOut:
   - id: t1
     type: mcq
@@ -208,124 +382,618 @@ videos:
 ## In this lesson
 
 - What an **API** is: the same request-and-response idea, when the visitor is a program.
+- Why an API is a **promise**, and how to read its **documentation**.
 - **REST**, the most common way APIs are organized.
-- Calling an API from Python with `requests`.
-- **API keys**, and the one place they must never go.
-- A first look at the **database** behind most APIs, and **SQL**, the language for asking it questions.
+- Calling an API from Python with **`requests.get()`**, **`.status_code`** and **`.json()`**.
+- **API keys**: how they're sent, and the one place they must never go.
+- The **database** behind most APIs: **tables**, **foreign keys**, and **SQL** (`SELECT`, `WHERE`, `JOIN` and `LEFT JOIN`).
+- Tasks: use the practice API by hand from its docs, call it from Python, and ask its database three questions in SQL.
 
 ## When the visitor is a program
 
-So far, a person with a browser has been at one end of the request. An **API** (Application Programming Interface) is the same idea when the visitor is a **program**. You met the term in the Python dictionaries lesson. Now for how it works.
+### The problem
 
-Your weather app asks a weather company's API for the forecast. A shop's checkout sends card details to a payment company's API. A dashboard pulls sales numbers from an accounting system's API. A lot of modern software is mostly programs talking to each other this way.
+So far, a person with a browser has been at one end of every request. The server sent back a web page: HTML, made for a person to look at.
 
-An API is a promise: "send me a request shaped like this, and I'll answer in this shape." The shape is written down in the API's **documentation**, which tells you every address, what to send, and what comes back.
+But programs need things from other programs all the time. Your weather app needs the forecast from a weather company. A shop's checkout needs a payment company to charge a card. A dashboard needs sales numbers from an accounting system. A web page is useless to them: a program doesn't want headings and colours, it wants the **data**, in a shape it can read reliably.
+
+### What an API is
+
+An **API** (Application Programming Interface) is a defined way for one program to ask another for data or actions. On the web, it's HTTP, exactly as you learned it: requests with methods, paths and headers, and responses with status codes and bodies. The difference is in the body: instead of a page for people, it's **data for programs**, almost always as **JSON**, which you learned in *Python: dictionaries and real data*.
+
+You've already used one. The practice API on port 4314 is an API. Compare two answers from the same computer:
+
+```text
+PS> curl.exe http://localhost:4314/orders/102
+{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"}
+```
+
+That's for a program: one order, with every detail labelled, and nothing else. A web page about the same order would be the order's details wrapped in a few thousand characters of HTML for layout and styling, which a program would have to dig through, and which would break the moment someone redesigned the page.
+
+The response's `Content-Type: application/json` header (lesson 4) tells the program it's JSON.
+
+<details>
+<summary>Quick check: why don't programs just read the data off a website's normal pages?</summary>
+
+Because pages are made for people. The data is mixed in with layout, and its position changes whenever the page is redesigned, which would break the program. An API gives just the data, labelled, in a shape that's promised to stay the same.
+</details>
+
+## An API is a promise
+
+An API is a **promise** between two programs: "send me a request shaped like **this**, and I'll answer in **that** shape". Both halves matter.
+
+- **The request's shape**: which method, which path, which headers, what goes in the body. Send `GET /orders/102`, and you'll get order 102.
+- **The response's shape**: which status codes, and what the JSON looks like. An order always has `id`, `customer`, `item`, `total` and `status`.
+
+Programs on the other side are written to rely on every detail. The Python you'll write in the task reads `order["total"]`. Suppose the API's makers renamed `total` to `amount` one day. Every program using that API would break at once, with an error like this:
+
+```text
+KeyError: 'total'
+```
+
+That's why good APIs keep their promises: they add new fields rather than renaming old ones, and when they must change something, they announce it and run the old and new versions side by side for a while. (APIs that change shape are a later lesson.)
+
+<details>
+<summary>Quick check: an API adds a new field, `"currency": "EUR"`, to every order. Does your code that reads `order["total"]` break?</summary>
+
+No. Adding a field doesn't break the promise: `total` is still there. Code that reads the fields it knows about keeps working. Renaming or removing a field is what breaks things.
+</details>
+
+## API documentation: where the promise is written down
+
+### What it is
+
+A promise is only useful if you can read it. An API's **documentation** (its **docs**) is the written description of every request it accepts, and what comes back. Connecting to a system you've never seen starts with its docs.
+
+### How to read it
+
+Most API docs list **endpoints**: one method and path each, like `GET /orders/{id}`. (The `{id}` is a placeholder: you put a real id there.) For each one, they tell you the same things. Here are docs for part of the practice API, written the way real ones are. Every detail matches what the practice API really does.
+
+### The practice API's docs
+
+**Base URL:** `http://localhost:4314`
+
+**Authentication:** reading needs none. Creating, changing and deleting orders need an API key, sent in the header `X-API-Key: practice-key`. Without it: `401`.
+
+**`GET /orders`**: list orders.
+- Query (optional): `customer` (a name, any capitals), `status` (`processing`, `shipped`, `delivered` or `cancelled`).
+- `200`: a JSON array of orders.
+
+**`GET /orders/{id}`**: one order.
+- `200`: the order, like `{"id": 102, "customer": "Grace", "item": "Monitor", "total": 189, "status": "processing"}`.
+- `404`: `{"error": "No order with that id"}`.
+
+**`POST /orders`**: create an order. Needs the key.
+- Body (JSON, with `Content-Type: application/json`): `customer` and `item` (required), `total` (a number).
+- `201 Created`: the new order, with its new `id`. The `Location` header gives its path.
+- `400`: the body isn't valid JSON, or `customer` or `item` is missing.
+- `401`: no key, or the wrong one.
+
+### Reading them
+
+Read one endpoint, and you know: what to send, what to send it with, what you get when it works, and what each failure means. In the task, you'll use exactly these, and check that the API keeps each promise.
+
+Real docs look like this, only longer: Stripe's, GitHub's and Microsoft's are good examples. Many are generated from a description file called **OpenAPI**, and have a "try it" button that sends real requests from the page.
+
+<details>
+<summary>Quick check: using the docs above, what would you send to create an order, and what tells you it worked?</summary>
+
+A `POST` to `/orders`, with the header `X-API-Key: practice-key`, `Content-Type: application/json`, and a JSON body with at least `customer` and `item`. It worked if the status is `201 Created`, and the body is the new order with its id.
+</details>
 
 ## REST: the most common style
 
-Most web APIs follow a style called **REST**. The path names a **thing**, and the HTTP method you already know says **what to do** with it:
+### The idea
+
+APIs could name their endpoints anything: `/getOrder?id=102`, `/doDeleteOrder`, `/orderCreate`. Every API would be different, and you'd have to learn each one from scratch.
+
+Most web APIs follow a style called **REST** instead, which makes them predictable. Its two main rules:
+
+1. **The path names a thing** (a "resource"): `/orders` is all the orders, `/orders/102` is one of them, `/customers/7` is a customer.
+2. **The HTTP method says what to do with it**, using the methods from lesson 4.
 
 | Request | Meaning |
 | --- | --- |
-| `GET /orders` | List all the orders |
+| `GET /orders` | List the orders |
+| `GET /orders?customer=grace` | List only Grace's orders (the query narrows it down) |
 | `GET /orders/102` | Get order 102 |
-| `POST /orders` | Create a new order (the details go in the body, as JSON) |
-| `DELETE /orders/102` | Delete order 102 |
+| `POST /orders` | Create a new order (its details go in the body, as JSON) |
+| `PUT /orders/122` | Replace order 122 with what's in the body |
+| `DELETE /orders/122` | Delete order 122 |
 
-The answers come back as **JSON**, with a status code saying how it went: `200` for found, `404` if order 102 doesn't exist, and so on.
+And the status codes say how it went, in the families you know: `200` for found, `201 Created` for created, `404` if the order doesn't exist, `401` without a key.
 
-## Calling an API from Python
+### Seeing it
 
-The `requests` package, which you saw last lesson, makes this short:
+These are real answers from the practice API, which follows REST. The list (on a fresh start, with just the three built-in orders):
+
+```text
+PS> curl.exe http://localhost:4314/orders
+[{"id":101,"customer":"Ada","item":"Keyboard","total":49,"status":"shipped"},{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"},{"id":103,"customer":"Ada","item":"USB cable","total":9,"status":"delivered"}]
+```
+
+A JSON **array** (square brackets) of order **objects** (curly braces). Narrowed with a query:
+
+```text
+PS> curl.exe "http://localhost:4314/orders?customer=grace"
+[{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"}]
+```
+
+Still an array, now of one. Creating an order, with the key:
+
+```text
+HTTP/1.1 201 Created
+content-type: application/json
+location: /orders/122
+
+{"id":122,"customer":"Lin","item":"Mouse","total":25,"status":"processing"}
+```
+
+`201 Created`, and the `location` header says where the new order now lives: `/orders/122`. The API chose the id and the starting status itself. (Your number will be different.)
+
+<details>
+<summary>Quick check: in a REST API, how would you guess the request for "get customer 7"?</summary>
+
+`GET /customers/7`. The path names the thing, and GET means read it. That's the point of REST: once you've seen one REST API, you can often guess the next one's requests.
+</details>
+
+## Sending a JSON body from PowerShell
+
+To create an order with curl, you send JSON in the body. There's a trap here, and it's worth seeing once. This looks right, with the JSON typed straight into the command:
+
+```powershell
+curl.exe -i -H "X-API-Key: practice-key" -H "Content-Type: application/json" -d '{"customer": "Lin"}' http://localhost:4314/orders
+```
+
+But this is the real answer:
+
+```text
+HTTP/1.1 400 Bad Request
+...
+
+{"error":"The body must be valid JSON"}
+```
+
+Windows PowerShell strips the double quotes inside the JSON on its way to curl, so the server receives `{customer: Lin}`, which isn't valid JSON. It's a long-standing quirk of PowerShell 5.1 with programs like curl.
+
+The dependable way: put the JSON in a file, and tell curl to send the file. `-d "@new-order.json"` means "the body is the contents of this file". That's what the task does. (In Python, `requests` builds the JSON for you, so this problem never comes up.)
+
+## API keys: who's calling?
+
+### The problem
+
+Many APIs need to know **who's calling**. A weather company wants to limit how many requests each customer makes, and bill them. A payment API must only take charges from its own customers. The practice API only lets known callers create and delete orders.
+
+So the API gives each customer an **API key**: a long, secret code, like a password for a program. You met API keys in *Asking questions that get good answers*. The caller sends it with every request, almost always in a **header**:
+
+```text
+X-API-Key: practice-key
+```
+
+or, in many APIs, the standard `Authorization` header:
+
+```text
+Authorization: Bearer sk_live_51H...
+```
+
+Headers are used rather than the address, because addresses get saved in logs and browser histories, where a key would be exposed.
+
+### Seeing it
+
+The task makes the same request twice. Without the key:
+
+```text
+HTTP/1.1 401 Unauthorized
+...
+
+{"error":"Missing or wrong API key. Send the header X-API-Key: practice-key"}
+```
+
+With `-H "X-API-Key: practice-key"`: `201 Created`. One header made the difference. (Real APIs aren't usually this helpful: they won't tell you the key.)
+
+<details>
+<summary>Quick check: why is an API key sent in a header, rather than in the address like `/orders?key=abc123`?</summary>
+
+Addresses get recorded in many places: server logs, browser history, analytics tools. A key in the address leaks into all of them. Headers aren't usually recorded.
+</details>
+
+## Keys don't belong in the browser
+
+### The problem
+
+Suppose you build a website that shows the weather, using a weather API that needs a key. The easy way is to put the key in the page's JavaScript, and have the browser call the API directly. It works.
+
+And it gives the key away. You learned in *What "npm run dev" actually does* that frontend code is **downloaded to every visitor's computer**. Anyone can read it, and the requests it sends.
+
+### Seeing it
+
+Groundwork shows this itself. In the lab in *HTTP: how browsers and servers talk*, the "Send the header X-API-Key" box makes the page, running in your browser, send the key. Open that lesson, press **F12**, click **Network**, tick the box and send a request. Click the request's row, and look at **Request Headers**: there it is, `X-API-Key: practice-key`, in plain sight. Any visitor to any site can do exactly this. Hiding the key in a variable called `x`, or splitting it in two, changes nothing: the browser has to send the real key, so the real key is visible.
+
+### The right way
+
+Keep the key on a **backend** that you control, and let the frontend ask **your** backend:
+
+```text
+Browser (frontend)  →  your backend (has the key, in an env variable)  →  the weather API
+       no key                    adds X-API-Key                         sees your key
+```
+
+1. The browser asks your backend: "weather for London, please". No key involved.
+2. Your backend, on a server, reads the key from an environment variable (*Environment variables and PATH*) and calls the weather API with it.
+3. It passes the answer back to the browser.
+
+The visitor only ever sees requests to your backend. The key never leaves the server.
+
+<Callout kind="warn" title="Watch for this in AI-written code">
+"Call the API with your key from the frontend" is one of the most common mistakes in AI-generated code, because it's the shortest code that works. If you see a real key in anything that runs in the browser, it's already public. The fix is to rotate the key (get a new one, so the old one stops working) and move the call to a backend.
+</Callout>
+
+<details>
+<summary>Quick check: a site's JavaScript calls a paid API directly, with the key in a variable called `k`. Is the key safe?</summary>
+
+No. The JavaScript is downloaded to every visitor, and every request it sends shows the key in the Network tab. The name of the variable doesn't matter. The call has to move to a backend, and the key should be replaced.
+</details>
+
+## Calling an API from Python: requests.get()
+
+In the last lesson, you met the **`requests`** package and named arguments. Now you'll use it. **`requests.get(address)`** sends a GET request and waits for the response:
 
 ```python
 import requests
 
 response = requests.get("http://localhost:4314/orders/102")
-response.status_code     # 200
-response.json()          # {"id": 102, "customer": "Grace", "item": "Monitor", ...}
+print(response)
 ```
-
-- `requests.get(address)` sends a GET request and waits for the response.
-- `.status_code` is the response's status, as a number.
-- `.json()` reads the body as JSON and gives back Python data: a JSON list becomes a list, and a JSON object becomes a dictionary. It's `json.loads` done for you.
-
-If the order doesn't exist, the status code is `404`. Checking it before using the body is a good habit: `if response.status_code == 404: return None`.
-
-<details>
-<summary>Quick check: `requests.get(BASE + "/orders")` returns a list of orders. How would you get the first order's customer?</summary>
-
-`requests.get(BASE + "/orders").json()[0]["customer"]`: read the JSON, take item 0, then its "customer" key. Usually you'd store the list in a variable first.
-</details>
-
-## API keys
-
-Many APIs want to know **who's calling**, so they can limit, track and bill usage. Usually the caller sends an **API key** (from *Asking good questions*) in a header, such as `X-API-Key: sk_live_...`. You sent one yourself in the HTTP lesson's lab.
-
-<Callout kind="warn" title="Keep keys out of browser code">
-Anything in a web page's code can be read by anyone: press F12 and it's all there. A key in frontend JavaScript is a **public** key. Real keys belong on a server, in an environment variable, and the frontend asks your own backend, which then calls the API with the key. This is one of the most common mistakes in AI-generated code, so watch for it.
-</Callout>
-
-## Where the data lives
-
-Behind most APIs is a **database**: a program built for storing lots of data safely and finding things in it quickly. A very common kind stores data in **tables**, like spreadsheets: each table has columns, and each row is one record.
-
-A shop might have two tables:
 
 ```text
-customers                     orders
-id | name  | city             id  | customer_id | item     | total | status
----+-------+---------         ----+-------------+----------+-------+-----------
-1  | Ada   | London           101 | 1           | Keyboard | 49    | shipped
-2  | Grace | New York         102 | 2           | Monitor  | 189   | processing
-                              103 | 1           | Mouse    | 9     | delivered
+<Response [200]>
 ```
 
-Notice orders don't repeat the customer's name and city. Each order holds just the customer's id, in `customer_id`. That's a **foreign key**: a column pointing at a row in another table. It means Ada's details live in exactly one place.
+`requests.get` gives back a **response object**: one value that holds everything about the response, its status, headers and body. Printing it shows a short summary: it's a response, with status 200. To get at the parts, you use its **attributes**: names after a dot, like `.status_code`, which you'll meet next.
+
+There's a function per method: `requests.get`, `requests.post`, `requests.put`, `requests.delete`. Building an address from pieces is just joining text, as you know: `BASE + "/orders/" + str(order_id)`.
+
+<details>
+<summary>Quick check: `response = requests.get(BASE + "/orders")`. Is `response` the list of orders?</summary>
+
+Not yet. It's a response object: the whole response. The list is in its body, which you get with `response.json()`.
+</details>
+
+## .status_code: how did it go?
+
+**`.status_code`** is the response's status, as a number:
+
+```python
+response = requests.get("http://localhost:4314/orders/999")
+print(response)
+print(response.status_code)
+```
+
+```text
+<Response [404]>
+404
+```
+
+### Why check it
+
+Here's what happens if you don't. Order 999 doesn't exist, but the code goes ahead and uses the body as if it were an order:
+
+```python
+print(response.json()["item"])
+```
+
+```text
+KeyError: 'item'
+```
+
+The body was `{"error": "No order with that id"}`, an error message, not an order, so it has no `"item"`. You learned `KeyError` in *Python: dictionaries and real data*. Here it's a symptom: the real problem happened one step earlier, when the API said 404 and nobody looked.
+
+So check first, and handle the failure on purpose:
+
+```python
+response = requests.get(BASE + "/orders/" + str(order_id))
+if response.status_code == 404:
+    return None
+return response.json()
+```
+
+That's the shape of `find_order` in the Python task.
+
+<details>
+<summary>Quick check: `.status_code` is 401. What would you look at first?</summary>
+
+The key, or login. 401 means the API doesn't know who you are: the key is missing from the request's headers, or wrong.
+</details>
+
+## .json(): the body as Python data
+
+The body arrives as text. **`.json()`** reads that text as JSON and gives you Python data: a JSON object becomes a **dictionary**, and a JSON array becomes a **list**. It's the `json.loads` you learned, done for you.
+
+```python
+response = requests.get("http://localhost:4314/orders/102")
+print(response.text)
+data = response.json()
+print(data)
+print(data["item"])
+```
+
+```text
+{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"}
+{'id': 102, 'customer': 'Grace', 'item': 'Monitor', 'total': 189, 'status': 'processing'}
+Monitor
+```
+
+- `response.text`: the body as plain text, exactly as it arrived. You can't pick a key out of text.
+- `response.json()`: the same body as a Python dictionary. Note how Python prints it, with single quotes.
+- `data["item"]`: now you can pick out keys, as you learned.
+
+`GET /orders` gives an array, so `.json()` gives a **list** of dictionaries, which you can loop over with `for order in ...`. That's `total_spent` in the task: loop over the orders, and add up `order["total"]` for the ones whose `"customer"` matches.
+
+### When the body isn't JSON
+
+`.json()` only works if the body really is JSON. Asking for `/hello`, which answers in plain text, and then calling `.json()`, gives:
+
+```text
+requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+```
+
+"Expecting value at character 0" means the very first character wasn't something JSON can start with. When you see it, print `response.status_code` and `response.text` to see what actually came back. Often it's an HTML error page from a server that's struggling. (Groundwork's in-app Python names it slightly differently, `JSONDecodeError`, with the same message.)
+
+<details>
+<summary>Quick check: `orders = requests.get(BASE + "/orders").json()`. How do you get the first order's customer?</summary>
+
+`orders[0]["customer"]`: item 0 of the list, then its "customer" key.
+</details>
+
+## The database behind the API
+
+### The problem
+
+Where does an API's data live? The practice API keeps its orders in the program's memory, in a list. Its own description says what that costs: it "resets whenever the app restarts". Close Groundwork's window, and every order you created is gone.
+
+A real shop can't work like that. Its data has to:
+
+- **Survive** restarts, crashes and power cuts.
+- Be read and changed by **thousands of people at once**, without two of them overwriting each other.
+- Be **found quickly**, even among millions of orders.
+- Stay **correct**: an order can't point at a customer who doesn't exist.
+
+That's what a **database** is for: a program built for storing lots of data safely and finding things in it quickly. The API's backend asks the database for data, and turns the answer into JSON. So behind `GET /orders/102`, there's usually a database question like "give me order 102".
+
+```text
+Python code  →  HTTP request  →  API (backend)  →  database question  →  database
+             ←  JSON           ←                ←  rows                ←
+```
+
+## Tables: rows and columns
+
+The most common kind of database stores data in **tables**: rows and columns, like a spreadsheet. Each table holds one kind of thing. Each **row** is one record (one order), and each **column** is one detail (its total). Each column has a type: whole numbers, text, decimals.
+
+This is the practice database you'll use in the SQL tasks. It has two tables:
+
+```text
+customers                   orders
+id | name  | city           id  | customer_id | item      | total | status
+---+-------+----------      ----+-------------+-----------+-------+-----------
+1  | Ada   | London         101 | 1           | Keyboard  | 49    | shipped
+2  | Grace | New York       102 | 2           | Monitor   | 189   | processing
+3  | Lin   | Toronto        103 | 1           | USB cable | 9     | delivered
+4  | Sam   | Austin         104 | 3           | Mouse     | 25    | shipped
+                            105 | 2           | Webcam    | 15    | delivered
+```
+
+Every row has an `id`, a number that's different for every row in that table. It's how you point at exactly one row.
+
+<details>
+<summary>Quick check: in the orders table, what is one row, and what is one column?</summary>
+
+One row is one order, like order 104: Lin's mouse, 25, shipped. One column is one detail across every order, like all the totals.
+</details>
+
+## Foreign keys: pointing at another table
+
+Look at the orders table again. It doesn't contain the customer's name or city. Each order holds just a number, in `customer_id`, and that number is the `id` of a row in the customers table. Order 101 has `customer_id` 1, which is Ada.
+
+A column that points at a row in another table like this is a **foreign key**.
+
+Why not just write "Ada, London" in every order? Because then Ada's details would be copied into every order she ever made. If she moved to Paris, you'd have to find and change every copy, and if you missed one, the data would contradict itself. With a foreign key, her details live in **exactly one place**. Change one row in customers, and every order still points at the right person.
+
+The database can also enforce it: it can refuse an order whose `customer_id` doesn't match any customer, so an order can't point at nobody.
+
+<details>
+<summary>Quick check: which customer placed order 105?</summary>
+
+Grace. Order 105's `customer_id` is 2, and the customer with `id` 2 is Grace.
+</details>
 
 ## SQL: asking the database questions
 
-**SQL** (often said "sequel") is the language for asking table databases questions. It reads almost like English. Five words get you a long way:
+To get data out of a database, you ask it a question in **SQL** (Structured Query Language, often said "sequel"). SQL is the language for asking table databases questions, and almost every table database speaks it: SQLite, PostgreSQL, MySQL, SQL Server. A question in SQL is called a **query**, and the answer is always a new table of results.
+
+The SQL tasks run on **SQLite**, a small database built into Groundwork's page, so no setup is needed. You type a query, press Run, and see the result table.
+
+SQL reads almost like English. The next three sections take its most important words one at a time.
+
+## SELECT and FROM: which columns, which table
 
 ```sql
-SELECT customers.name, orders.item
-FROM customers
-JOIN orders ON orders.customer_id = customers.id
-WHERE orders.total > 20;
+SELECT name, city
+FROM customers;
+```
+
+```text
+name  | city
+------+---------
+Ada   | London
+Grace | New York
+Lin   | Toronto
+Sam   | Austin
 ```
 
 | Part | Means |
 | --- | --- |
-| `SELECT customers.name, orders.item` | Which columns to show. `*` means all of them. `table.column` says which table a column is from. |
-| `FROM customers` | Which table to start from |
-| `JOIN orders ON orders.customer_id = customers.id` | Also bring in the orders table, matching each order to the customer whose id equals its customer_id |
-| `WHERE orders.total > 20` | Only keep rows where this is true |
-| `;` | The end of the query |
+| `SELECT name, city` | Which **columns** to show, separated by commas. |
+| `FROM customers` | Which **table** to read. |
+| `;` | The end of the query. |
 
-Read it aloud: "Show each customer's name and the item, from customers joined to their orders, where the order total is over 20."
+`SELECT *` means "every column": `SELECT * FROM orders;` shows the whole table. SQL doesn't care about capitals or line breaks: `select name from customers` works too. Writing the SQL words in capitals and putting each part on its own line is a habit that makes queries easier to read.
 
-A plain `JOIN` only keeps customers who have orders. A `LEFT JOIN` keeps every customer from the first table, even those with no orders. Step through how they differ:
+Get a column's name wrong, and you get an error naming it:
+
+```text
+no such column: totl
+```
+
+<details>
+<summary>Quick check: what does `SELECT item FROM orders;` show?</summary>
+
+One column, item, with one row per order: Keyboard, Monitor, USB cable, Mouse, Webcam.
+</details>
+
+## WHERE: which rows
+
+**`WHERE`** keeps only the rows where a condition is true. The conditions use the comparisons you know from Python: `=` (in SQL, a single `=` means "equals"), `>`, `<`, `>=`, `<=`, and `!=` or `<>` for "not equal".
+
+```sql
+SELECT item, total
+FROM orders
+WHERE total > 20;
+```
+
+```text
+item     | total
+---------+------
+Keyboard | 49
+Monitor  | 189
+Mouse    | 25
+```
+
+The USB cable (9) and the webcam (15) were left out.
+
+**Text goes in single quotes.** To find shipped orders: `WHERE status = 'shipped'`. Forget the quotes, and SQL thinks `shipped` is the name of a column:
+
+```text
+no such column: shipped
+```
+
+That error is a classic. When you see "no such column" naming something that's really a value, add quotes.
+
+The order matters: `SELECT`, then `FROM`, then `WHERE`. The first task asks you for exactly this kind of query.
+
+<details>
+<summary>Quick check: write a query for the names of customers who live in London.</summary>
+
+`SELECT name FROM customers WHERE city = 'London';` It returns one row: Ada.
+</details>
+
+## JOIN: bringing in a related table
+
+### The problem
+
+"Show each order's item next to the customer's **name**." The item is in orders, and the name is in customers. One table can't answer it.
+
+**`JOIN`** brings in a second table, and matches up its rows with the first, using a condition after **`ON`**:
+
+```sql
+SELECT customers.name, orders.item
+FROM customers
+JOIN orders ON orders.customer_id = customers.id;
+```
+
+```text
+name  | item
+------+----------
+Ada   | Keyboard
+Grace | Monitor
+Ada   | USB cable
+Lin   | Mouse
+Grace | Webcam
+```
+
+| Part | Means |
+| --- | --- |
+| `SELECT customers.name, orders.item` | Show these columns. `table.column` says which table each comes from. |
+| `FROM customers` | Start from the customers table. |
+| `JOIN orders` | Also bring in the orders table. |
+| `ON orders.customer_id = customers.id` | Pair each order with the customer whose `id` equals the order's `customer_id`: the foreign key. |
+
+Read it aloud: "Show each customer's name and the item, from customers joined to their orders, matching the order's customer_id to the customer's id."
+
+The `table.column` form matters because both tables have a column called `id`. Leave the table off, and SQL can't tell which you mean:
+
+```text
+ambiguous column name: id
+```
+
+You can add `WHERE` after a join, to keep only some of the pairs. That's the `join-sql` task: names and items, for orders over 20.
+
+<details>
+<summary>Quick check: in the join above, why does Ada appear twice?</summary>
+
+She has two orders, 101 and 103. A join makes one result row for each matching pair, so each of her orders gets its own row, with her name on both.
+</details>
+
+## LEFT JOIN: keeping everyone
+
+Look at the join's result again. Four customers, but only three names: **Sam is missing**. He has never ordered, so no order matched him, and a plain `JOIN` only keeps rows that have a match on **both** sides.
+
+Often that's what you want. But "list every customer, and what they ordered" should include Sam. **`LEFT JOIN`** keeps every row from the first table (the one after `FROM`, on the "left"), even with no match. Where nothing matched, the other table's columns are empty, shown as **`NULL`**, SQL's word for "no value":
+
+```sql
+SELECT customers.name, orders.item
+FROM customers
+LEFT JOIN orders ON orders.customer_id = customers.id;
+```
+
+```text
+name  | item
+------+----------
+Ada   | Keyboard
+Ada   | USB cable
+Grace | Monitor
+Grace | Webcam
+Lin   | Mouse
+Sam   | NULL
+```
+
+There's Sam, with no item. This is how you'd answer "which customers have never ordered?": a LEFT JOIN, then keep the rows where the order side is NULL. Step through how the two joins differ:
 
 <Viz name="sql-join" />
 
-You'll learn databases properly in Stage 3. For now, the goal is to recognize what's behind an API, and read a simple query.
+You'll learn databases properly in Stage 3. For now, the goal is to know what's behind an API, and to read and write a simple query.
+
+<details>
+<summary>Quick check: you JOIN customers to orders and a customer is missing from the results. What does that tell you, and how would you include them?</summary>
+
+They have no orders, so nothing matched. Use `LEFT JOIN` to keep every customer, with NULL for the order columns where there's no match.
+</details>
 
 <ConsultantNote>
-"Do they have an API?" comes up in almost every client project. Connecting to an existing system can be a day's work if it has good API documentation, or impossible if it doesn't, and that can decide the whole budget. Reading API docs is a core consulting skill.
+"Do they have an API?" comes up in almost every client project. Connecting to an existing system can be a day's work if it has good API documentation, or impossible if it doesn't, and that can decide the whole budget. Reading API docs, and checking with a few curl requests that the API really does what they say, is a core consulting skill.
 </ConsultantNote>
 
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
-| **API** | A way for programs to request things from another program, with documented requests and answers |
+| **API** | A defined way for one program to request data or actions from another |
+| **API as a promise** | "Send a request shaped like this, get an answer shaped like that" |
+| **API documentation** | The written description of every request an API accepts and what comes back |
+| **Endpoint** | One method and path an API offers, like `GET /orders/{id}` |
 | **REST** | The common style where paths name things and HTTP methods say what to do |
-| **`requests.get()`** | Sends a GET request from Python |
-| **`.status_code` / `.json()`** | The response's status, and its body as Python data |
-| **API documentation** | The written description of every request an API accepts |
-| **Database** | A program for storing and finding lots of data |
+| **API key** | A secret code that identifies the program calling an API, usually sent in a header |
+| **`requests.get()`** | Sends a GET request from Python, and returns a response object |
+| **Response object** | One value holding a response's status, headers and body |
+| **`.status_code`** | The response's status, as a number |
+| **`.json()`** | The response's JSON body, as Python lists and dictionaries |
+| **Database** | A program for storing lots of data safely and finding it quickly |
 | **Table** | Rows and columns of data, like a spreadsheet |
+| **Row / column** | One record / one detail across every record |
 | **Foreign key** | A column pointing at a row in another table, like `customer_id` |
 | **SQL** | The language for asking table databases questions |
-| **SELECT / FROM / WHERE / JOIN** | Which columns / which table / which rows / bring in a related table |
-| **LEFT JOIN** | A join that keeps every row from the first table |
+| **Query** | One question in SQL. The answer is a table of results. |
+| **SELECT / FROM** | Which columns to show / which table to read |
+| **WHERE** | Keeps only the rows where a condition is true |
+| **JOIN ... ON** | Brings in a related table, pairing rows where the condition matches |
+| **LEFT JOIN** | A join that keeps every row from the first table, with NULL where nothing matched |
+| **NULL** | SQL's word for "no value" |

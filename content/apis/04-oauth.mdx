@@ -3,8 +3,8 @@ id: oauth
 title: "OAuth: \"Log in with Google\" and connecting accounts"
 order: 4
 topic: software-talking
-minutes: 60
-summary: How one app gets limited access to your account on another without ever seeing your password. Covers the authorization code flow step by step, the state check, refresh tokens, and the one secret that must never reach a browser.
+minutes: 95
+summary: How one app gets limited access to your account on another without ever seeing your password. Covers the four roles, the consent screen, the authorization code flow step by step with every request and answer, redirect URIs and the state check, refresh tokens, OpenID Connect, PKCE, and the one secret that must never reach a browser.
 connectivity: offline
 prerequisites:
   - id: api-auth
@@ -16,9 +16,12 @@ prerequisites:
   - id: rest-design
     need: helpful
     why: Query strings, which OAuth uses to pass details along.
-revision: 1
+  - id: env-and-path
+    need: helpful
+    why: The task puts Groundwork's Node on PATH for one window, as you did there.
+revision: 2
 teaches: [oauth, delegated-access, oauth-roles, consent-screen, redirect-uri, authorization-code, oauth-state, refresh-token, client-secret-server-side, openid-connect, pkce, encode-uri-component]
-uses: [access-token, bearer-token, scopes, client-credentials, requests-data-form, token-expiry, authorization-header, status-401-403, query-string, keys-in-browser, secret, frontend, backend, browser, https, api, requests-intro, status-code-attr, response-json-py, function, return-statement, dictionary, if-statement, js-function, const-let, js-object, js-dot-access, template-literal, triple-equals, js-logic-operators, js-null-undefined, run-and-check]
+uses: [access-token, bearer-token, scopes, client-credentials, requests-data-form, token-expiry, authorization-header, authentication-vs-authorization, jwt-intro, status-401-403, query-string, requests-params, keys-in-browser, secret, frontend, backend, browser, https, session, api, requests-intro, status-code-attr, response-json-py, function, return-statement, dictionary, if-statement, js-function, const-let, js-object, js-dot-access, template-literal, triple-equals, js-logic-operators, js-null-undefined, run-and-check, curl, curl-output-file, practice-folder, powershell, ps-variable, convertfrom-json, pipe, path-variable, nodejs]
 predict:
   id: p1
   type: mcq
@@ -31,6 +34,73 @@ predict:
   answer: 1
   why: That's OAuth. Your password only ever goes to Google. The app gets a token that can only read photos, and you can cancel it in your Google account at any time, without changing your password.
 tasks:
+  - id: oauth-by-hand
+    type: terminal
+    title: Play the app's part in OAuth, by hand
+    instructions: |
+      The practice API plays the part of the big service (Google, in the lesson's example). You'll play PhotoPrint: build the login link, swap an authorization code for tokens on the "server" (your terminal), see the swap refused when the redirect URI or the client secret is wrong, use the access token, then refresh it when it expires. Last, you'll make a PKCE challenge.
+
+      You'll use curl's `-s`, `-i`, `-o`, `-d` and `-H` (from *Designing REST APIs*), `ConvertFrom-Json` and PowerShell variables (from *Settings files*), and `node -e` (from *Environment variables and PATH*). Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson. Then put Groundwork's Node on PATH for this window.
+        command: cd $HOME\Groundwork-Practice; mkdir oauth-lesson; cd oauth-lesson; $env:PATH = "{{nodeDir}};" + $env:PATH
+      - text: "Step 1 of the flow: build the link PhotoPrint sends your browser to. This runs one line of JavaScript that uses `encodeURIComponent()` on the redirect URI and the scope. Look at the `%3A`, `%2F` and `%20` in the result."
+        command: >-
+          node -e "const r = encodeURIComponent('https://photoprint.example/callback'); const s = encodeURIComponent('photos.read profile'); console.log('https://accounts.example/authorize?response_type=code&client_id=photoprint&redirect_uri=' + r + '&scope=' + s + '&state=x7Kq2')" | Out-File login-link.txt; Get-Content login-link.txt
+      - text: "Steps 2 and 3 happen in the browser, on the big service's own page, so you'll skip them. Pretend the user approved, and came back with the code `practice-auth-code`. Step 4: swap it for tokens, server to server. Read the answer: an access token **and** a refresh token."
+        command: >-
+          curl.exe -s -o tokens.json -d "grant_type=authorization_code&code=practice-auth-code&redirect_uri=http://localhost:4399/callback&client_id=reports-app&client_secret=practice-secret" http://localhost:4314/oauth/token; Get-Content tokens.json
+      - text: Keep both tokens in a variable.
+        command: $tokens = Get-Content tokens.json -Raw | ConvertFrom-Json; $tokens
+      - text: "Try the same swap with a different redirect URI, as an attacker would to send the code to their own site. Refused: it must match the one used to get the code."
+        command: >-
+          curl.exe -s -i -o wrong-redirect.txt -d "grant_type=authorization_code&code=practice-auth-code&redirect_uri=https://evil.example/steal&client_id=reports-app&client_secret=practice-secret" http://localhost:4314/oauth/token; Get-Content wrong-redirect.txt
+      - text: "Try it without the client secret, as code running in a browser would have to, since it can't keep a secret. Refused: invalid_client. A stolen code alone is useless."
+        command: >-
+          curl.exe -s -i -o no-secret.txt -d "grant_type=authorization_code&code=practice-auth-code&redirect_uri=http://localhost:4399/callback&client_id=reports-app" http://localhost:4314/oauth/token; Get-Content no-secret.txt
+      - text: "Step 5: use the access token, exactly as in the last lesson. The round brackets make PowerShell join the text and the token into one header before curl runs."
+        command: >-
+          curl.exe -s -i -o report.txt -H ("Authorization: Bearer " + $tokens.access_token) http://localhost:4314/reports/sales; Get-Content report.txt
+      - text: "An hour later, the access token has expired. The practice API's `practice-expired-token` stands in for it. 401, expired."
+        command: >-
+          curl.exe -s -i -o expired.txt -H "Authorization: Bearer practice-expired-token" http://localhost:4314/reports/sales; Get-Content expired.txt
+      - text: "Use the refresh token to get a new access token, with no user involved. `grant_type=refresh_token` this time."
+        command: >-
+          curl.exe -s -o refreshed.json -d ("grant_type=refresh_token&client_id=reports-app&client_secret=practice-secret&refresh_token=" + $tokens.refresh_token) http://localhost:4314/oauth/token; Get-Content refreshed.json
+      - text: "Use the new access token. It works again."
+        command: >-
+          $fresh = Get-Content refreshed.json -Raw | ConvertFrom-Json; curl.exe -s -i -o after-refresh.txt -H ("Authorization: Bearer " + $fresh.access_token) http://localhost:4314/reports/sales; Get-Content after-refresh.txt
+      - text: "Last, PKCE. An app with no server makes a random secret for each login (the verifier), and sends only a scrambled version (the challenge) in step 1. This line does the scrambling. Run it twice: the same verifier always gives the same challenge, but there's no way back from the challenge to the verifier."
+        command: >-
+          node -e "console.log(require('crypto').createHash('sha256').update('practice-verifier-4f9a2b7c1d8e6f0a3b5c7d9e1f2a4b6c').digest('base64url'))" | Out-File pkce.txt; Get-Content pkce.txt
+    checks:
+      - path: oauth-lesson/login-link.txt
+        contains: redirect_uri=https%3A%2F%2Fphotoprint.example%2Fcallback
+        hint: Run the first two steps in the same window. Node has to be on PATH for `node -e` to work.
+      - path: oauth-lesson/tokens.json
+        contains: refresh_token
+        hint: Run the step-4 swap. Check grant_type=authorization_code and the code, redirect_uri, client_id and client_secret are exactly as shown.
+      - path: oauth-lesson/wrong-redirect.txt
+        contains: redirect_uri must match
+        hint: Run the step with redirect_uri=https://evil.example/steal.
+      - path: oauth-lesson/no-secret.txt
+        contains: invalid_client
+        hint: Run the step that leaves out client_secret.
+      - path: oauth-lesson/report.txt
+        contains: 200 OK
+        hint: Run the `$tokens = ...` step first, then the report step, in the same window.
+      - path: oauth-lesson/expired.txt
+        contains: expired
+        hint: Run the step with practice-expired-token, with -i.
+      - path: oauth-lesson/refreshed.json
+        contains: access_token
+        hint: Run the refresh step in the same window as the `$tokens = ...` step, so $tokens.refresh_token exists.
+      - path: oauth-lesson/after-refresh.txt
+        contains: 200 OK
+        hint: Run the last report step, which reads refreshed.json into $fresh first.
+      - path: oauth-lesson/pkce.txt
+        contains: UpvQGl67cbqzSSWwO0huDxXK9mdz5vtLd9OaIVRSoO0
+        hint: Run the PKCE step exactly as shown, with Node on PATH.
   - id: oauth-js
     type: javascript
     title: Build the login link, then check the reply
@@ -284,6 +354,66 @@ recall:
     type: self
     prompt: Why must the code-for-token swap happen on the app's server, not in the browser?
     modelAnswer: The swap needs the app's client secret. Anything in browser code can be read by anyone with F12, so a client secret in the frontend is public, and anyone could pretend to be the app. The server keeps the secret, does the swap, and holds the tokens. Apps with no server at all use PKCE instead of a secret.
+  - id: r5
+    type: mcq
+    prompt: In the PhotoPrint example, which role does Google Photos' API play?
+    options:
+      - The resource server, the API that holds your photos
+      - The client
+      - The user
+      - The authorization server
+    answer: 0
+    why: The user is you, the client is PhotoPrint, the authorization server is Google's sign-in, and the resource server is the API with your stuff.
+  - id: r6
+    type: mcq
+    prompt: What is the consent screen for?
+    options:
+      - It shows the user exactly what the app is asking to do, like "see your photos", on the service's own page, so they can allow or refuse
+      - It's where the app types your password
+      - It sets the app's rate limit
+      - It shows the access token
+    answer: 0
+    why: The user decides, on a page the app can't fake or read, and sees which scopes they're granting.
+  - id: r7
+    type: mcq
+    prompt: After you approve, how does the authorization code get back to the app?
+    options:
+      - The service sends your browser to the app's registered redirect URI, with the code in the query string
+      - By email
+      - The app reads it from Google's database
+      - You type it in
+    answer: 0
+    why: Something like https://photoprint.example/callback?code=Splx10BeZQ&state=x7Kq2. The app's server then swaps the code for tokens.
+  - id: r8
+    type: mcq
+    prompt: Why doesn't the service just put the access token straight in the redirect, instead of a code?
+    options:
+      - The redirect travels through the browser, where addresses end up in history and logs. A code is single-use, short-lived, and useless without the client secret
+      - Tokens are too long for addresses
+      - It's just tradition
+      - Codes are faster
+    answer: 0
+    why: The real token only ever travels server to server, in step 4.
+  - id: r9
+    type: mcq
+    prompt: What does OpenID Connect add to OAuth?
+    options:
+      - Identity. Along with the access token, the app gets an ID token saying who logged in
+      - Encryption
+      - Rate limits
+      - A way to share passwords
+    answer: 0
+    why: OAuth alone is about access, what an app may do. "Log in with Google" also needs to know who you are, which is what the ID token says.
+  - id: r10
+    type: mcq
+    prompt: A phone app with no server of its own wants to use OAuth. It can't keep a client secret. What does it use instead?
+    options:
+      - PKCE, a fresh one-time secret for each login, sent scrambled at the start and in full at the swap
+      - The user's password
+      - No security at all
+      - A client secret hidden in the app
+    answer: 0
+    why: Anyone can unpack an app and find a "hidden" secret. PKCE's secret is new for every login, so a stolen code is useless without it.
 cards:
   - id: oauth
     front: What problem does OAuth solve?
@@ -297,6 +427,21 @@ cards:
   - id: oidc
     front: OAuth vs. OpenID Connect?
     back: "OAuth is about access: what an app may do with your account. OpenID Connect adds identity on top: who you are. That's what \"Log in with Google\" uses."
+  - id: roles
+    front: OAuth's four roles?
+    back: "The user (who owns the account), the client (the app that wants access), the authorization server (where the user logs in and approves), and the resource server (the API with the data)."
+  - id: redirect-uri
+    front: What's a redirect URI, and why is it registered in advance?
+    back: The address the service sends the user back to, with the code. It's registered so codes can only ever go to the app's real address, never to an attacker's site.
+  - id: state
+    front: How does the state check work?
+    back: Before sending the user off, the app makes a random value and remembers it. When the user comes back, the state in the reply must match exactly. No match, no login.
+  - id: pkce
+    front: How does PKCE work, in short?
+    back: The app makes a random verifier for each login, sends a scrambled version (the challenge) in step 1, and the verifier itself in the swap. The service checks they match, so a stolen code is useless.
+  - id: encode
+    front: What does encodeURIComponent() do, and why?
+    back: "Replaces characters like : / space & with % codes (%3A %2F %20 %26), so a value can sit inside a query string without breaking it."
 testOut:
   - id: t1
     type: mcq
@@ -331,108 +476,423 @@ videos: []
 "Log in with Google", "Connect your Dropbox", "Allow this app to post to your calendar". They all use one standard: **OAuth**. This lesson walks through it slowly, because it looks complicated until you see that every step has a reason:
 
 - The problem OAuth solves: **delegated access**.
-- The four **roles**, and the **authorization code flow**, step by step.
-- The **state** check, and why the **client secret** must stay on a server.
-- **Refresh tokens**, **OpenID Connect** and **PKCE**, briefly.
+- The four **roles**, and the **consent screen**.
+- The **authorization code flow**, step by step, with every request and answer.
+- The **redirect URI**, the **authorization code** and the **state** check, and why each one is there.
+- Why the **client secret** must stay on a server, and **PKCE** for apps without one.
+- **Refresh tokens**, and **OpenID Connect**.
 - **`encodeURIComponent()`**, for building the links.
+
+You'll play the app's part by hand in the first task, with Groundwork's practice API playing the big service. Then you'll write the browser side in JavaScript and the server side in Python.
 
 ## The problem
 
 Before OAuth, if a printing app wanted your photos from another service, it asked for your **password** for that service. That was terrible:
 
-- The app could do **anything** with your account, not just read photos.
-- You couldn't cancel its access without changing your password, which also locked out everything else.
+- The app could do **anything** with your account, not just read photos: read your email, delete things, change your password.
+- You couldn't cancel its access without changing your password, which also locked out everything else that used it.
 - If the app was hacked, so was every user's account.
 
-OAuth's answer is **delegated access**: you let the app do **one specific thing** on your behalf, with a token you can cancel, and your password never leaves the service you log in to.
+What you really want is to say: "This app may **read my photos**. Nothing else. And I can take that back whenever I like." That's **delegated access**: you let the app do **one specific thing** on your behalf, with a token you can cancel, and your password never leaves the service you log in to.
+
+OAuth is the standard way of doing that. You already know its ending from the last lesson: the app gets an **access token** with **scopes**. OAuth is about how it gets there **with your permission**, without your password.
+
+<details>
+<summary>Quick check: why is giving an app your password worse than giving it a token, even if you trust the app?</summary>
+
+The password lets it do anything, forever, and you can't take it back without changing your password everywhere. A token can be limited to one job, expires, and can be cancelled on its own. And if the app is hacked, a token leaks much less.
+</details>
 
 ## Four roles
 
-| Role | In our example |
-| --- | --- |
-| **The user** (resource owner) | You |
-| **The client**: the app that wants access | PhotoPrint |
-| **The authorization server**: where you log in and approve | Google's sign-in |
-| **The resource server**: the API with your stuff | Google Photos API |
+Every OAuth exchange has four parties. In our running example, an app called PhotoPrint wants to print photos from your Google Photos:
 
-Before any of this, PhotoPrint registered with Google and got a **client id** (public) and a **client secret** (private), and told Google its **redirect URI**: the exact address where users should be sent back.
+| Role | What it is | In our example |
+| --- | --- | --- |
+| **The user** (the "resource owner") | The person whose account it is | You |
+| **The client** | The app that wants access | PhotoPrint |
+| **The authorization server** | Where the user logs in and approves | Google's sign-in pages |
+| **The resource server** | The API with the user's stuff | The Google Photos API |
 
-## The authorization code flow
+"Client" here means the app asking for access, the same sense as "client" in "client errors": the side sending the requests.
 
-Step through it:
+### Before anything happens: registration
+
+Before PhotoPrint can use any of this, its developers register it with Google, once. They get:
+
+- A **client id**, like `photoprint`. It's public: it appears in links.
+- A **client secret**. It's private, and lives only on PhotoPrint's server, in an environment variable.
+- And they tell Google their **redirect URI**: the exact address where users should be sent back after approving, like `https://photoprint.example/callback`.
+
+Google writes all three down. They'll be checked later.
+
+## The consent screen
+
+At some point, Google has to ask **you**. It shows a **consent screen**, on Google's own website:
+
+```text
+PhotoPrint wants to access your Google Account
+
+This will allow PhotoPrint to:
+  • See your photos
+  • See your name and profile picture
+
+[ Cancel ]   [ Allow ]
+```
+
+(Illustrative: every service's screen looks a little different.)
+
+Three things make it trustworthy:
+
+- It's on **Google's** page, at Google's address. PhotoPrint can't fake it, and can't see what you type there.
+- It lists the **scopes** PhotoPrint asked for, in plain words. You can see exactly what you're granting.
+- **Cancel** is a real choice. If you click it, PhotoPrint gets an error, not a token.
+
+If the list asks for far more than the app needs ("read, send and delete all your email" for a photo printer), that's your cue to click Cancel.
+
+## The authorization code flow, step by step
+
+This is the heart of the lesson. Step through it first:
 
 <Viz name="oauth-flow" />
 
-In words:
+Now each step in detail, with the real request or answer. Steps 1 to 3 happen in your browser on Google's site, so they're illustrative, using a made-up `accounts.example` address. Steps 4 and 5 are server to server, and you'll do them for real against the practice API in the task.
 
-1. **Send the user to the authorization server.** PhotoPrint sends your browser to a link like:
+### Step 1: PhotoPrint sends your browser to the authorization server
 
-   ```text
-   https://accounts.example/authorize?response_type=code&client_id=photoprint
-     &redirect_uri=https%3A%2F%2Fphotoprint.example%2Fcallback
-     &scope=photos.read&state=x7Kq2
-   ```
+You click "Connect Google Photos" on PhotoPrint. PhotoPrint's server answers with a redirect, sending your browser to a link like this (split onto lines here to read it):
 
-   It says who's asking (`client_id`), what it wants (`scope`), where to send you back (`redirect_uri`), and a random `state` (more on that below).
+```text
+https://accounts.example/authorize
+  ?response_type=code
+  &client_id=photoprint
+  &redirect_uri=https%3A%2F%2Fphotoprint.example%2Fcallback
+  &scope=photos.read%20profile
+  &state=x7Kq2
+```
 
-2. **You log in and approve.** On Google's own page, so PhotoPrint never sees your password. Google shows a **consent screen**: "PhotoPrint wants to: see your photos. Allow?"
+It's one address with a query string, as in *Designing REST APIs*. Each part:
 
-3. **Back to the app, with a code.** Google sends your browser to the redirect URI with a short-lived, single-use **authorization code**: `https://photoprint.example/callback?code=Splx10BeZQ&state=x7Kq2`.
+| Part | Means |
+| --- | --- |
+| `/authorize` | The authorization server's "ask the user" page |
+| `response_type=code` | "Give me back an authorization code" (this is the code flow) |
+| `client_id=photoprint` | Who's asking |
+| `redirect_uri=...` | Where to send the user back. It must match the registered one exactly |
+| `scope=photos.read profile` | What PhotoPrint wants to do. Several scopes are separated by spaces |
+| `state=x7Kq2` | A random value PhotoPrint made up and remembered. It comes back in step 3 |
 
-4. **Swap the code for tokens, server to server.** PhotoPrint's **server** sends the code, plus its **client secret**, directly to Google's token endpoint. Google answers with an **access token** (and often a **refresh token**).
+The `%3A`, `%2F` and `%20` are encoded characters, explained at the end of this lesson.
 
-5. **Use the token.** PhotoPrint calls the Photos API with `Authorization: Bearer …`, exactly as in the last lesson.
+### Step 2: you log in and approve, on the service's own page
 
-Why the extra step with a code, instead of putting the token straight in the redirect? Because the redirect travels through the browser, where addresses end up in history and logs. The code is useless without the client secret, and it works only once, for a few minutes.
+Your browser is now on Google's site. You log in there, with your Google password, which only Google ever sees. Then Google shows the consent screen. You click **Allow**.
+
+### Step 3: back to the app, with a code
+
+Google now sends your browser back to the redirect URI, adding two things to its query string:
+
+```text
+https://photoprint.example/callback?code=Splx10BeZQ&state=x7Kq2
+```
+
+- `code=Splx10BeZQ` is the **authorization code**: a short-lived, single-use ticket that says "this user approved this app for these scopes". It isn't a token. On its own, it can't read a single photo.
+- `state=x7Kq2` is the same value PhotoPrint sent in step 1, returned unchanged. PhotoPrint checks it matches (more on that soon).
+
+If you clicked **Cancel** instead, you'd come back with an error and no code:
+
+```text
+https://photoprint.example/callback?error=access_denied&state=x7Kq2
+```
+
+The JavaScript task handles both.
+
+### Step 4: PhotoPrint's server swaps the code for tokens
+
+Now PhotoPrint's **server**, not your browser, sends the code to the authorization server's **token endpoint**, along with its **client secret**. This is the same kind of token request as client credentials in the last lesson, with a different `grant_type`. Here it is against the practice API, for real:
+
+```powershell
+curl.exe -s -d "grant_type=authorization_code&code=practice-auth-code&redirect_uri=http://localhost:4399/callback&client_id=reports-app&client_secret=practice-secret" http://localhost:4314/oauth/token
+```
+
+| Field | Means |
+| --- | --- |
+| `grant_type=authorization_code` | "I'm swapping a code" |
+| `code=practice-auth-code` | The code from step 3. In the practice API, this one is always accepted |
+| `redirect_uri=...` | Must be the same one used in step 1, or the swap is refused |
+| `client_id`, `client_secret` | Proof that this really is the registered app |
+
+Real answer:
+
+```json
+{"access_token":"at_0bc060dc2f8665525fc7","token_type":"Bearer","expires_in":3600,"scope":"orders:read reports:read","refresh_token":"rt_1660c16388df8f55e2f6"}
+```
+
+The same fields as last lesson, plus one new one: a **refresh_token**, which has its own section below. PhotoPrint's server stores both tokens, safely, linked to your PhotoPrint account. Your browser never sees them.
+
+(A real service accepts each code **once**, within a few minutes. The practice API's code works every time, so you can try things.)
+
+### Step 5: PhotoPrint uses the token
+
+From now on, PhotoPrint calls the Photos API with the token, exactly as in *Proving who's calling*:
+
+```text
+Authorization: Bearer at_0bc060dc2f8665525fc7
+```
+
+In the practice API, the sales report plays the part of your photos, and the answer is a real `200 OK`.
+
+### The whole flow on one page
+
+```text
+1. PhotoPrint server  → your browser → Google /authorize   (client_id, redirect_uri, scope, state)
+2. You                → Google                              (log in, click Allow)
+3. Google             → your browser → PhotoPrint /callback (code, state)
+4. PhotoPrint server  → Google /token                       (code, redirect_uri, client_id, client_secret)
+                      ← access token + refresh token
+5. PhotoPrint server  → Photos API                          (Authorization: Bearer ...)
+```
+
+Notice which lines go through **your browser** (1 and 3) and which go **server to server** (4 and 5). The secret and the tokens only ever travel on the server-to-server lines.
 
 <details>
-<summary>Quick check: at which step does the client secret get used, and where?</summary>
+<summary>Quick check: at which step does the client secret get used, and where does it travel?</summary>
 
-Step 4, when the app's server swaps the code for tokens. It's sent server to server, never through the browser.
+Step 4, when the app's server swaps the code for tokens. It goes straight from PhotoPrint's server to the token endpoint, never through the browser.
 </details>
 
-## The state check
+## Why each piece is there
 
-When the user comes back to the redirect URI, how does the app know this reply belongs to a login **it** started? An attacker could start a login with **their own** account, then trick you into opening the callback link with **their** code. Your session would then be connected to the attacker's account, and anything you upload goes to them.
+Every odd-looking piece of the flow blocks a specific attack. Here they are, with what goes wrong without them.
 
-So before step 1, the app makes a random **state** value and remembers it (in the user's session). When the user comes back, it checks that the `state` in the reply **matches exactly**. No match, no login. You'll write that check in the JavaScript task.
+### The authorization code: keep tokens out of the browser
+
+Why not just put the **token** in the step 3 redirect, and skip step 4? Because the redirect travels through the browser. Addresses end up in browser history, in server logs, and in the address bar of a screen someone might be sharing. A token there would leak.
+
+The code can travel that way safely, because it's:
+
+- **Single-use**: the first swap uses it up.
+- **Short-lived**: usually a few minutes.
+- **Useless without the client secret**: step 4 needs both.
+
+In the task, the swap without the secret is refused, for real:
+
+```text
+HTTP/1.1 401 Unauthorized
+...
+{"error":"invalid_client","error_description":"Wrong client_id or client_secret."}
+```
+
+### The redirect URI: only the real app gets codes
+
+Imagine anyone could choose the redirect URI. An attacker sends you a login link that looks exactly like PhotoPrint's, but with `redirect_uri=https://evil.example/steal`. You log in to the real Google, click Allow, and Google sends your code to the attacker.
+
+That's why the redirect URI must be **registered in advance**, and must match **exactly**. Google refuses to send codes anywhere else. And the token endpoint checks it again at the swap. Here's the practice API refusing a swap with a different redirect URI:
+
+```text
+HTTP/1.1 400 Bad Request
+...
+{"error":"invalid_grant","error_description":"redirect_uri must match the one used to get the code."}
+```
+
+### The state check: only replies to logins you started
+
+When a user arrives at PhotoPrint's `/callback` with a code, how does PhotoPrint know this reply belongs to a login **it** started, for **this** user?
+
+Without a check, here's the attack. An attacker starts a login with **their own** Google account and stops at step 3, keeping their code. Then they trick you into opening `https://photoprint.example/callback?code=THEIR_CODE`, perhaps as a link in an email. PhotoPrint swaps it and connects **the attacker's** Google account to **your** PhotoPrint account. Now anything you upload to "your" Google Photos goes to the attacker.
+
+The **state** check stops it:
+
+1. Before step 1, PhotoPrint makes a random value, like `x7Kq2`, and stores it in **your** session (from *Cookies and sessions*).
+2. It sends that value in the step 1 link.
+3. In step 3, the value comes back.
+4. PhotoPrint compares it with the one in your session. Exactly equal: carry on. Different or missing: refuse.
+
+The attacker's link has no state, or the attacker's own, which doesn't match the one in your session. Refused. You'll write exactly that check in the JavaScript task.
+
+<details>
+<summary>Quick check: a reply arrives at /callback with a valid code, but no state at all. What should the app do?</summary>
+
+Refuse it. Missing state can't match the one saved in the user's session, so this reply isn't for a login the app started.
+</details>
 
 ## The client secret stays on the server
 
-The swap in step 4 needs the **client secret**, and the same rule applies as for API keys: anything in browser code is public. If the secret is in frontend JavaScript, anyone can read it and pretend to be the app.
+The swap in step 4 needs the **client secret**, and the same rule applies as for API keys: anything in browser code is public. If the secret is in frontend JavaScript, anyone can read it with F12, and pretend to be PhotoPrint.
 
-So the flow above is for apps **with a server**. Apps with no server of their own, like single-page web apps and mobile apps, use an addition called **PKCE** (said "pixie"). The app makes a random one-time secret at the start of each login, sends a scrambled version in step 1, and the real one in step 4. A stolen code is useless without it, and nothing permanent has to be hidden in the app.
+So in the flow above, the swap happens on PhotoPrint's **backend**, and the frontend only ever sees the code, briefly, on its way through.
+
+```text
+Frontend (in your browser)     Backend (PhotoPrint's server)
+  sends you to /authorize        holds the client secret
+  receives ?code=...             swaps the code for tokens
+  passes the code to backend     stores the tokens
+  never sees secret or tokens    calls the Photos API
+```
 
 <Callout kind="warn" title="A very common AI mistake">
 Ask an AI for "Google login in React" and it may put the client secret, or the whole code exchange, in the frontend. That's the API-key-in-the-browser mistake again. The exchange belongs on your server, or the app should use PKCE.
 </Callout>
 
+## PKCE: OAuth for apps without a server
+
+### The problem
+
+Some apps have no server of their own: phone apps, and single-page web apps that run entirely in the browser. They can't keep a client secret, because anyone can unpack a phone app or read a web page's code. Hiding a secret inside doesn't work.
+
+But without a secret, a stolen code could be swapped by anyone. So they use an addition called **PKCE** (said "pixie", short for Proof Key for Code Exchange).
+
+### How it works
+
+Instead of one permanent secret, the app makes a **new, random secret for every login**:
+
+1. The app makes a random string, called the **verifier**, and keeps it, for this login only.
+2. It scrambles the verifier with a one-way function (SHA-256, which you'll meet properly in Stage 4), giving the **challenge**.
+3. In **step 1**, it sends the challenge, in the link: `&code_challenge=...`.
+4. In **step 4**, it sends the verifier itself.
+5. The authorization server scrambles the verifier the same way and checks it matches the challenge from step 1.
+
+In the task, you make a challenge yourself. This verifier:
+
+```text
+practice-verifier-4f9a2b7c1d8e6f0a3b5c7d9e1f2a4b6c
+```
+
+scrambles to this challenge, every time:
+
+```text
+UpvQGl67cbqzSSWwO0huDxXK9mdz5vtLd9OaIVRSoO0
+```
+
+The scrambling only goes one way. Seeing the challenge in step 1 doesn't let anyone work out the verifier. So someone who steals the code in step 3 can't swap it, because they don't have the verifier, and nothing permanent was ever hidden in the app.
+
+(The practice API doesn't check PKCE. Real services like Google, Microsoft and Auth0 all support it, and recommend it even for apps that do have a server.)
+
+<details>
+<summary>Quick check: why can't a phone app just keep a client secret inside itself?</summary>
+
+Anyone can download the app and unpack it, so a secret inside is readable. PKCE avoids needing a permanent secret at all: each login makes its own.
+</details>
+
 ## Refresh tokens
 
-Access tokens expire, often after an hour. Asking the user to log in and approve again every hour would be awful. So the token endpoint can also hand out a **refresh token**: a long-lived credential, kept safely on the server, used for one thing only: getting a **new access token** when the old one expires.
+### The problem
+
+Access tokens expire, often after an hour, for the good reasons in the last lesson. But PhotoPrint might print your photos every week. Sending you through the login and consent screen every hour would be awful.
+
+### The answer
+
+So in step 4, the token endpoint can also hand out a **refresh token**: a long-lived credential, kept safely on the server, used for **one thing only**: getting a **new access token** when the old one expires. It's never sent to the Photos API.
+
+| | Access token | Refresh token |
+| --- | --- | --- |
+| Sent to | The resource server, with every call | Only the token endpoint |
+| Lasts | Short, often an hour | Long, weeks or until cancelled |
+| If it leaks | Useful for a short while | Serious: it can mint new access tokens, so it's guarded like the client secret |
+
+### The pattern
 
 The typical pattern, which you'll code in the Python task:
 
 1. Call the API with the access token.
-2. If it answers **401** because the token expired, POST the refresh token to the token endpoint (`grant_type=refresh_token`).
-3. Retry the call with the new access token, **once**.
+2. If it answers **401** because the token expired, POST the refresh token to the token endpoint, with `grant_type=refresh_token`.
+3. Retry the call with the new access token, **once**. If that fails too, give up and report it, rather than looping.
 
-Users can cancel an app's access in their account settings ("Third-party apps with account access"). That revokes the refresh token, and the app has to ask again.
+Real exchange from the task. The expired token gets:
+
+```text
+HTTP/1.1 401 Unauthorized
+www-authenticate: Bearer error="invalid_token", error_description="The access token expired"
+...
+```
+
+The refresh request:
+
+```powershell
+curl.exe -s -d ("grant_type=refresh_token&client_id=reports-app&client_secret=practice-secret&refresh_token=" + $tokens.refresh_token) http://localhost:4314/oauth/token
+```
+
+And its answer, a brand new access token:
+
+```json
+{"access_token":"at_fb7e9d93a9217f3d4157","token_type":"Bearer","expires_in":3600,"scope":"orders:read reports:read"}
+```
+
+A made-up or cancelled refresh token gets `{"error":"invalid_grant","error_description":"That refresh token is not valid."}`.
+
+### Taking access back
+
+Users can cancel an app's access in their account settings, under something like "Third-party apps with account access". That **revokes** the refresh token. The next refresh fails, and the app has to send the user through the flow again. This is the "you can take it back" promise from the start of the lesson.
+
+<details>
+<summary>Quick check: the API answers 401, the app refreshes, retries, and gets 401 again. What should it do?</summary>
+
+Stop and report it, not refresh again. Something else is wrong, perhaps the user revoked access. Retrying once is the pattern. Looping forever hammers the API.
+</details>
 
 ## OpenID Connect: logging in, not just access
 
-OAuth itself is about **access**: what an app may do. "Log in with Google" needs **identity**: who you are. **OpenID Connect** is a thin layer on top of OAuth that adds exactly that: along with the access token, the app gets an **ID token** saying who logged in. When people say "we use OAuth for login", they usually mean OpenID Connect.
+OAuth itself is about **access**: what an app may do with your account. But "Log in with Google" needs something else: **identity**. PhotoPrint needs to know **who** just logged in, so it can find your PhotoPrint account.
+
+An access token doesn't say that. It's a key card, not an ID card. So **OpenID Connect** (OIDC) is a thin layer on top of OAuth that adds exactly that. It's the same flow, with two differences:
+
+- The app adds the scope `openid` in step 1.
+- In step 4, the answer includes an **ID token** alongside the access token.
+
+The ID token is a JWT, the readable, signed token format from the last lesson. Its middle chunk says who logged in, something like this (illustrative):
+
+```json
+{"iss": "https://accounts.example", "sub": "110169484474386276334", "aud": "photoprint", "email": "ada@example.com", "name": "Ada Lovelace", "exp": 1798761600}
+```
+
+| Field | Means |
+| --- | --- |
+| `iss` | Who issued it: the authorization server |
+| `sub` | The user's permanent id at that service. This is what the app stores to recognize you next time |
+| `aud` | Who it's for: this app's client id. An ID token made for another app must be refused |
+| `email`, `name` | Details about you, if you approved those scopes |
+| `exp` | When it expires |
+
+PhotoPrint checks the signature and the `aud`, then looks up (or creates) the PhotoPrint account for that `sub`. That's "Log in with Google". When people say "we use OAuth for login", they almost always mean OpenID Connect.
+
+<details>
+<summary>Quick check: PhotoPrint has an access token for your photos. Does that tell it who you are?</summary>
+
+No. An access token says what may be done, not who did it. For identity, the app uses OpenID Connect's ID token, which says who logged in.
+</details>
 
 ## JavaScript: encodeURIComponent
 
-A query string can't contain raw spaces, `&`, `/` or `?` inside a value, because they'd be confused with the address's own structure. **`encodeURIComponent()`** replaces such characters with `%` codes:
+### The problem
+
+Look at the step 1 link again. The redirect URI is itself an address, `https://photoprint.example/callback`, and it has to fit **inside** another address's query string. But `:`, `/`, `?` and `&` all mean something in an address. A raw `&` inside a value would look like the start of the next field. A space isn't allowed at all.
+
+### The fix
+
+**`encodeURIComponent()`** replaces each such character with a `%` and a two-character code:
 
 ```javascript
 encodeURIComponent("https://photoprint.example/callback")  // "https%3A%2F%2Fphotoprint.example%2Fcallback"
 encodeURIComponent("photos.read profile")                  // "photos.read%20profile"
+encodeURIComponent("Tom & Jerry")                          // "Tom%20%26%20Jerry"
 ```
 
-`%3A` is a colon, `%2F` is a slash, and `%20` is a space. Python's `params=` does the same thing for you automatically.
+| Character | Becomes |
+| --- | --- |
+| `:` | `%3A` |
+| `/` | `%2F` |
+| space | `%20` |
+| `&` | `%26` |
+
+The server decodes them back, so it sees the original values. Letters, digits, and a few safe marks like `.` and `-` are left alone.
+
+Use it on each **value** you put in a query string, not on the whole address: encoding the `?` and `&` that separate the fields would break them. In the task, you'll build the full step 1 link with it. Python's `params=` does the same thing for you automatically (Python writes spaces as `+`, which servers also accept).
+
+<details>
+<summary>Quick check: what's wrong with building `"...&redirect_uri=" + config.redirectUri` without encoding?</summary>
+
+The redirect URI contains `:` and `/` (and could contain `?` or `&`), which mean something in an address. Unencoded, they can break the link or be read as separate fields. Encode each value with encodeURIComponent().
+</details>
 
 <ConsultantNote>
 "Can we let users log in with Google or Microsoft?" and "can we connect to the client's Salesforce?" are everyday requests, and both are OAuth. Knowing the flow lets you estimate the work honestly (registering the app, the consent screen, storing refresh tokens safely, handling revoked access) and review it properly. Where is the client secret? Is state checked? Are tokens stored encrypted? Those questions catch real bugs.
@@ -443,14 +903,16 @@ encodeURIComponent("photos.read profile")                  // "photos.read%20pro
 | Word | Meaning |
 | --- | --- |
 | **OAuth** | The standard for letting one app use your account on another, with limited access |
-| **Delegated access** | Letting an app do specific things on your behalf, without your password |
-| **Client / authorization server / resource server** | The app / where you log in / the API with your data |
-| **Consent screen** | "This app wants to… Allow?" |
-| **Redirect URI** | The registered address the user is sent back to |
-| **Authorization code** | A short-lived, single-use code, swapped for tokens |
+| **Delegated access** | Letting an app do specific things on your behalf, without your password, and cancellable |
+| **User / client / authorization server / resource server** | The account owner / the app / where you log in / the API with your data |
+| **Client id / client secret** | The app's public name / its private password, kept on its server |
+| **Consent screen** | The service's own page: "This app wants to… Allow?" |
+| **Redirect URI** | The registered address the user is sent back to, with the code |
+| **Authorization code** | A short-lived, single-use code, swapped for tokens on the server |
 | **State** | A random value that must come back unchanged, proving the reply is for your login |
-| **Refresh token** | A long-lived credential for getting new access tokens |
-| **Client secret (server-side)** | The app's private credential, which never goes in browser code |
-| **OpenID Connect** | Identity on top of OAuth: who logged in |
-| **PKCE** | A one-time secret per login, for apps without a server |
+| **Client secret (server-side)** | Never in browser code, where anyone can read it |
+| **PKCE** | A one-time secret per login (verifier and challenge), for apps without a server |
+| **Refresh token** | A long-lived credential, kept on the server, for getting new access tokens |
+| **OpenID Connect** | Identity on top of OAuth: an ID token saying who logged in |
+| **ID token** | A JWT saying who logged in, for which app, issued by whom |
 | **`encodeURIComponent()`** | Makes a value safe to put in a query string |

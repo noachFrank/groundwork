@@ -3,8 +3,8 @@ id: https
 title: "HTTPS: keeping it private"
 order: 5
 topic: networks-and-the-web
-minutes: 45
-summary: What HTTPS protects and doesn't, how certificates work, and a dangerous "fix" AI tools often suggest.
+minutes: 80
+summary: What HTTPS protects and doesn't, how encryption and certificates work, the certificate errors you'll meet and what each means, and a dangerous "fix" AI tools often suggest.
 connectivity: offline
 prerequisites:
   - id: http
@@ -12,10 +12,13 @@ prerequisites:
     why: HTTPS is the same HTTP conversation, encrypted.
   - id: python-dicts-data
     need: helpful
-    why: The flaw task's code sends a dictionary as JSON.
-revision: 2
+    why: The tasks' code sends a dictionary as JSON, and uses import.
+  - id: install-python
+    need: helpful
+    why: Introduces pip, which is how the requests package gets installed.
+revision: 3
 teaches: [https, encryption, tls, https-two-jobs, certificate, certificate-authority, cert-expiry, padlock-meaning, requests-intro, keyword-arguments, verify-false]
-uses: [https-intro, http, request-response, browser, import-module, function, def-keyword, return-statement, dictionary, api-key, ai-hallucination, reviewing-ai-code, json]
+uses: [https-intro, http, http-method, http-header, status-families, request-response, request-trip, five-stages, browser, terminal, powershell, practice-folder, redirect, curl, curl-output-file, pipe, dns-records, well-known-ports, import-module, package, pip, function, def-keyword, return-statement, dictionary, type-conversion, api-key, ai-hallucination, reviewing-ai-code, json]
 predict:
   id: p1
   type: mcq
@@ -60,6 +63,117 @@ tasks:
       The error was a real warning, and this silenced it. The real fix is to find out why the certificate fails: an expired certificate, a wrong hostname, or a missing certificate chain.
 
       This is a common pattern with AI-written code: it makes the error disappear, which isn't the same as fixing the problem. Be suspicious of any fix that works by turning a check off.
+  - id: named-args
+    type: python
+    title: Named arguments, and what verify=False changes
+    instructions: |
+      You'll use: calling a function (from *Python: your first functions*), a dictionary (from *Python: dictionaries and real data*), and **named arguments** from this lesson.
+
+      The starter gives you a function that **pretends** to send a request and describes what it would do. It never touches the network. Your job is to call it with named arguments, and see what one extra setting changes.
+    starter: |
+      # Given: pretends to send a request, and describes what it would do.
+      def describe_request(url, method="GET", json=None, verify=True):
+          if verify:
+              check = "checks the certificate"
+          else:
+              check = "does NOT check the certificate"
+          return method + " " + url + " with body " + str(json) + ", and " + check
+
+
+      # 1. Describe a POST to https://payments.example/api/charge with the body {"amount": 20}.
+      #    Use named arguments for method and json. Leave verify out, so it keeps its default.
+      safe = describe_request("https://payments.example/api/charge")
+
+      # 2. Make exactly the same call, plus the setting the AI suggested: verify=False
+      unsafe = None
+
+      print(safe)
+      print(unsafe)
+    tests:
+      - name: safe is a POST with the body, and checks the certificate
+        code: |
+          assert safe == "POST https://payments.example/api/charge with body {'amount': 20}, and checks the certificate", "safe should describe a POST with the body {'amount': 20}. Add method=\"POST\" and json={\"amount\": 20} to the call."
+      - name: unsafe is the same call with the check turned off
+        code: |
+          assert unsafe is not None, "Set unsafe to a call of describe_request, like the one for safe."
+          assert unsafe == "POST https://payments.example/api/charge with body {'amount': 20}, and does NOT check the certificate", "unsafe should be the same POST with the same body, plus verify=False."
+    solution: |
+      def describe_request(url, method="GET", json=None, verify=True):
+          if verify:
+              check = "checks the certificate"
+          else:
+              check = "does NOT check the certificate"
+          return method + " " + url + " with body " + str(json) + ", and " + check
+
+
+      safe = describe_request("https://payments.example/api/charge", method="POST", json={"amount": 20})
+      unsafe = describe_request("https://payments.example/api/charge", method="POST", json={"amount": 20}, verify=False)
+
+      print(safe)
+      print(unsafe)
+    wrong: |
+      def describe_request(url, method="GET", json=None, verify=True):
+          if verify:
+              check = "checks the certificate"
+          else:
+              check = "does NOT check the certificate"
+          return method + " " + url + " with body " + str(json) + ", and " + check
+
+
+      safe = describe_request("https://payments.example/api/charge", json={"amount": 20})
+      unsafe = describe_request("https://payments.example/api/charge", json={"amount": 20}, verify=False)
+
+      print(safe)
+      print(unsafe)
+  - id: trust-store
+    type: terminal
+    title: The Certificate Authorities your computer trusts
+    instructions: |
+      You'll use: PowerShell, a pipe `|` and `>` (from *Getting comfortable in the terminal*). `Select-Object` and `Format-List` are explained in the steps.
+
+      Windows keeps a list of the Certificate Authorities it trusts, in a place called the certificate store. PowerShell can open it like a folder, at `Cert:\LocalMachine\Root`. You'll look, but not change anything.
+    steps:
+      - text: Open PowerShell and move into your practice folder.
+        command: cd $HOME\Groundwork-Practice
+      - text: "Count the authorities Windows trusts right now. It's a few dozen. (Windows adds more automatically when a site needs one.)"
+        command: (Get-ChildItem Cert:\LocalMachine\Root).Count
+      - text: "List them: when each one expires (`NotAfter`) and who it is (`Subject`). `Select-Object` picks which details to show. Look for names like DigiCert, GlobalSign or ISRG (the organization behind Let's Encrypt). A few dates may be in the past: those are retired, and nothing new is signed with them."
+        command: Get-ChildItem Cert:\LocalMachine\Root | Select-Object NotAfter, Subject
+      - text: "Save that list to a file."
+        command: Get-ChildItem Cert:\LocalMachine\Root | Select-Object NotAfter, Subject > trusted-cas.txt
+      - text: "Look at one of them in full. `Format-List` shows each detail on its own line. Notice that **Subject** and **Issuer** are the same: a root authority signs its own certificate, which is why it has to be built in rather than checked."
+        command: Get-ChildItem Cert:\LocalMachine\Root | Select-Object -First 1 | Format-List Subject, Issuer, NotBefore, NotAfter
+      - text: "Every certificate check compares those dates with your computer's clock. Check it's right. If a computer's date is badly wrong, every HTTPS site shows a certificate error."
+        command: Get-Date
+    checks:
+      - path: trusted-cas.txt
+        contains: CN=
+        hint: This is created by the `... > trusted-cas.txt` step. Are you in the practice folder?
+  - id: bad-certificates
+    type: terminal
+    title: Real certificate errors, on purpose
+    connectivity: needs-internet
+    required: false
+    instructions: |
+      You'll use: curl (from *The trip a web request takes*). New here: `-S`, which shows errors even with `-s`, and `--stderr`, which saves curl's messages to a file.
+
+      `badssl.com` is a public test site run for exactly this. Each of its names has a certificate that's broken in one particular way, so you can see each error safely.
+    steps:
+      - text: Open PowerShell and move into your practice folder.
+        command: cd $HOME\Groundwork-Practice
+      - text: "A healthy site first. `-I` asks for the status and headers only. You should see `HTTP/1.1 200 OK`. (If you instead see `CRYPT_E_NO_REVOCATION_CHECK`, your network is blocking one of Windows' extra checks. That's about the network, not this lesson. Carry on with the next steps.)"
+        command: curl.exe -s -S -I https://badssl.com/
+      - text: "An expired certificate. curl refuses to talk to it. Save the message to a file, and print it. Find `SEC_E_CERT_EXPIRED` and `The received certificate has expired`."
+        command: curl.exe -s -S --stderr cert-error.txt https://expired.badssl.com/; Get-Content cert-error.txt
+      - text: "A certificate for a different name. Find `SEC_E_WRONG_PRINCIPAL`: \"the target principal name is incorrect\", meaning the name on the certificate doesn't match the name you asked for."
+        command: curl.exe -s -S https://wrong.host.badssl.com/
+      - text: "A certificate nobody trusted signed: it signed itself. Find `SEC_E_UNTRUSTED_ROOT`: \"issued by an authority that is not trusted\"."
+        command: curl.exe -s -S https://self-signed.badssl.com/
+      - text: "Now see it the way a visitor would. Open **https://expired.badssl.com** in your browser. You get a full-page warning instead of the site. Look for the code near the bottom, like `NET::ERR_CERT_DATE_INVALID`. Don't click past it: just close the tab."
+    checks:
+      - path: cert-error.txt
+        contains: expired
+        hint: This is created by the `curl.exe -s -S --stderr cert-error.txt https://expired.badssl.com/` step. It needs the internet.
 recall:
   - id: r1
     type: mcq
@@ -88,6 +202,50 @@ recall:
     type: self
     prompt: Explain the difference between what encryption gives you and what the certificate gives you.
     modelAnswer: Encryption keeps the conversation private, so nobody in between can read it. The certificate proves who you're talking to. Without that check, you could have a perfectly private conversation with an attacker.
+  - id: r5
+    type: mcq
+    prompt: When does the TLS handshake happen?
+    options:
+      - After the HTTP response arrives
+      - Right after connecting, before any HTTP is sent
+      - Only when you type a password
+      - Once a day
+    answer: 1
+    why: TLS sets up the encryption first. Only then does the HTTP request travel, inside it. That's why the path and headers are hidden too, not just the body.
+  - id: r6
+    type: mcq
+    prompt: 'curl says `SEC_E_WRONG_PRINCIPAL ... The target principal name is incorrect`. What''s wrong?'
+    options:
+      - The certificate has expired
+      - The certificate is for a different name than the one in the address
+      - The server is switched off
+      - Your password is wrong
+    answer: 1
+    why: The principal name is the name on the certificate. It doesn't match what you asked for, so the server can't prove it's that site.
+  - id: r7
+    type: mcq
+    prompt: 'In `requests.post(API_URL, json=data, timeout=5)`, what are `json=data` and `timeout=5`?'
+    options:
+      - Variables being created
+      - Named arguments, saying exactly which setting each value is for
+      - Comparisons that return True or False
+      - Headers
+    answer: 1
+    why: A name, an equals sign, a value, inside a function call's brackets, is a named (keyword) argument. They can come in any order, and any you leave out keep their default.
+  - id: r8
+    type: self
+    prompt: 'Your company network re-signs every site''s certificate with the company''s own Certificate Authority, and Python''s requests fails with CERTIFICATE_VERIFY_FAILED. An AI suggests verify=False. What would you do instead, and why?'
+    modelAnswer: Don't turn the check off, because then nothing protects the connection. Get the company's CA certificate file from IT and tell requests to trust it, for example verify="company-ca.pem". That keeps the identity check working, with the extra authority added.
+  - id: r9
+    type: mcq
+    prompt: A certificate expired at midnight. What do visitors see the next morning?
+    options:
+      - Nothing, the site works as normal
+      - A full-page browser warning instead of the site
+      - A slightly slower site
+      - A 404 page
+    answer: 1
+    why: Browsers refuse expired certificates and show a warning like NET::ERR_CERT_DATE_INVALID. Most visitors leave. That's why renewal must be automatic and watched.
 cards:
   - id: gives
     front: What two things does HTTPS provide?
@@ -101,6 +259,27 @@ cards:
   - id: free
     front: Are HTTPS certificates expensive?
     back: Usually not. Let's Encrypt issues them free, and most hosting platforms handle them automatically.
+  - id: tls
+    front: What is TLS?
+    back: The encryption HTTPS uses (SSL is its old name). Its handshake happens right after connecting, before any HTTP is sent.
+  - id: encryption
+    front: What is encryption?
+    back: Scrambling data with a key, so only someone with the right key can unscramble it. To anyone else it looks like random bytes.
+  - id: cert-contents
+    front: What's in a website's certificate?
+    back: The names it's valid for, who issued (signed) it, the dates it's valid between, and the server's public key.
+  - id: cert-errors
+    front: Name three common certificate errors and their causes.
+    back: 'Expired (NET::ERR_CERT_DATE_INVALID): renewal failed. Wrong name (NET::ERR_CERT_COMMON_NAME_INVALID): the certificate is for another name. Untrusted (NET::ERR_CERT_AUTHORITY_INVALID): no trusted authority signed it.'
+  - id: chain
+    front: How does your browser decide to trust a certificate?
+    back: It checks it was signed by an authority, whose certificate was signed by a root authority built into your computer or browser. That's the chain of trust.
+  - id: named
+    front: What is a named (keyword) argument?
+    back: An argument written as `name=value`, like `json=data` or `verify=True`. It says which setting the value is for. Any you leave out keep their default.
+  - id: requests
+    front: What is `requests`?
+    back: The most popular Python package for sending web requests. `requests.get(url)` and `requests.post(url, json=...)` send them and return a response.
 testOut:
   - id: t1
     type: mcq
@@ -114,11 +293,21 @@ testOut:
     options: [To prove it owns the certificate it showed, To compress the page, To speed up the connection, To store your password]
     answer: 0
     why: Certificates are public, so anyone can present a copy. Only the real owner holds the private key.
+  - id: t3
+    type: mcq
+    prompt: Every HTTPS site on one laptop suddenly shows certificate errors. Other computers are fine. What's a likely cause?
+    options: [The laptop's clock is badly wrong, Every website's certificate expired at once, The laptop's DNS is broken, The router is off]
+    answer: 0
+    why: Certificates are checked against the computer's own date. If it's wrong, every certificate looks expired or not yet valid.
 docs:
   - title: "MDN: Transport Layer Security (TLS)"
     url: https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Transport_Layer_Security
   - title: "Let's Encrypt: How it works"
     url: https://letsencrypt.org/how-it-works/
+  - title: "Requests: SSL certificate verification"
+    url: https://requests.readthedocs.io/en/latest/user/advanced/#ssl-cert-verification
+  - title: "Python tutorial: keyword arguments"
+    url: https://docs.python.org/3/tutorial/controlflow.html#keyword-arguments
 videos:
   - id: j9QmMEWmcfo
     title: SSL, TLS, HTTPS Explained
@@ -129,52 +318,343 @@ videos:
 ## In this lesson
 
 - Why plain HTTP isn't safe for anything private.
+- What **encryption** is, and **TLS**, the encryption HTTPS uses.
 - The two jobs HTTPS does, and why both matter.
-- What a **certificate** is, and what your browser checks before showing a padlock.
-- A dangerous "fix" that AI tools often suggest for certificate errors.
+- What a **certificate** is, who signs it (a **Certificate Authority**), and what your browser checks.
+- The certificate errors you'll actually meet, especially **expired** certificates, and what each one means.
+- What the **padlock** does and doesn't tell you.
+- How Python sends requests with the **`requests`** package, what **named arguments** are, and why the "fix" `verify=False` is a trap.
+- Tasks: spot the hole in AI-written code, try named arguments, look at the authorities your computer trusts, and (with internet) trigger real certificate errors.
 
 ## Plain HTTP is a postcard
 
-With plain HTTP, the request and response travel as readable text. Every computer between you and the server can read them, and even change them: the café's Wi-Fi, your internet provider, anyone along the path. Passwords and card numbers included.
+In *The trip a web request takes*, you saw that your request passes through other people's equipment on its way: your router, your internet provider, the companies that run the internet in between, and, in a café, the café's Wi-Fi. And in the last lesson you read HTTP messages line by line.
 
-**HTTPS** is HTTP inside an encrypted tunnel. **Encryption** scrambles data so only the intended receiver can unscramble it. The encryption used for HTTPS is called **TLS** (you'll also hear its older name, SSL). The requests and responses you learned about last lesson are completely unchanged inside. They're just unreadable to anyone in between.
+Put those together. Here's the start of a login request in plain HTTP, exactly as it travels:
 
-## The two jobs of HTTPS
+```text
+POST /login HTTP/1.1
+Host: localhost:4314
+Content-Type: application/x-www-form-urlencoded
 
-1. **Privacy:** nobody in between can read or alter the conversation.
-2. **Identity:** you really are talking to `bank.example`, and not someone pretending to be it.
+username=ada&password=practice-password
+```
 
-Both matter. Privacy alone isn't enough: an encrypted chat with an attacker is still a chat with an attacker.
+Anyone whose equipment it passes through can read every word, including the password. They can also **change** it on the way, or answer in the server's place. A response is no safer: someone in the middle could add a fake "enter your card number" box to the page. That's fine for the practice servers, whose requests never leave your computer. It's not fine for anything real.
+
+**HTTPS** fixes this. It's HTTP inside an encrypted connection.
+
+## Encryption
+
+### What it is
+
+**Encryption** is scrambling data so only the intended receiver can unscramble it. It works with a **key**: a long secret number. The scrambling uses the key, and only someone with the right key can reverse it. To anyone else, the scrambled data looks like random bytes. Here's roughly what someone in the middle sees of that same login, once it's encrypted (an illustration, since real encrypted data is just as meaningless):
+
+```text
+17 03 03 00 5a 9f 3c e1 08 b4 72 d6 4a 11 f0 8e 2b c7 5d 93 ...
+```
+
+No method, no path, no password: nothing they can use.
+
+The maths is very strong. Nobody can unscramble modern encryption by guessing the key, even with every computer on Earth.
+
+### The tricky part: agreeing on a key
+
+There's a puzzle, though. Your browser and a server you've never visited need to share a secret key. But every message between them passes through strangers. How do they agree on a secret, when anyone can read what they send to agree on it?
+
+The answer is a clever piece of maths called a **key exchange**. Each side makes a private number it never sends, and sends a related public value instead. Each combines its own private number with the other's public value, and both arrive at the **same** secret. Someone who saw both public values still can't work it out. You'll see it in the handshake below. You don't need the maths, only the result: two strangers can agree on a secret in public.
+
+<details>
+<summary>Quick check: someone records all the encrypted traffic between you and your bank. What can they read?</summary>
+
+Nothing of the content. Without the key, it's random-looking bytes. They can see that you talked to the bank, when, and roughly how much data went back and forth.
+</details>
+
+## TLS: the encryption HTTPS uses
+
+The encryption used for HTTPS is called **TLS**, Transport Layer Security. You'll also hear its older name, **SSL**. The old SSL versions were broken and retired long ago, but the name stuck: "SSL certificate" and "SSL error" usually mean TLS. Today's versions are TLS 1.2 and TLS 1.3.
+
+### Where it fits in the trip
+
+TLS happens in **stage 2**, connecting. After the connection is made, and **before any HTTP is sent**, the browser and server run the TLS **handshake**: a short back-and-forth that agrees on a key and checks the server's identity. Only then does the HTTP request travel, encrypted.
+
+So for HTTPS, the order is:
+
+1. Find the address (DNS). Not encrypted: your DNS lookup is a separate, earlier conversation.
+2. Connect, on port **443** (the standard HTTPS port from lesson 2).
+3. **TLS handshake**: agree on a key, check the certificate.
+4. Send the HTTP request, encrypted. The method, path, headers and body are all hidden.
+5. Receive the response, encrypted.
+
+The HTTP inside is completely unchanged: the same request line, headers and body you read last lesson. TLS just wraps it.
+
+Step through the handshake. Watch for the two jobs: the key exchange (privacy) and the certificate (identity):
 
 <Viz name="https-handshake" />
 
+<details>
+<summary>Quick check: with HTTPS, can someone in the middle see the path you're asking for, like `/account/settings`?</summary>
+
+No. The path is in the HTTP request line, and the whole request is sent after the TLS handshake, encrypted. They can see which site you connected to, but not which page.
+</details>
+
+## The two jobs of HTTPS
+
+1. **Privacy.** Nobody in between can read or change the conversation. That's the encryption.
+2. **Identity.** You really are talking to `bank.example`, and not someone pretending to be it. That's the certificate, next.
+
+Both matter, and the second is easy to forget. Picture a fake Wi-Fi network in a café called "Cafe Free WiFi". Whoever runs it is in the middle of everything you send. If HTTPS only encrypted, they could simply **pretend to be your bank**: do a perfect handshake with you, encrypt everything beautifully, and read it all at their end. An encrypted conversation with an attacker is still a conversation with an attacker.
+
+So the encryption is only worth anything if you've checked who's on the other end. That check is what certificates are for.
+
+<details>
+<summary>Quick check: a connection is fully encrypted, but nobody checked the server's identity. Is it safe to send your password?</summary>
+
+No. You might be talking privately to an impostor. Encryption keeps out everyone in the middle, except whoever you're actually connected to. Only the identity check makes sure that's the real site.
+</details>
+
 ## Certificates: the server's ID card
 
-A **certificate** is a small file a server presents, saying "this server really is `bank.example`". It's signed by a **Certificate Authority (CA)**: an organization that browsers and operating systems are built to trust, which checks that whoever asks for a certificate really controls the domain.
+### What one is
 
-Before showing a padlock, your browser checks three things:
+A **certificate** is a small file a server presents during the handshake, saying "this server really is `bank.example`". It's like an ID card, and like an ID card, it's only worth something because someone trusted issued it.
+
+A certificate contains:
+
+| Part | What it says | Example |
+| --- | --- | --- |
+| **Names** | Which names it's valid for | `example.com` and `*.example.com` (the `*` means any one name in front, like `www.example.com`) |
+| **Issuer** | Who signed it: a Certificate Authority | Let's Encrypt, DigiCert, Google Trust Services |
+| **Valid from / to** | The dates it's valid between | Often only 90 days apart |
+| **Public key** | The server's public key | A long number |
+
+Those names are real: `example.com`'s certificate covers exactly `example.com` and `*.example.com`.
+
+### Why a copy isn't enough
+
+Certificates are public: the server hands its certificate to every visitor. So what stops an impostor from copying the bank's certificate and presenting it?
+
+The **private key**. Each certificate goes with a private key that only the real server has, which is never sent anywhere. During the handshake, the server **signs** part of the conversation with it, and the browser checks the signature with the public key in the certificate. Only whoever holds the private key could have made that signature. An impostor with a copied certificate can't. (That's the "Prove it" step in the handshake above.)
+
+### What the browser checks
+
+Before it trusts the connection, your browser checks:
 
 - Is the certificate for the **exact name** in the address bar?
-- Has it **expired**?
+- Is it **within its dates**: not expired, and not from the future?
 - Is it signed by an authority the browser **trusts**?
+- Did the server prove it holds the matching **private key**?
 
-If any answer is no, you get a full-page warning instead of the site.
-
-Most certificates last 90 days or less, because they're renewed automatically by the hosting setup. When that automation quietly breaks, a site suddenly shows scary warnings to every visitor. Forgetting to renew is one of the most common causes of outages.
-
-<Callout kind="warn" title="What a padlock doesn't mean">
-A padlock means the connection is private and the name matches. It doesn't mean the business is honest. Anyone can get a certificate for `totally-real-bank.example`.
-</Callout>
+If any answer is no, you don't get the site. You get a full-page warning instead.
 
 <details>
 <summary>Quick check: a site's certificate is for `shop.example`, but you visited `www.shop.example`. What happens?</summary>
 
-The browser shows a warning, because the certificate isn't for the exact name in the address bar.
+The browser shows a warning, because the certificate isn't for the exact name in the address bar. (Unless it also covers `*.shop.example` or `www.shop.example`.)
 </details>
 
-## Reading the code in the task
+## Certificate Authorities: who you trust
 
-The task shows Python code that sends a payment to an API. It uses **`requests`**, the most popular Python package for sending web requests. You'll use it properly next lesson. Two things to know now:
+### The problem
+
+Anyone can make a file that says "I am bank.example". The question is who **vouches** for it. Your browser can't phone every website's owner to check.
+
+A **Certificate Authority** (**CA**) is an organization whose job is to vouch. Before it signs a certificate for `bank.example`, it checks that whoever is asking really controls that domain. Usually it gives them a random code and asks them to put it somewhere only the domain's owner could: a file on the website, or a DNS **TXT record** (you met those in lesson 3). If the code appears, they control the domain, and the CA signs.
+
+### The chain of trust
+
+Your computer can't know every website's certificate. It only needs to know a few dozen CAs. Here's how a check works:
+
+1. The site's certificate says "signed by Authority X".
+2. Authority X's own certificate says "signed by Root Authority R".
+3. Root Authority R is in your computer's built-in list of **trusted roots**. So the chain is trusted.
+
+This is the **chain of trust**. The root certificates are built into Windows, Mac, phones and browsers, and updated with them. A root signs its own certificate, since there's nobody above it, which is exactly why it has to be built in rather than checked.
+
+You'll look at Windows' own list in the task. This is what one of them looks like in full:
+
+```text
+Subject   : CN=ISRG Root X1, O=Internet Security Research Group, C=US
+Issuer    : CN=ISRG Root X1, O=Internet Security Research Group, C=US
+NotBefore : 6/4/2015 7:04:38 AM
+NotAfter  : 6/4/2035 7:04:38 AM
+```
+
+- `Subject`: who this certificate is for. `CN` is the name (Common Name), `O` the organization, `C` the country. ISRG is the non-profit behind **Let's Encrypt**, which gives out free certificates and signs a huge share of the web's.
+- `Issuer`: who signed it. The **same** as the Subject: it's a root, so it signed itself.
+- `NotBefore` and `NotAfter`: the dates it's valid between.
+
+### When it fails
+
+A certificate that no trusted authority signed, like one a developer made on their own computer (a **self-signed** certificate), fails the check. This is what curl printed for a test site with one:
+
+```text
+curl: (60) schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.
+```
+
+`schannel` is the part of Windows that does TLS for curl. `SEC_E_UNTRUSTED_ROOT` is Windows' name for the error, and the sentence after it is the plain-English version. A browser shows a warning page with the code `NET::ERR_CERT_AUTHORITY_INVALID`.
+
+Some company networks and filtering products deliberately put themselves in the middle: they add **their own** root to the company's computers, and re-sign every site's certificate with it, so they can inspect traffic. On those computers, a certificate's Issuer is the company's filter, not the real CA. Browsers accept it, because the company's root was added. Programs with their own list, like Python, may not. That causes certificate errors in code, and you'll see why the usual AI "fix" for them is wrong, below.
+
+<details>
+<summary>Quick check: why does your computer only need a few dozen root certificates, when there are hundreds of millions of websites?</summary>
+
+Because of the chain of trust. Websites' certificates are signed by authorities whose certificates lead back to a root. Your computer only needs to trust the roots, and it can check everything signed under them.
+</details>
+
+## Expired certificates, and other errors you'll meet
+
+### Expiry
+
+Every certificate has an end date. Most last 90 days or less, on purpose: if a private key is ever stolen, a short life limits the damage. Nobody renews them by hand every 90 days. Hosting platforms and tools like Let's Encrypt's renew them **automatically**, a few weeks before they expire.
+
+When that automation quietly breaks (a changed password, a moved server, an expired payment card on the account), nothing happens for weeks. Then, at the exact moment the old certificate expires, **every visitor** gets a full-page warning instead of the site. It's one of the most common causes of outages, at companies of every size.
+
+This is what curl printed for a test site with an expired certificate:
+
+```text
+curl: (35) schannel: next InitializeSecurityContext failed: SEC_E_CERT_EXPIRED (0x80090328) - The received certificate has expired.
+```
+
+The important words are at the end: `The received certificate has expired`. In a browser, it's a warning page with `NET::ERR_CERT_DATE_INVALID`.
+
+The same check fails the other way if **your computer's clock** is wrong. If a laptop thinks it's 2015, every certificate looks "not valid yet", and every HTTPS site shows an error. If one computer gets certificate errors everywhere, check its date first.
+
+### Wrong name
+
+A certificate for a different name than the one you asked for:
+
+```text
+curl: (60) schannel: SNI or certificate check failed: SEC_E_WRONG_PRINCIPAL (0x80090322) - The target principal name is incorrect.
+```
+
+"Principal name" is Windows' wording for the name on the certificate. In a browser: `NET::ERR_CERT_COMMON_NAME_INVALID`. Common cause: a new name, like `www.` or `shop.`, was pointed at a server whose certificate doesn't cover it yet.
+
+### Which is which
+
+| What you see | Browser code | What it means | Likely fix |
+| --- | --- | --- | --- |
+| `The received certificate has expired` | `NET::ERR_CERT_DATE_INVALID` | Past its end date (or your clock is wrong) | Renew it, and fix whatever stopped automatic renewal |
+| `The target principal name is incorrect` | `NET::ERR_CERT_COMMON_NAME_INVALID` | It's for a different name | Get a certificate that covers this name |
+| `issued by an authority that is not trusted` | `NET::ERR_CERT_AUTHORITY_INVALID` | No trusted authority signed it | Use a certificate from a real CA, or trust the company's root properly |
+
+All of these are stage 2 failures, in the trip's terms: the connection was made, but the identity check failed, so no HTTP was ever sent. In the optional task, you'll trigger the first three for real, on a test site built for it.
+
+<details>
+<summary>Quick check: a client's site worked yesterday, and today every visitor gets `NET::ERR_CERT_DATE_INVALID`. Nobody changed anything. What happened?</summary>
+
+The certificate expired, and the automatic renewal must have failed some time ago without anyone noticing. Renew it, then find out why automation stopped, and set up an alert for next time.
+</details>
+
+## What the padlock means
+
+When all the checks pass, the browser shows that the connection is secure. Older browsers show a padlock next to the address. Newer Chrome and Edge show a small "settings" icon there instead, because people misread the padlock. Click it, and you'll see something like "Connection is secure", and from there you can view the certificate: who it's for, who issued it, and its dates.
+
+What it means:
+
+- The connection is **encrypted**.
+- The certificate is **for this exact name**, **within its dates**, and signed by a **trusted** authority.
+
+What it does **not** mean:
+
+- That the business is honest. Anyone can get a certificate for `totally-real-bank.example`, free, in minutes. The CA only checked they control that name, not who they are.
+- That the site is safe from hackers, or that it handles your data well.
+
+<Callout kind="warn" title="What a padlock doesn't mean">
+A padlock means the connection is private and the name matches. It doesn't mean the business is honest. Most scam sites today have perfectly valid certificates. Read the name in the address bar: that's what the padlock vouches for.
+</Callout>
+
+<details>
+<summary>Quick check: an email links to `paypal-account-check.example`, which has a padlock. Is it PayPal?</summary>
+
+Nothing says so. The padlock only proves you're privately connected to `paypal-account-check.example`, whoever that is. The name isn't PayPal's, so treat it as a scam.
+</details>
+
+## Sending requests from Python: the requests package
+
+### What it is
+
+So far you've sent requests with a browser and curl. Programs send them too, all the time: to fetch data from an API, to charge a card, to send a message. In Python, the most popular way is a package called **`requests`**.
+
+You learned about packages in *Packages, npm, pip and lockfiles*, and that Python's are installed with **pip** in *Installing Python by hand*. `requests` isn't built into Python, so on your own computer you'd install it once with `pip install requests` (inside a virtual environment). Groundwork's in-app Python has a version of it built in, which next lesson's tasks use.
+
+Using it looks like this:
+
+```python
+import requests
+
+response = requests.get("https://example.com")
+```
+
+| Piece | What it does |
+| --- | --- |
+| `import requests` | Load the package, as you learned with `import` in *Python: dictionaries and real data*. |
+| `requests.get(...)` | Send a GET request to that address. It waits for the response. |
+| `response = ...` | Keep the response, to look at its status code and body. (Next lesson.) |
+
+There's a function for each method: `requests.get`, `requests.post`, `requests.put`, `requests.delete`. Next lesson uses them properly.
+
+### What a certificate error looks like in Python
+
+`requests` checks certificates exactly like a browser does. This is what Python printed when we asked for the test site with the expired certificate:
+
+```text
+requests.exceptions.SSLError: HTTPSConnectionPool(host='expired.badssl.com', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1032)')))
+```
+
+It's long, but read it like a traceback (*Reading errors and tracebacks*): the type first, then look for the plain words.
+
+- `requests.exceptions.SSLError`: the kind of error. A TLS problem. (It says SSL, the old name.)
+- `host='expired.badssl.com', port=443`: which server, on the HTTPS port.
+- `Max retries exceeded`: sounds alarming, but it just means it gave up.
+- `CERTIFICATE_VERIFY_FAILED`: the certificate check failed.
+- `certificate has expired`: **why**. That's the part that matters.
+
+That last phrase changes with the cause: `certificate has expired`, `Hostname mismatch`, or `unable to get local issuer certificate` (no trusted authority, often a company filter's own root that Python doesn't know).
+
+<details>
+<summary>Quick check: your Python code fails with `SSLError ... CERTIFICATE_VERIFY_FAILED ... Hostname mismatch`. Which check failed?</summary>
+
+The name check. The server's certificate is for a different name than the one in your code's address. Check the address, then check which names the certificate covers.
+</details>
+
+## Named arguments
+
+### The problem
+
+Sending a request can involve lots of settings: the address, the method, a body, headers, a time limit, whether to check the certificate. Most of the time you only want to change one or two. If they all had to be given in order, every call would be a long list of values, and you'd have to remember which position meant what.
+
+**Named arguments** (also called **keyword arguments**) solve this. Instead of relying on position, you write the setting's name, an `=`, and the value. You've used one already without the name: `print` has a setting called `sep`, for what goes **between** the things it prints. This is real output:
+
+```python
+print("a", "b", "c")
+# a b c
+print("a", "b", "c", sep="-")
+# a-b-c
+print("a", "b", "c", sep="")
+# abc
+```
+
+`sep="-"` is a named argument: it says "this value is for the `sep` setting". Without it, `sep` keeps its **default**, a space.
+
+### How functions get defaults
+
+A function sets a default by writing `=value` after a parameter's name, in its `def` line. In the Python task, you'll call this function:
+
+```python
+def describe_request(url, method="GET", json=None, verify=True):
+```
+
+- `url` has no default, so every call must give it.
+- `method` defaults to `"GET"`, `json` to `None` (nothing), and `verify` to `True`.
+- So `describe_request("https://payments.example/api/charge")` means a GET, with no body, that checks the certificate.
+- `describe_request("https://...", method="POST", json={"amount": 20})` changes two settings, by name, and leaves `verify` at its default.
+
+Named arguments can come in any order, after the plain ones. And they make code easy to read: `verify=False` says exactly what it does, which is useful when you're reviewing someone else's code.
+
+### In requests
+
+Here's the call from the flaw task:
 
 ```python
 response = requests.post(
@@ -184,14 +664,55 @@ response = requests.post(
 )
 ```
 
-- `requests.post(...)` sends a POST request to an address, here `API_URL`.
-- The arguments written as `name=value` are **named arguments** (also called keyword arguments). Instead of relying on position, they say exactly which setting each value is for. `json=...` means "send this dictionary as the JSON body". `verify=...` controls whether to check the server's certificate.
-- The call is spread over several lines, inside the brackets, just to make it easier to read.
+- `API_URL` is a plain argument: the address, given first.
+- `json=...` is a named argument: "send this dictionary as the JSON body". requests also adds the `Content-Type: application/json` header for you.
+- `verify=...` is a named argument: whether to check the server's certificate. Its default is `True`.
+- The call is spread over several lines, inside the brackets, just to make it easier to read. Python treats it as one line.
 
-`verify` is `True` unless you say otherwise. Think about what `verify=False` means, given what you've just learned about the identity job.
+<details>
+<summary>Quick check: what does `requests.get(url, timeout=5)` do differently from `requests.get(url)`?</summary>
+
+It gives up if there's no answer within 5 seconds. `timeout=5` is a named argument changing one setting. Without it, requests waits much longer.
+</details>
+
+## verify=False: the trap
+
+### What it does
+
+`verify=False` turns off the certificate check. The connection is still **encrypted**, but requests no longer checks **who** it's talking to: not the name, not the dates, not the authority. HTTPS's first job still happens. Its second job is switched off.
+
+Go back to the café with the fake Wi-Fi. With `verify=False`, the impostor can present any certificate at all, and the code happily sends the card numbers to them, encrypted, for them alone to read. requests even warns you, every time it runs:
+
+```text
+InsecureRequestWarning: Unverified HTTPS request is being made to host 'payments.example'. Adding certificate verification is strongly advised.
+```
+
+(curl has the same switch, `-k` or `--insecure`, and browsers have the "Proceed anyway" link on their warning page. Same trap, different clothes.)
+
+### Why AI suggests it
+
+Ask an AI assistant about `CERTIFICATE_VERIFY_FAILED`, and it often suggests `verify=False`, because it reliably makes the error go away. That's the problem: the error was a **real warning**, and this silences it. It's the pattern you met in *When AI is confidently wrong*: a confident fix that makes the symptom disappear, instead of fixing the cause.
+
+### What to do instead
+
+Read the end of the error, and fix that cause:
+
+| The error ends with | Fix |
+| --- | --- |
+| `certificate has expired` | The server's certificate needs renewing. If it's not your server, tell whoever runs it. |
+| `Hostname mismatch` | Check the address in your code. If it's right, the server needs a certificate that covers that name. |
+| `unable to get local issuer certificate` | Often a company network that re-signs traffic. Get the company's root certificate file from IT, and point requests at it: `verify="company-ca.pem"`. The check stays on, with one more authority trusted. |
+
+`verify` can be a file path as well as `True` or `False`. That last row is the right way to say "also trust this authority". `verify=False` says "trust anyone".
+
+<details>
+<summary>Quick check: a teammate says "verify=False is fine, the connection is still encrypted". What's missing from their reasoning?</summary>
+
+Encryption only stops people in the middle from reading it. Without verification, the "other end" could be an impostor, and the encrypted data goes straight to them. HTTPS needs both jobs.
+</details>
 
 <ConsultantNote>
-A quick audit question for any client: "Who gets the alert if a certificate fails to renew?" If nobody knows, you've found a real risk in thirty seconds. Also check that their site redirects plain `http://` to `https://`.
+A quick audit question for any client: "Who gets the alert if a certificate fails to renew?" If nobody knows, you've found a real risk in thirty seconds. Also check that their site redirects plain `http://` to `https://`, and search their code for `verify=False`. Each one is a door left open.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -199,10 +720,20 @@ A quick audit question for any client: "Who gets the alert if a certificate fail
 | Word | Meaning |
 | --- | --- |
 | **HTTPS** | HTTP inside an encrypted connection |
-| **Encryption** | Scrambling data so only the intended receiver can read it |
+| **Encryption** | Scrambling data with a key, so only the intended receiver can read it |
+| **Key** | The long secret number used to scramble and unscramble |
+| **Key exchange** | How two sides agree on a secret key in public |
 | **TLS / SSL** | The encryption HTTPS uses (SSL is the old name) |
-| **Certificate** | A server's signed ID card, saying which domain it is |
+| **Handshake** | TLS's opening exchange: agree a key, check the certificate, before any HTTP |
+| **Certificate** | A server's signed ID card: its names, issuer, dates and public key |
+| **Private key** | The secret only the real server holds, proving the certificate is its own |
 | **Certificate Authority (CA)** | An organization browsers trust to sign certificates |
+| **Root certificate** | A CA's own certificate, built into your computer, at the top of the chain |
+| **Chain of trust** | Site certificate, signed by a CA, leading back to a trusted root |
+| **Self-signed** | A certificate nobody else vouched for. Not trusted by browsers. |
+| **Expired certificate** | Past its end date. Visitors get a full-page warning. |
+| **Padlock** | Connection private and name verified. Not a sign the business is honest. |
 | **`requests`** | The popular Python package for sending web requests |
-| **Named (keyword) argument** | An argument written as `name=value` |
+| **Named (keyword) argument** | An argument written as `name=value`, like `json=data` |
+| **Default** | The value a setting has when you don't give one |
 | **`verify=False`** | Turns off certificate checking. Almost never right. |

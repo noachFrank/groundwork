@@ -3,8 +3,8 @@ id: python-first-steps
 title: "Python: values, variables and printing"
 order: 1
 topic: reading-code
-minutes: 65
-summary: What a program is, how Python stores values in variables, the difference between text and numbers, and how to print results.
+minutes: 95
+summary: What a program is, how the Python exercises work, the four basic kinds of value, storing values in variables, doing sums, printing results with f-strings, and the text-versus-number mix-up behind a huge share of real bugs. Every example shows exactly what Python prints, including the errors.
 connectivity: offline
 prerequisites:
   - id: kinds-of-programs
@@ -13,7 +13,7 @@ prerequisites:
   - id: asking-good-questions
     need: helpful
     why: How to read an error message, and how to ask for help with one.
-revision: 2
+revision: 3
 teaches: [program-flow, python-in-app, run-and-check, value-types, str-type, int-float, bool-type, arithmetic, variable, assignment, reassignment, print-fn, f-string, type-conversion, typeerror-str-int]
 uses: [python-lang, code, comment, interpreter, error-message, reading-errors, shell-variable]
 predict:
@@ -28,31 +28,49 @@ tasks:
     type: python
     title: Work out a café bill
     instructions: |
-      Python runs right here in the app, with no install. Type your code under the comments, then press **Run and check**. Your code runs, then hidden checks test it. If something's wrong, they tell you what.
+      Python runs right here in the app, with no install. Type your code under the comments, then press **Run and check**. Your code runs, anything it prints appears underneath, then hidden checks test it. A ✗ next to a check comes with a message saying what it expected and what it found.
 
-      You'll use: variables, `*` and `+`, f-strings and `print`, all from this lesson's Learn step.
+      You'll use: variables and `=`, `*` and `+`, f-strings and `print`, all from this lesson's Learn step. The sections "Variables", "Arithmetic" and "f-strings" have examples almost exactly like this.
+
+      Three steps, one line of code each. You can press **Run and check** after each step to see how you're doing.
     starter: |
       # A café sells coffee for 3.5 and cake for 4.25.
+      # These two lines are done for you: each stores a price under a name.
       coffee_price = 3.5
       cake_price = 4.25
 
-      # 1. Make a variable called total for 2 coffees and 1 cake.
+      # 1. Make a variable called total: the price of 2 coffees and 1 cake.
+      #    Use the two names above, with * and +. Don't type the numbers again.
+      #    Your line starts with:  total =
+      #    (2 coffees is coffee_price * 2. Then add the cake.)
+
 
       # 2. Make a variable called message, using an f-string, that reads exactly:
       #    Your total is 11.25
+      #    Your line starts with:  message = f"
+      #    Put total inside curly brackets, so Python fills in its value.
 
-      # 3. Print the message.
+
+      # 3. Print the message: print(message)
+
     tests:
       - name: total is right
         code: |
-          assert "total" in dir() or "total" in globals(), "Make a variable called total."
-          assert total == 11.25, f"total should be 11.25 (two coffees plus one cake), but it's {total}."
+          assert "total" in globals(), "There's no variable called total yet. Under comment 1, write a line that starts with: total ="
+          assert total == 11.25, f"total should be 11.25 (two coffees at 3.5, plus one cake at 4.25), but it's {total!r}. Check you used * 2 for the coffees and + for the cake."
       - name: message is right
         code: |
-          assert message == "Your total is 11.25", f'message should be exactly "Your total is 11.25", but it\'s "{message}". Use an f-string with total inside curly brackets.'
+          assert "message" in globals(), 'There\'s no variable called message yet. Under comment 2, write a line that starts with: message = f"'
+          if message != "Your total is 11.25" and "{" in str(message):
+              assert False, f'message is "{message}", with the curly brackets still showing. You forgot the f just before the opening quote: message = f"Your total is {{total}}"'
+          if message != "Your total is 11.25" and message == f"Your total is {total}":
+              assert False, f'Your f-string is right, but it says "{message}" because total is wrong. Fix step 1 first, and this will pass too.'
+          assert message == "Your total is 11.25", f'message should be exactly "Your total is 11.25", but it\'s "{message}". Start the text with f, and put total inside curly brackets: f"Your total is {{total}}"'
       - name: the message was printed
         code: |
-          assert "Your total is 11.25" in __output__, "Nothing printed the message yet. Add print(message) at the end."
+          shown = __output__.strip()
+          assert shown != "", "Nothing was printed yet. Add print(message) as the last line."
+          assert "Your total is 11.25" in __output__, f'Expected to see "Your total is 11.25" printed, but the output was: {shown!r}. If the other checks fail, fix those first. Then make the last line print(message)'
     solution: |
       coffee_price = 3.5
       cake_price = 4.25
@@ -114,6 +132,67 @@ recall:
     prompt: Which Python function turns the text "30" into the number 30?
     accept: ['\bint\b']
     answerText: int, as in int("30")
+  - id: r5
+    type: mcq
+    prompt: 'A program has five lines. Line 3 crashes with an error. What happens to lines 4 and 5?'
+    options:
+      - They run anyway
+      - They don't run. Python stops at the error.
+      - Python skips line 3 and carries on
+      - They run first
+    answer: 1
+    why: Python runs one line at a time, from the top. An error stops the whole program right there, so nothing after it runs. Lines 1 and 2 already ran, and anything they printed stays on screen.
+  - id: r6
+    type: mcq
+    prompt: 'What happens with `is_open = true` (small t)?'
+    options:
+      - is_open becomes True
+      - is_open becomes the text "true"
+      - 'NameError: Python looks for a variable called true, and there isn''t one'
+      - Nothing
+    answer: 2
+    why: 'The yes-or-no values are spelled `True` and `False`, with capitals. Python reads `true` as the name of a variable, which doesn''t exist.'
+  - id: r7
+    type: mcq
+    prompt: 'What does `print(6 / 2)` show?'
+    options: ["3", "3.0", '"3"', An error]
+    answer: 1
+    why: 'Dividing with `/` always gives a float, a number with a decimal point, even when it divides exactly.'
+  - id: r8
+    type: short
+    prompt: 'After `count = 5`, then `count = count + 1`, then `count = count * 2`, what is in count?'
+    accept: ['^\s*12\s*$']
+    answerText: "12. 5, then 6, then 12."
+  - id: r9
+    type: mcq
+    prompt: 'You forgot the `f` in `print("Total: {total}")`. What appears on screen?'
+    options:
+      - 'Total: 11.25'
+      - 'Total: {total}'
+      - An error
+      - Nothing
+    answer: 1
+    why: Without the f, it's ordinary text, so the curly brackets and the word total are printed exactly as typed.
+  - id: r10
+    type: mcq
+    prompt: 'What does `int("3.5")` do?'
+    options:
+      - Gives 3
+      - Gives 4
+      - Gives 3.5
+      - 'Crashes with ValueError: invalid literal for int()'
+    answer: 3
+    why: '`int()` only turns text that looks like a whole number into a number. For "3.5" use `float("3.5")`.'
+  - id: r11
+    type: self
+    prompt: 'You press Run and check. The output box shows a red error, and every check says "Your script stopped with an error before this could be checked." What do you do?'
+    modelAnswer: 'The checks can''t test anything until the script runs to the end, so fix the error first. Read the last line of the error to see what went wrong, and the "line N" above it to see where. Fix that line, run again, then look at the checks.'
+  - id: r12
+    type: mcq
+    prompt: 'What does `print(2 + 3 * 4)` show?'
+    options: ["20", "14", "234", An error]
+    answer: 1
+    why: Multiplying happens before adding, as in school maths. 3 * 4 is 12, plus 2 is 14. Brackets change the order.
 cards:
   - id: variable
     front: What is a variable?
@@ -123,10 +202,28 @@ cards:
     back: Text ("hello"), whole numbers (42), decimal numbers (4.2), and True or False.
   - id: fstring
     front: What is an f-string?
-    back: 'Text with values inside it: `f"Total: {total}"`. The f before the quote turns on the curly brackets.'
+    back: 'Text with values inside it: `f"Total: {total}"`. The f before the quote turns on the curly brackets. Forget the f and you see `{total}` literally.'
   - id: str-int
     front: Why does `"30" + 1` fail in Python?
     back: You can't add a number to text. Convert first, with `int("30") + 1`, or join text with `"30" + str(1)`.
+  - id: program-flow
+    front: In what order does Python run a program, and what does an error do?
+    back: One line at a time, from the top. An error stops the program at that line, and nothing after it runs.
+  - id: bool
+    front: How do you write the two yes-or-no values in Python?
+    back: '`True` and `False`, with capital letters and no quotes. `true` is a NameError, and `"True"` is just text.'
+  - id: division
+    front: 'What do `7 / 2` and `6 / 2` give?'
+    back: '`3.5` and `3.0`. Dividing with `/` always gives a float.'
+  - id: nameerror
+    front: "What does `NameError: name 'x' is not defined` mean?"
+    back: Python met a name it doesn't know. Usually a typo, a wrong capital letter, missing quotes around text, or using a variable on a line before the one that creates it.
+  - id: run-and-check
+    front: What happens when you press Run and check?
+    back: Your code runs top to bottom, its printed output appears, then hidden checks test your variables. Each ✗ says what it expected and what it found. If the code crashes, fix the error first.
+  - id: conversion-fails
+    front: 'What do `int("3.5")` and `int("abc")` do?'
+    back: 'Both crash with `ValueError: invalid literal for int() with base 10`. int() needs text that looks like a whole number. Use float() for "3.5".'
 testOut:
   - id: t1
     type: mcq
@@ -150,20 +247,23 @@ videos: []
 
 ## In this lesson
 
-- What a program actually is, and the order Python runs it in.
-- How the Python exercises in Groundwork work.
+- What a program actually is, the order Python runs it in, and what an error does to it.
+- How the Python exercises in Groundwork work, and how to read what they tell you.
 - **Values** and their **types**: text, whole numbers, decimals, and True/False.
-- **Variables**: giving a value a name.
-- Doing arithmetic, and showing results with `print` and **f-strings**.
-- The text-versus-number mix-up behind a huge share of real bugs.
+- Doing **arithmetic**.
+- **Variables**: giving a value a name, and changing it.
+- Showing results with `print` and **f-strings**.
+- The text-versus-number mix-up behind a huge share of real bugs, and how to **convert** between them.
 
 This module's goal is **reading** code: understanding what it does, spotting what's wrong, and judging code that someone else, or an AI, wrote. You'll write plenty too, because writing is the best way to learn reading.
 
 We start with **Python**, which you met in *Code, languages, and the programs that run them*, because it reads almost like English. Then JavaScript, the language of the web.
 
+Every example in this lesson shows exactly what Python prints when you run it, errors included. Errors are not a sign you're bad at this. Professional programmers see dozens a day. Reading them calmly is one of the main skills this module teaches.
+
 ## What a program is
 
-A program is a list of instructions that the computer follows **one line at a time, in order, from the top**. That's all. Everything else you'll learn, from decisions to loops to whole apps, is a way of organizing those instructions.
+A **program** is a list of instructions that the computer follows **one line at a time, in order, from the top**. That's all. Everything else you'll learn, from decisions to loops to whole apps, is a way of organizing those instructions.
 
 ```python
 print("First")
@@ -171,30 +271,254 @@ print("Second")
 print("Third")
 ```
 
-That prints three lines, in that order, every time. When you read code, read it the way the computer does: top to bottom, one line at a time.
+Run it, and you see:
+
+```text
+First
+Second
+Third
+```
+
+Three lines, in that order, every time. `print` means "show this on the screen", and the quotes mark the words to show. (More on both below.) When you read code, read it the way the computer does: top to bottom, one line at a time.
+
+### An error stops everything after it
+
+Here's the same program with a mistake on line 3: the quotes are missing.
+
+```python
+print("First")
+print("Second")
+print(Second)
+print("Third")
+```
+
+This is what Python shows:
+
+```text
+First
+Second
+Traceback (most recent call last):
+  File "my_script.py", line 3, in <module>
+NameError: name 'Second' is not defined
+```
+
+Look at what happened, in order:
+
+1. Line 1 ran, and printed `First`.
+2. Line 2 ran, and printed `Second`.
+3. Line 3 went wrong, so Python stopped and showed an error.
+4. Line 4 **never ran**. `Third` was never printed.
+
+That's the rule: **an error stops the program at that line**. Lines before it already ran. Lines after it don't run at all.
+
+This screenful is called a **traceback**: Python's report of where it was when things went wrong. Read it like this:
+
+| Line of the traceback | What it tells you |
+| --- | --- |
+| `Traceback (most recent call last):` | "Here comes an error report." You can skip this line. |
+| `File "my_script.py", line 3, in <module>` | **Where**: line 3 of your code. In Groundwork, your code is always called `my_script.py`. `<module>` means "in the main part of the program". |
+| `NameError: name 'Second' is not defined` | **What** went wrong. Always read this last line first. |
+
+You'll learn exactly what `NameError` means in the Variables section. For now: without quotes, Python thought `Second` was a name for something, and it didn't know any such name. This lesson shows you a few errors as they come up. A later lesson, *Reading errors and tracebacks*, covers tracebacks in full.
+
+<details>
+<summary>Quick check: a program has 6 lines, and line 4 has an error. Which lines run?</summary>
+
+Lines 1, 2 and 3 run, then line 4 starts and fails. Lines 5 and 6 never run. Anything lines 1 to 3 printed stays on the screen, above the error.
+</details>
 
 ## How the Python exercises work
 
-Groundwork runs Python **inside the app**, in your browser, so there's nothing to install. Each Python exercise has:
+Groundwork runs Python **inside the app**, in your browser, so there's nothing to install. You'll install Python on the computer itself later in the course, but the language is exactly the same.
 
-- **An editor**: a box where you type code. It starts with some **starter code**, usually with comments (lines starting with `#`) telling you what to do.
-- **A Run and check button.** It runs your code from top to bottom. Anything your code prints appears underneath. Then **hidden checks** test your code and tell you which parts are right, and what's wrong with the rest.
-- **Error messages**, if your code can't run. Python's errors appear underneath, like the ones in the terminal. Read the last line first: it says what went wrong.
+Each Python exercise has:
 
-You can run as many times as you like. Getting checks wrong is part of the process, not a failure.
+- **An editor**: a box where you type code. It starts with some **starter code**, usually with comments (lines starting with `#`) telling you what to do. Python ignores comments, so they're safe to leave in.
+- **A Run and check button.** It runs your code from top to bottom, like any program.
+
+When you press it, three kinds of thing can appear underneath.
+
+**1. Your output.** Anything your code prints shows up in a box first.
+
+**2. The checks.** After your code has finished, Groundwork runs some **hidden checks**: small pieces of code, written by the lesson, that look at what your code made. For example, "is there a variable called total, and is it 11.25?". Each check shows a ✓ if it passed, or a ✗ with a message if it didn't. A real one, from this lesson's exercise:
+
+```text
+✗ total is right  total should be 11.25 (two coffees at 3.5, plus one cake at 4.25),
+                  but it's 7.75. Check you used * 2 for the coffees and + for the cake.
+```
+
+Read the message: it says **what it expected** (11.25) and **what it found** (7.75). The gap between the two is your clue. Here, 7.75 is one coffee plus one cake, so the `* 2` is missing.
+
+**3. An error**, if your code couldn't run to the end. It appears in red in the output box, as a traceback like the one above. When that happens, the checks can't look at anything, so every one of them says:
+
+```text
+✗ total is right  Your script stopped with an error before this could be checked.
+```
+
+That doesn't mean all your work is wrong. It means: **fix the error first**, then run again and look at the checks.
+
+When every check passes, you'll see **Passed. All the hidden checks are happy.**
+
+You can run as many times as you like. Getting checks wrong is part of the process, not a failure. A good habit: write one line, press Run and check, read what changed. If you're stuck after a few tries, Groundwork offers help.
+
+<details>
+<summary>Quick check: your code prints the right thing, but one check still shows ✗. Where do you look?</summary>
+
+At that check's message. It says what it expected and what it found, which usually points straight at the line to change. Checks often look at your **variables**, not just at what you printed.
+</details>
 
 ## Values and their types
 
-Every piece of data in a program is a **value**: a number, some text, and so on. Every value has a **type**, and the type decides what you can do with it.
+Every piece of data in a program is a **value**: a number, some text, and so on.
+
+Here's the problem types solve. `"30"` and `30` look almost the same. But one is the text "three, zero", like the age typed into a form, and the other is a number you can do maths with. Python has to know which is which, because adding works completely differently for each.
+
+So every value has a **type**, and the type decides what you can do with it. Python has four basic ones:
 
 | Type | Example | What it is |
 | --- | --- | --- |
-| `str` (string) | `"hello"`, `"30"` | Text. Always in quotes, either `"double"` or `'single'`. |
+| `str` (string) | `"hello"`, `"30"` | Text. Always in quotes. |
 | `int` (integer) | `42`, `-7`, `0` | A whole number |
 | `float` | `3.5`, `0.1`, `-2.25` | A number with a decimal point |
-| `bool` (Boolean) | `True`, `False` | Yes or no. Capital T and F. |
+| `bool` (Boolean) | `True`, `False` | Yes or no |
 
-**Text is always in quotes.** That's how Python tells text apart from everything else. `"30"` and `30` look alike, but one is text and the other is a number, and they behave completely differently.
+If you're ever unsure of a value's type, Python will tell you. `type(...)` gives the type of whatever is in the brackets:
+
+```python
+print(type("hello"))
+print(type(42))
+print(type(3.5))
+print(type(True))
+print(type("42"))
+```
+
+```text
+<class 'str'>
+<class 'int'>
+<class 'float'>
+<class 'bool'>
+<class 'str'>
+```
+
+Ignore the word `class`. The part in quotes is the type. Look at the last line: `"42"` is a `str`, because of the quotes, even though it's made of digits.
+
+The next three sections look at each kind in turn.
+
+### Strings: text
+
+A **string** is text: letters, digits, spaces, punctuation, anything. It's called a string because it's a string of characters, one after another. Python's short name for the type is `str`.
+
+**Text is always in quotes.** That's how Python tells your text apart from the code around it. You can use `"double"` or `'single'` quotes, as long as both ends match. The quotes aren't part of the text: `print("Hello")` shows `Hello`, with no quotes.
+
+Forget the closing quote, and Python can't tell where your text ends:
+
+```python
+print("Hello)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1
+    print("Hello)
+          ^
+SyntaxError: unterminated string literal (detected at line 1)
+```
+
+A **SyntaxError** means Python couldn't even read the code, so it ran **none** of it. "Unterminated string literal" is a long way of saying "this text never ends". The `^` points at where the unfinished text starts.
+
+<details>
+<summary>Quick check: is `"3.5"` a float?</summary>
+
+No. The quotes make it a string: text that happens to contain the characters 3, dot, 5. You can't do maths with it until you convert it (see the end of this lesson).
+</details>
+
+### int and float: two kinds of number
+
+Python has two kinds of number:
+
+- An **int** (short for integer) is a whole number: `42`, `0`, `-7`.
+- A **float** is a number with a decimal point: `3.5`, `0.1`, `7.0`. The name comes from "floating point", the way computers store them.
+
+Mostly they work together without you noticing. Two things are worth knowing, because you'll see them on screen.
+
+**Once a float is involved, the answer is a float.** A price of 3.5, times 2:
+
+```python
+print(3.5 * 2)
+print(2 * 3)
+```
+
+```text
+7.0
+6
+```
+
+`7.0` and `7` are the same amount. The `.0` is just Python telling you it's a float, because 3.5 was one.
+
+**Dividing with `/` always gives a float**, even when it divides exactly:
+
+```python
+print(7 / 2)
+print(6 / 2)
+```
+
+```text
+3.5
+3.0
+```
+
+So don't be surprised by `3.0` where you expected `3`. It's not a mistake.
+
+<Callout title="Why does 0.1 + 0.2 look odd?">
+Try `print(0.1 + 0.2)` and you get `0.30000000000000004`. Computers store most decimals as very close approximations, and once in a while the tiny difference shows. It's the same in nearly every programming language. For money, you'll learn to show exactly two decimal places in *Python: functions in depth*.
+</Callout>
+
+<details>
+<summary>Quick check: what does `print(10 / 5)` show?</summary>
+
+`2.0`. Dividing with `/` always gives a float.
+</details>
+
+### bool: True and False
+
+Programs constantly need yes-or-no answers. Is this customer a member? Is the shop open? Is the order big enough for free shipping? A **bool** (short for Boolean, after the mathematician George Boole) is the type for that. It has exactly two values:
+
+```python
+is_member = True
+is_open = False
+print(is_member)
+```
+
+```text
+True
+```
+
+Two rules catch everyone at first:
+
+- **Capital first letter.** `True` and `False`, never `true` or `false`.
+- **No quotes.** `"True"` with quotes is just a string, four letters of text, not a yes-or-no value.
+
+Get the capital wrong, and Python thinks you mean a name it doesn't know:
+
+```python
+is_open = true
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1, in <module>
+NameError: name 'true' is not defined
+```
+
+(If you run Python in a terminal instead of in Groundwork, it even adds a hint at the end: `Did you mean: 'True'?`.)
+
+In this lesson you'll only type True and False by hand. In the next lesson, *Python: making decisions with if*, you'll see where they usually come from: questions like "is the total 50 or more?", which Python answers with True or False, and then uses to decide what to do.
+
+<details>
+<summary>Quick check: which of these is a bool: `True`, `"True"`, `true`?</summary>
+
+Only `True`. `"True"` is a string, because of the quotes. `true` isn't anything: Python gives a NameError.
+</details>
 
 ## Arithmetic
 
@@ -207,17 +531,67 @@ Numbers work like a calculator:
 | `*` | multiply | `7 * 2` | `14` |
 | `/` | divide | `7 / 2` | `3.5` |
 
-Multiplying and dividing happen before adding and subtracting, as in school maths: `2 + 3 * 4` is `14`, not `20`. Use brackets to change the order: `(2 + 3) * 4` is `20`.
+The star `*` is multiply, because keyboards have no × key.
 
-`+` also works on text, but it **joins** instead of adding: `"Hello, " + "Ada"` is `"Hello, Ada"`. So `"30" + "1"` is `"301"`, while `30 + 1` is `31`.
+**Order matters.** Multiplying and dividing happen before adding and subtracting, as in school maths. Use round brackets to change the order:
+
+```python
+print(2 + 3 * 4)
+print((2 + 3) * 4)
+```
+
+```text
+14
+20
+```
+
+Follow the first one: 3 * 4 is done first, giving 12, then 2 + 12 is 14. In the second, the brackets go first: 2 + 3 is 5, then 5 * 4 is 20.
+
+That's exactly the shape of this lesson's exercise: two coffees and a cake is `coffee_price * 2 + cake_price`. The multiplying happens first, which is what you want.
+
+### `+` and `*` on text
+
+`+` also works on text, but it **joins** instead of adding. Programmers call joining text **concatenating**.
+
+```python
+print("Hello, " + "Ada")
+print("2" + "2")
+print(2 + 2)
+```
+
+```text
+Hello, Ada
+22
+4
+```
+
+Notice the space in `"Hello, "`. Joining doesn't add spaces for you: `"Hello," + "Ada"` gives `Hello,Ada`.
+
+And `*` with text and a whole number **repeats** the text:
+
+```python
+print("Hi" * 3)
+```
+
+```text
+HiHiHi
+```
+
+So the same symbol does different things depending on the types. That's the whole reason types matter.
 
 <details>
-<summary>Quick check: what's `"2" + "2"`? And `2 + 2`?</summary>
+<summary>Quick check: what's `"30" + "1"`? And `30 + 1`?</summary>
 
-`"2" + "2"` is `"22"`: two pieces of text joined. `2 + 2` is `4`.
+`"30" + "1"` is `"301"`: two pieces of text joined. `30 + 1` is `31`.
 </details>
 
 ## Variables
+
+### The problem
+
+Say you're working out a café bill. The coffee is 3.5, and you need it in several sums: two coffees, a coffee and cake, a coffee for each of five people. Typing `3.5` everywhere works, until the price changes and you have to find every one. And `3.5 * 2 + 4.25` doesn't say what any of the numbers mean.
+
+### The idea
 
 A **variable** gives a value a name, so you can use it later. You met the idea in the shell. Python's version:
 
@@ -225,50 +599,214 @@ A **variable** gives a value a name, so you can use it later. You met the idea i
 price = 3.5
 quantity = 2
 total = price * quantity
+print(total)
 ```
 
-Read `=` as **"store"**, not "equals". The line `total = price * quantity` means: work out `price * quantity` (that's 7.0), then store the answer under the name `total`.
+```text
+7.0
+```
 
-Python always works out the **right side first**, then stores it under the name on the left. That's why this line makes sense, even though it looks like bad maths:
+Now `price` means 3.5 everywhere you use it. Change the first line, and everything that uses `price` follows.
+
+A good picture: a variable is a **label stuck on a value**. `price = 3.5` sticks the label "price" on the value 3.5. When Python later sees the word `price`, it looks for that label and uses the value it's stuck to.
+
+### `=` means "store", not "equals"
+
+The line `total = price * quantity` is called an **assignment**. Read `=` as **"store"**:
+
+1. Python works out the **right side** first: `price * quantity`, which is 3.5 * 2, which is `7.0`.
+2. Then it stores that answer under the name on the **left**: `total`.
+
+The right side is always worked out first, fully, before anything is stored. And the name always goes on the left. `3.5 = price` is an error.
+
+Notice that `print(total)` shows `7.0`, not the word "total". Without quotes, `total` is a name, so Python looks up its value. With quotes, `"total"` would just be the text t-o-t-a-l.
+
+### Naming rules
+
+- Letters, numbers and underscores only. No spaces, and it can't start with a number.
+- Python programmers write multi-word names with underscores: `coffee_price`, `next_year`.
+- **Capitals count.** `Price` and `price` are two different names.
+
+### When Python doesn't know a name: NameError
+
+Use a name that hasn't been stored, and Python stops with a **NameError**. The usual cause is a typo:
+
+```python
+coffee_price = 3.5
+print(cofee_price)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
+NameError: name 'cofee_price' is not defined
+```
+
+"Not defined" means "I've never been told about anything called `cofee_price`". Python doesn't guess that you meant `coffee_price`: to Python, they're simply different names. (A terminal Python adds `Did you mean: 'coffee_price'?` at the end, which is handy.)
+
+The other common cause is **order**. Python runs from the top, so a variable doesn't exist until the line that stores it has run:
+
+```python
+print(total)
+total = 7
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1, in <module>
+NameError: name 'total' is not defined
+```
+
+On line 1, `total` hasn't been stored yet. Line 2 would store it, but Python never gets there.
+
+When you see a NameError, check three things: the spelling (and capitals), whether you forgot quotes around some text, and whether the line that stores the variable comes **before** the line that uses it.
+
+<details>
+<summary>Quick check: `price = 3` then `print(Price)`. What happens?</summary>
+
+`NameError: name 'Price' is not defined`. Capitals count, so `Price` is a different name from `price`, and nothing was ever stored as `Price`.
+</details>
+
+## Changing a variable
+
+A variable can be given a new value at any time. The old one is simply replaced: the label is peeled off and stuck on the new value.
+
+That makes this line work, even though it looks like bad maths:
 
 ```python
 count = 5
-count = count + 1     # take the old count (5), add 1, store 6 back in count
+count = count + 1
+print(count)
+count = count * 2
+print(count)
 ```
 
-A variable can hold a new value at any time. The old one is simply replaced.
+```text
+6
+12
+```
 
-Variable names can use letters, numbers and underscores, but no spaces, and can't start with a number. Python programmers write multi-word names with underscores, like `coffee_price`. Names are case-sensitive: `Price` and `price` are different variables.
+It isn't a maths statement. It's an instruction: "work out `count + 1`, then store the answer back in `count`". Follow it line by line:
+
+| Line | Right side worked out | count afterwards |
+| --- | --- | --- |
+| `count = 5` | `5` | 5 |
+| `count = count + 1` | old count is 5, so 5 + 1 is `6` | 6 |
+| `print(count)` | (shows 6) | 6 |
+| `count = count * 2` | old count is 6, so 6 * 2 is `12` | 12 |
+| `print(count)` | (shows 12) | 12 |
+
+Each line uses whatever `count` holds **at that moment**. This "take the old value, change it, store it back" shape is everywhere: adding to a total, counting things, a score going up. You'll lean on it heavily when you meet loops.
 
 <details>
-<summary>Quick check: after `a = 10`, then `a = a - 3`, what's in `a`?</summary>
+<summary>Quick check: after `a = 10`, then `a = a - 3`, then `a = a * 2`, what's in `a`?</summary>
 
-`7`. The right side, 10 minus 3, is worked out first, then stored back in `a`.
+`14`. 10, then 10 minus 3 is 7, then 7 times 2 is 14.
 </details>
 
-## Showing results
+## Showing results with print
 
-`print()` shows a value on the screen, below your code:
+Your variables live inside the program. Nobody sees them unless you show them. **`print(...)`** shows a value on the screen, below your code:
 
 ```python
-print("Hello")        # Hello
-print(2 + 2)          # 4
-print(total)          # 7.0
+total = 7.0
+print("Hello")
+print(2 + 2)
+print(total)
 ```
 
-The value goes between the round brackets. You can print text, numbers, variables, or a calculation.
+```text
+Hello
+4
+7.0
+```
 
-### f-strings: values inside text
+The value goes between the round brackets. You can print text, numbers, variables, or a calculation, which is worked out first. Each `print` starts a new line.
 
-Very often you want to mix values into a sentence. An **f-string** does that. Put an `f` right before the opening quote, then put any variable or calculation inside curly brackets `{ }`:
+You can give `print` several values, separated by commas, and it shows them with a space between:
+
+```python
+print("total is", total)
+```
+
+```text
+total is 7.0
+```
+
+Text is shown without its quotes. And remember: storing something in a variable doesn't show it. If a program runs and nothing appears, check whether anything actually calls `print`.
+
+<details>
+<summary>Quick check: what's the difference between `print(total)` and `print("total")`?</summary>
+
+`print(total)` shows the value stored in the variable, like `7.0`. `print("total")` shows the word total, because the quotes make it text.
+</details>
+
+## f-strings: values inside text
+
+### The problem
+
+You usually want to show values inside a sentence: "Ada, your total is 7.0". With what you know so far, you'd join pieces with `+`. But that breaks as soon as a number is involved:
+
+```python
+print("Total: " + 7.0)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1, in <module>
+TypeError: can only concatenate str (not "float") to str
+```
+
+`+` can only join text to text, and 7.0 is a number. (More on this error in the next section.)
+
+### The f-string
+
+An **f-string** solves this. Put an `f` right before the opening quote, then put any variable or calculation inside curly brackets `{ }`:
 
 ```python
 name = "Ada"
 total = 7.0
-print(f"{name}, your total is {total}")   # Ada, your total is 7.0
+print(f"{name}, your total is {total}")
+print(f"Double that is {total * 2}")
 ```
 
-Python replaces each `{...}` with its value. Without the `f`, you'd literally get the text `{name}` on screen. That's the most common f-string mistake.
+```text
+Ada, your total is 7.0
+Double that is 14.0
+```
+
+Python replaces each pair of curly brackets with the value of what's inside them. That can be a name, like `{total}`, or a calculation, like `{total * 2}`, which is worked out first. Numbers become text automatically, so there's no error.
+
+### Forgetting the f
+
+This is the most common f-string mistake. Without the `f`, it's ordinary text, and the curly brackets are printed exactly as typed:
+
+```python
+print("{name}, your total is {total}")
+```
+
+```text
+{name}, your total is {total}
+```
+
+No error, just the wrong output. If you ever see curly brackets on screen, look for the missing `f`.
+
+An f-string is a value like any other string, so you can store it in a variable, then print it later. That's what this lesson's exercise does:
+
+```python
+message = f"Your total is {total}"
+print(message)
+```
+
+```text
+Your total is 7.0
+```
+
+<details>
+<summary>Quick check: with `price = 4`, what does `print(f"Two cost {price * 2}")` show?</summary>
+
+`Two cost 8`. The calculation inside the curly brackets is worked out first, then put into the text.
+</details>
 
 ## Text and numbers don't mix
 
@@ -282,43 +820,124 @@ next_year = age + 1
 Python stops with an error:
 
 ```text
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
 TypeError: can only concatenate str (not "int") to str
 ```
 
-Read it in pieces: `TypeError` means a value was the wrong type for what you asked. "Concatenate" is a programmer's word for joining text. So: "I can only join text to text, and you gave me a number." Because of the quotes, `age` holds the **text** "30", and Python won't guess whether you meant 31 or "301".
+Read the last line in pieces:
 
-Converting between types fixes it:
+- **`TypeError`**: a value was the wrong type for what you asked.
+- **"can only concatenate str"**: "I can only join text to text".
+- **`(not "int")`**: "and you gave me an int, a whole number".
 
-| Function | Turns | Into | Example |
-| --- | --- | --- | --- |
-| `int(...)` | text | a whole number | `int("30")` is `30` |
-| `float(...)` | text | a decimal | `float("3.5")` is `3.5` |
-| `str(...)` | a number | text | `str(30)` is `"30"` |
+Because of the quotes, `age` holds the **text** "30". And `+` means "join" for text, but "add" for numbers. Python won't guess whether you meant 31 or "301", so it refuses. That refusal is a good thing: a wrong guess would be a silent bug.
 
-So `next_year = int(age) + 1` works, and gives 31.
+Notice that line 1 is where the real cause is (the quotes), but line 2 is where it crashes. The error points at where Python **noticed** the problem, which isn't always where it started.
 
-This matters far beyond this example. **Anything typed by a user, or read from a file or a web page, arrives as text**, even if it looks like a number. Converting it is something real code does constantly.
+This matters far beyond this example. **Anything typed by a user, or read from a file or a web page, arrives as text**, even if it looks like a number. Code that reads an age from a form gets `"30"`, not `30`.
+
+<details>
+<summary>Quick check: `print("I am " + 30)`. Error or not?</summary>
+
+Error: `TypeError: can only concatenate str (not "int") to str`. Either write `"30"` as text, use `str(30)`, or use an f-string: `f"I am {30}"`.
+</details>
+
+## Converting between types
+
+The fix is to **convert** the value to the type you need. Python has a converter for each type:
+
+| Converter | Turns | Into | Example | Gives |
+| --- | --- | --- | --- | --- |
+| `int(...)` | text, or a float | a whole number | `int("30")` | `30` |
+| `float(...)` | text, or an int | a decimal | `float("3.5")` | `3.5` |
+| `str(...)` | a number | text | `str(30)` | `"30"` |
+
+So the broken example becomes:
+
+```python
+age = "30"
+next_year = int(age) + 1
+print(next_year)
+```
+
+```text
+31
+```
+
+`int(age)` gives the number 30, a separate value. `age` itself still holds the text "30": converting makes a new value, it doesn't change the variable.
+
+Going the other way, `str` turns a number into text so you can join it:
+
+```python
+print(str(30) + "1")
+```
+
+```text
+301
+```
+
+### When conversion fails
+
+`int()` only works on text that looks like a whole number. Give it anything else and it stops with a **ValueError**: the type was fine (it was text), but the value inside wasn't usable.
+
+```python
+print(int("3.5"))
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1, in <module>
+ValueError: invalid literal for int() with base 10: '3.5'
+```
+
+```python
+print(int("abc"))
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1, in <module>
+ValueError: invalid literal for int() with base 10: 'abc'
+```
+
+"Invalid literal for int()" means "this text isn't a whole number". (Ignore "base 10": it means ordinary counting with digits 0 to 9.) For `"3.5"`, use `float("3.5")` instead. For `"abc"`, there's no number to find: the problem is the data, not the code.
+
+One more surprise: `int(3.9)` gives `3`. Converting a float to an int **cuts off** the decimal part. It doesn't round.
+
+<details>
+<summary>Quick check: a form gives you `price = "4.25"`. How do you get a number you can multiply?</summary>
+
+`float(price)`. It has a decimal point, so `int(price)` would crash with a ValueError.
+</details>
 
 <Callout title="Reading tip">
-When you read code, say each line out loud in plain English: "store 3.5 as price", "store price times quantity as total". If you can't say what a line does, that's the line to look up, or ask about.
+When you read code, say each line out loud in plain English: "store 3.5 as price", "store price times quantity as total", "show total". If you can't say what a line does, that's the line to look up, or ask about.
 </Callout>
 
 <ConsultantNote>
-You don't have to become a full-time programmer to be a good consultant, but you do need to read code well enough to judge it. "Is this well written? Is it safe? Does it do what the client thinks it does?" all start with reading it line by line.
+You don't have to become a full-time programmer to be a good consultant, but you do need to read code well enough to judge it. "Is this well written? Is it safe? Does it do what the client thinks it does?" all start with reading it line by line. And the text-versus-number mix-up is one you'll meet in real client systems: prices stored as text, ages that sort as "100" before "20", totals that come out as "1010" instead of 20.
 </ConsultantNote>
 
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
+| **Program** | Instructions the computer follows one line at a time, from the top |
+| **Traceback** | Python's error report: where it was (line N), then what went wrong (last line) |
+| **Hidden checks** | Small pieces of code that test what your exercise code made, and say what they expected and found |
 | **Value** | A piece of data, like `42` or `"hello"` |
 | **Type** | What kind of value it is: str, int, float or bool |
 | **String (str)** | Text, in quotes |
 | **int / float** | A whole number / a number with a decimal point |
-| **bool** | `True` or `False` |
+| **bool** | `True` or `False`, with capitals and no quotes |
+| **Concatenate** | Join pieces of text together, with `+` |
 | **Variable** | A name that stores a value |
-| **`=`** | Store the value on the right under the name on the left |
+| **Assignment, `=`** | Work out the right side, then store it under the name on the left |
+| **NameError** | Python's error when it meets a name it doesn't know |
+| **SyntaxError** | Python's error when it can't even read the code, so none of it runs |
 | **`print()`** | Shows a value on the screen |
 | **f-string** | Text with values inside curly brackets: `f"Total: {total}"` |
 | **TypeError** | An error when a value is the wrong type for what you asked |
 | **`int()`, `float()`, `str()`** | Convert a value to another type |
+| **ValueError** | An error when a value has the right type but unusable contents, like `int("abc")` |

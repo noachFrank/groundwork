@@ -3,7 +3,7 @@ id: debugging
 title: Debugging when there's no error message
 order: 8
 topic: reading-code
-minutes: 60
+minutes: 85
 summary: A calm, repeatable method for finding bugs that don't crash, just give wrong answers. Reproduce, narrow down, look inside, fix, and check.
 connectivity: offline
 prerequisites:
@@ -15,10 +15,10 @@ prerequisites:
     why: The exercise works with list positions, counted from 0.
   - id: ignore-and-history
     need: helpful
-    why: git log answers "what changed?", a key debugging question.
-revision: 2
+    why: git log and git show answer "what changed?", a key debugging question.
+revision: 3
 teaches: [silent-bug, debug-method, reproduce-bug, narrow-down, print-debugging, debugger, list-slicing, one-change-at-a-time, what-changed, injection-intro]
-uses: [list, list-index, off-by-one, function, parameter, return-statement, print-fn, arithmetic, git-log, deployment, package, rubber-duck, good-question, crash-vs-cause, run-and-check]
+uses: [list, list-index, off-by-one, range-fn, function, parameter, return-statement, print-fn, f-string, arithmetic, for-loop, running-total, loop-indentation, git-log, git-show, deployment, package, rubber-duck, good-question, crash-vs-cause, run-and-check, traceback, indexerror, nameerror]
 predict:
   id: p1
   type: mcq
@@ -37,16 +37,24 @@ tasks:
     instructions: |
       A shop shows products 3 per page. `get_page(items, page_number, per_page)` should return the items for that page, where page 1 is the first page. Customers say page 1 is missing the first product, and the last page sometimes shows nothing.
 
-      You'll use: the debugging method, print debugging, and slicing (`items[a:b]`), all from this lesson.
+      You'll use: the debugging method, print debugging, and slicing (`items[a:b]`), all from this lesson, plus list positions counted from 0 (from *Python: lists and loops*).
 
-      There's no error message. Run it, compare what it prints with what it should print, and use extra `print()` calls inside the function to see what's happening. Then fix it.
+      There's no error message. Follow the method:
+
+      1. **Reproduce.** Run it. The three `print` lines at the bottom already say what each page should be. Compare.
+      2. **Look at the real values.** Take the `#` off the `print("page", ...)` line inside the function, run again, and see what `start` and `end` really are.
+      3. **Work out by hand** what `start` should be for page 1, page 2 and page 3, with 3 per page. Compare with what the code calculates.
+      4. **Fix the cause**: the line that calculates `start`. Don't add a special case for page 1.
+      5. **Check**: run again and make sure all three pages are right. Then put the `#` back on the debug print, or delete it.
     starter: |
       products = ["Lamp", "Desk", "Chair", "Shelf", "Rug", "Clock", "Mirror"]
+      #             0       1       2        3       4       5        6
 
 
       def get_page(items, page_number, per_page):
           start = page_number * per_page
           end = start + per_page
+          # print("page", page_number, "start", start, "end", end)   # remove the # to see the real values
           return items[start:end]
 
 
@@ -56,16 +64,16 @@ tasks:
     tests:
       - name: page 1 starts at the first product
         code: |
-          assert get_page(products, 1, 3) == ["Lamp", "Desk", "Chair"], f"Page 1 should be the first three products, but got {get_page(products, 1, 3)}. What should start be when page_number is 1?"
+          assert get_page(products, 1, 3) == ["Lamp", "Desk", "Chair"], f"Page 1 should be ['Lamp', 'Desk', 'Chair'], the first three products, but got {get_page(products, 1, 3)}. What should start be when page_number is 1?"
       - name: page 2 is the next three
         code: |
-          assert get_page(products, 2, 3) == ["Shelf", "Rug", "Clock"], f"Got {get_page(products, 2, 3)}."
+          assert get_page(products, 2, 3) == ["Shelf", "Rug", "Clock"], f"Page 2 should be ['Shelf', 'Rug', 'Clock'], positions 3, 4 and 5, but got {get_page(products, 2, 3)}."
       - name: the last page has what's left
         code: |
-          assert get_page(products, 3, 3) == ["Mirror"], f"Page 3 should just be Mirror, but got {get_page(products, 3, 3)}."
+          assert get_page(products, 3, 3) == ["Mirror"], f"Page 3 should be just ['Mirror'], position 6, but got {get_page(products, 3, 3)}."
       - name: other page sizes work
         code: |
-          assert get_page(products, 2, 2) == ["Chair", "Shelf"], "With 2 per page, page 2 should be Chair and Shelf."
+          assert get_page(products, 2, 2) == ["Chair", "Shelf"], f"With 2 per page, page 2 should be ['Chair', 'Shelf'], but got {get_page(products, 2, 2)}. If pages 1 to 3 pass but this one fails, you may have fixed the symptom (a special case) instead of the calculation."
     solution: |
       products = ["Lamp", "Desk", "Chair", "Shelf", "Rug", "Clock", "Mirror"]
 
@@ -142,19 +150,94 @@ recall:
     type: self
     prompt: What's rubber duck debugging, and why does it work?
     modelAnswer: Explaining the code line by line, out loud, to someone or something, even a rubber duck. Putting each step into words forces you to notice the gap between what you think the code does and what it actually does.
+  - id: r4
+    type: mcq
+    prompt: 'A client says "the basket total is sometimes wrong". Which is the best reproduction to start from?'
+    options:
+      - The client's biggest real order, with 40 items
+      - A basket with one item at 50 and a 10% discount, where you know the answer should be 45
+      - Whatever the code gives today
+      - Ask the client to keep an eye on it
+    answer: 1
+    why: A small example you can work out in your head tells you instantly whether the result is right or wrong, and runs the same way every time.
+  - id: r5
+    type: mcq
+    prompt: 'You print what goes into `apply_discount` and what comes out. The price going in is right (50) but the result is wrong (40). Where is the bug?'
+    options:
+      - Before the function is called
+      - Inside apply_discount
+      - In print
+      - Python itself
+    answer: 1
+    why: Right going in and wrong coming out means the problem is between the two, inside the function. That's narrowing down.
+  - id: r6
+    type: mcq
+    prompt: You make three changes at once and the bug is still there. What have you learned?
+    options:
+      - All three changes were useless
+      - Very little. One might have fixed it while another broke something else
+      - The bug can't be fixed
+      - You need a fourth change
+    answer: 1
+    why: Changing one thing at a time, then running again, is the only way to know what each change did.
+  - id: r7
+    type: mcq
+    prompt: 'With `items = ["a", "b", "c"]`, what does `items[1:10]` give, and what does `items[10]` give?'
+    options:
+      - 'Both crash with IndexError'
+      - '`["b", "c"]`, and an IndexError'
+      - '`["b", "c"]`, and None'
+      - 'An empty list, and an IndexError'
+    answer: 1
+    why: A slice past the end just gives what's there. A single position past the end is an IndexError.
+  - id: r8
+    type: mcq
+    prompt: 'A program builds the text `find customers where surname = ''O''Brien''` from what a customer typed. Why is that a problem?'
+    options:
+      - It's too long
+      - The apostrophe in the name ends the quoted text early, so the typed text changes the meaning of the command
+      - Surnames can't have apostrophes
+      - It isn't a problem
+    answer: 1
+    why: When typed text is pasted into a command, a quote mark in it can end the text early. That's how injection works.
+  - id: r9
+    type: self
+    prompt: What's a debugger, and how is it different from print debugging?
+    modelAnswer: A tool that pauses the program at a line you choose (a breakpoint), so you can look at any variable and then run one line at a time. Print debugging shows only the values you thought to print, and you have to run the whole program again to see more. Both show you real values instead of what you assume.
 cards:
   - id: method
     front: What's the debugging method?
     back: Reproduce it reliably → narrow down where it happens → look at the real values → fix → confirm it's fixed, and look for the same bug elsewhere.
   - id: print-debug
     front: What's print debugging?
-    back: Adding temporary print() calls to see actual values while the program runs. Remove them afterwards.
+    back: Adding temporary print() calls to see actual values while the program runs. Label each one, like print("start", start). Remove them afterwards.
   - id: what-changed
     front: A bug started on a specific date. Where do you look?
-    back: At what changed on that date, such as deployments, package updates or settings. `git log` shows code changes.
+    back: At what changed on that date, such as deployments, package updates or settings. `git log --since=...` lists recent commits, and `git show` shows what one changed.
   - id: off-by-one-pages
     front: Why do "page 1" bugs happen?
     back: People count pages from 1, but lists count from 0, so the first item of page n is at position (n - 1) × per_page.
+  - id: silent-bug
+    front: What's a silent bug, and why is it worse than a crash?
+    back: A bug that gives a wrong answer with no error. There's no traceback pointing at a line, and the program carries on using the wrong value.
+  - id: reproduce
+    front: What makes a good reproduction of a bug?
+    back: A small example where you know the right answer, that shows the wrong answer every time you run it.
+  - id: narrow-down
+    front: How do you narrow a bug down?
+    back: Check the data going into and coming out of each part. Right in and wrong out means the bug is inside that part.
+  - id: slicing
+    front: What does `items[a:b]` give?
+    back: The items from position a up to, but not including, b. Leave out a to start at 0, or b to go to the end. Past the end is fine.
+  - id: debugger
+    front: What does a debugger do?
+    back: Pauses the program at a breakpoint so you can look at any variable, then runs it one line at a time. In Python, breakpoint() starts one called pdb.
+  - id: one-change
+    front: Why change one thing at a time when debugging?
+    back: So you know which change fixed it, or which one broke something else.
+  - id: injection
+    front: What's injection?
+    back: A security hole where text someone types is pasted into a command, and quote marks or other symbols in it change what the command does.
 testOut:
   - id: t1
     type: mcq
@@ -183,88 +266,513 @@ videos: []
 ## In this lesson
 
 - Why the worst bugs are the ones that **don't** crash.
-- A calm, repeatable five-step method for finding any bug.
-- **Print debugging**: the simplest and still one of the best tools.
+- A calm, repeatable five-step method for finding any bug, practiced step by step on a real one.
+- **Print debugging**, the simplest and still one of the best tools, and a first look at a **debugger**.
 - **Slicing**: getting a chunk of a list, which the exercise needs.
-- Habits that make debugging faster, including asking AI well.
+- Two habits that save hours: **one change at a time**, and asking **what changed?**
+- A first look at **injection**, where odd characters in typed text become a security hole.
 
 ## The worst bugs don't crash
 
-A crash at least tells you where to look: there's a traceback pointing at a line. The bugs that cost clients money usually **don't** crash. They give a slightly wrong price, skip a customer, or fail only for some people. Everything looks fine, and the program happily carries on with the wrong answer.
+In *Reading errors and tracebacks*, every bug announced itself. Python stopped, printed a traceback, and pointed at a line. That's annoying, but it's also a gift: you know something is wrong, and roughly where.
 
-Finding those takes a method, not luck.
+Some bugs give you no such gift. Here's a small shop script. Every price gets 10% off, and it adds up the basket:
+
+```python
+prices = [20, 30, 50]
+
+
+def apply_discount(price, percent):
+    return price - percent
+
+
+def basket_total(prices, percent):
+    total = 0
+    for price in prices:
+        total = total + apply_discount(price, percent)
+    return total
+
+
+print(basket_total(prices, 10))
+```
+
+Run it, and it prints:
+
+```text
+70
+```
+
+No traceback. No red text. Just a number, and it looks perfectly reasonable. But work it out by hand: 10% off 20 is 18, 10% off 30 is 27, 10% off 50 is 45. The total should be **90**, not 70. The shop is giving away 20 on this basket, and on every basket like it.
+
+A bug that gives a wrong answer without crashing is called a **silent bug**. It's the most costly kind, for three reasons:
+
+- **Nobody notices.** The program carries on as if all is well. A crash gets reported in minutes. A wrong discount can run for months.
+- **There's nothing to read.** No traceback, no line number, no error name. You have to find the place yourself.
+- **The wrong value spreads.** That 70 might be saved, emailed on an invoice and added into a monthly report before anyone looks.
+
+Finding silent bugs takes a method, not luck. The rest of this lesson is that method, applied to this exact script.
+
+<details>
+<summary>Quick check: a script prints a total with no error. Does that mean it's right?</summary>
+
+No. "No error" only means Python could run every line. It says nothing about whether the answer is right. You find out by comparing it with an answer you've worked out yourself.
+</details>
 
 ## The method
 
-1. **Reproduce it.** Find a small example where you know the right answer, and can make the wrong one happen every time. If you can't reproduce a bug, you can't confirm you've fixed it.
-2. **Narrow it down.** Which part of the program is it in? Cut the problem in half: is the data right going **into** this function? Is it right coming **out**? Keep halving until you've cornered it.
-3. **Look at the real values.** Don't assume what a variable holds. Check. Add `print()` calls, or use a debugger, and see.
-4. **Fix the cause**, not the symptom. If page 1 is wrong because of a calculation, fix the calculation, don't add a special case for page 1.
-5. **Check it's fixed.** Run the same reproduction. Then check you haven't broken anything nearby, and look for the same mistake elsewhere in the code.
+Here's the whole method. Each step gets its own section below.
 
-## Print debugging
+1. **Reproduce it.** Find a small example where you know the right answer, and make the wrong one happen every time.
+2. **Narrow it down.** Find which part of the program the bug is in.
+3. **Look at the real values.** Don't assume what a variable holds. Print it, or use a debugger.
+4. **Fix the cause**, not the symptom.
+5. **Check it's fixed.** Rerun the reproduction, check nothing nearby broke, and look for the same mistake elsewhere.
 
-The simplest tool is still one of the best. Add temporary `print()` lines to see inside a function while it runs:
+The order matters. Each step makes the next one possible. You can't narrow down a bug you can't make happen, and you can't prove a fix without the example that showed the bug.
+
+## Step 1: reproduce it
+
+### The problem
+
+Real bug reports are vague. "The basket total is wrong sometimes." "Page 1 looks odd." "It worked yesterday." You can't fix "sometimes". And if you change something and the bug seems to go away, how do you know you fixed it, rather than just not hitting it this time?
+
+### What reproducing means
+
+To **reproduce** a bug means to make it happen **on purpose, every time**, with an example where you **already know the right answer**.
+
+The best reproduction is small. Not the customer's 40-item basket, but one item, with numbers you can do in your head:
 
 ```python
-def get_page(items, page_number, per_page):
-    start = page_number * per_page
-    end = start + per_page
-    print("page", page_number, "start", start, "end", end)   # temporary
-    return items[start:end]
+print(basket_total([50], 10))    # should be 45
 ```
-
-`print` can take several values separated by commas, and shows them with spaces in between. Running `get_page(products, 1, 3)` now also prints:
 
 ```text
-page 1 start 3 end 6
+40
 ```
 
-Page 1 should obviously start at position 0, the first product. Now you know exactly which line to look at. Remove the extra prints once you've fixed it.
+Now you have something solid:
 
-Code editors like VS Code have a proper **debugger**, which pauses the program on a line you choose and lets you look at every variable. It's the same idea, with more power. Print debugging works everywhere, including Groundwork's editor.
+- You know the right answer: 10% off 50 is 45.
+- You can see the wrong one: 40.
+- It happens every time you run it.
+
+Writing the expected answer in a comment next to it, like `# should be 45`, is a good habit. The exercise's starter code does it for every page, so you can compare at a glance.
+
+Small examples also make the next steps easier. With one item, there's one price to follow through the code, not forty.
+
+<details>
+<summary>Quick check: why is "one item at 50, with 10% off" a better reproduction than a real customer's 40-item basket?</summary>
+
+You can work out the right answer (45) in your head, so you know instantly whether the result is wrong. With 40 items you'd need a calculator just to know what to expect, and there's far more to follow through the code.
+</details>
+
+## Step 2: narrow it down
+
+### The problem
+
+Real programs have many parts. The basket script has two functions, and a real shop might have hundreds. The bug is in one place. Reading every line hoping to spot it is slow, and you'll read straight past it, because the code looks fine to you. If it didn't, you wouldn't have written it.
+
+### The picture: data flowing through parts
+
+Think of a program as data flowing through a series of parts, like water through pipes. Each function takes something in and gives something out:
+
+```text
+price 50  →  apply_discount  →  45?  →  basket_total adds it up  →  total
+```
+
+If what goes **into** a part is right, but what comes **out** is wrong, the bug is **inside that part**. If what goes in is already wrong, the bug is somewhere **earlier**. Either way, you've ruled out a whole chunk of the program with one look.
+
+This is **narrowing down**: checking the data going in and coming out of each part, and cutting the search area each time. In a long program, check somewhere in the middle first. If the data's right there, the bug is in the second half. If not, the first half. Each check halves what's left, so even a big program only takes a few checks.
+
+### Doing it
+
+To see what goes in and out of `apply_discount`, add a temporary `print` inside the loop (the next section explains this properly):
+
+```python
+def basket_total(prices, percent):
+    total = 0
+    for price in prices:
+        print("in:", price, "out:", apply_discount(price, percent))   # temporary
+        total = total + apply_discount(price, percent)
+    print("total:", total)                                            # temporary
+    return total
+
+
+basket_total([50], 10)
+```
+
+```text
+in: 50 out: 40
+total: 40
+```
+
+Read it:
+
+- `in: 50`: the price going in is right.
+- `out: 40`: what comes out is wrong. It should be 45.
+- `total: 40`: the total just adds up what it was given, and it was given 40. So `basket_total` is doing its job.
+
+Right in, wrong out: the bug is **inside `apply_discount`**. That function is one line, `return price - percent`. Now look at it with fresh eyes: it takes away **10**, not **10%**. Found it.
+
+<details>
+<summary>Quick check: a function gets a list of prices with one missing, and gives back the wrong total. Is the bug in that function?</summary>
+
+Not necessarily. The data going in was already wrong, so the bug is somewhere **earlier**, in whatever built that list. The function might be fine. (Remember *crash versus cause* from *Python: functions in depth*: where you notice a problem often isn't where it started.)
+</details>
+
+## Step 3: look at the real values
+
+### Print debugging
+
+You just used the simplest debugging tool there is. **Print debugging** means adding temporary `print()` calls to see what variables **really** hold while the program runs, instead of what you assume they hold.
+
+Most bugs live in the gap between "what I think this variable is" and "what it actually is". A print closes that gap.
+
+A few things make prints much more useful:
+
+- **Label every value.** `print` can take several values separated by commas, and shows them with a space in between. So `print("in:", price, "out:", result)` shows `in: 50 out: 40`. Without labels, a column of bare numbers is hard to match up with variables.
+- **Print where the data changes**: at the start of a function, before a `return`, inside a loop.
+- **Mark them as temporary.** A `# temporary` comment makes them easy to find and remove later.
+- **Remove them when you're done.** Leftover debug prints clutter the output, and sometimes show things customers shouldn't see.
+
+One trap: a print **after** a `return` never runs, because `return` ends the function straight away. This prints only `50`, and the `total:` line never appears:
+
+```python
+def basket_total(prices, percent):
+    total = 0
+    for price in prices:
+        total = total + price
+    return total
+    print("total:", total)    # never runs: the function has already returned
+```
+
+If a debug print doesn't appear at all, that's information too: the program never reached that line.
+
+Print debugging works everywhere, including Groundwork's editor, which is why the exercise uses it.
+
+<details>
+<summary>Quick check: you add `print(start)` and `print(end)` and get two lines, `3` and `6`. What would make that output easier to read?</summary>
+
+Labels: `print("start", start, "end", end)` gives `start 3 end 6` on one line, so you can't mix them up.
+</details>
+
+### A first look at debuggers
+
+Prints have a limit: you only see the values you thought to print. If you need a different one, you add another print and run the whole thing again.
+
+A **debugger** is a tool that **pauses** a running program at a line you choose, so you can look at **any** variable you like, then run on one line at a time and watch the values change. The line where it pauses is called a **breakpoint**.
+
+Code editors like VS Code have a debugger built in: you click next to a line number to put a red dot there, the breakpoint, then run the program in debug mode, and a panel lists every variable. Python also comes with a plain one that runs in the terminal, called **pdb**. You start it by putting `breakpoint()` on a line:
+
+```python
+products = ["Lamp", "Desk", "Chair", "Shelf", "Rug", "Clock", "Mirror"]
+
+
+def get_page(items, page_number, per_page):
+    start = page_number * per_page
+    breakpoint()                    # pause here
+    end = start + per_page
+    return items[start:end]
+
+
+print(get_page(products, 1, 3))
+```
+
+Running it with `python pages.py` in a terminal pauses at that line, shows `(Pdb)` and waits for you to type. Here's a real session. The lines after `(Pdb)` are what was typed. Your folder path will be different:
+
+```text
+> c:\users\sam\practice\pages.py(6)get_page()
+-> breakpoint()
+(Pdb) p page_number, per_page, start
+(1, 3, 3)
+(Pdb) n
+> c:\users\sam\practice\pages.py(7)get_page()
+-> end = start + per_page
+(Pdb) n
+> c:\users\sam\practice\pages.py(8)get_page()
+-> return items[start:end]
+(Pdb) p start, end
+(3, 6)
+(Pdb) c
+['Shelf', 'Rug', 'Clock']
+```
+
+| You type | Meaning |
+| --- | --- |
+| `p something` | **Print** the value of a variable, or several separated by commas |
+| `n` | Run the **next** line, then pause again |
+| `c` | **Continue**: carry on running normally until the end |
+
+The `>` line shows where it's paused: the file, the line number in brackets, and the function. The `->` line shows the code on that line, which hasn't run yet. That's why, if you type `p end` at line 7, you get `*** NameError: name 'end' is not defined`: the line that makes `end` hasn't run yet.
+
+This page was asked for, and the debugger shows `start` is already 3 on page 1. The first product, Lamp, is at position 0. That's the bug in the exercise, found without guessing.
+
+You don't need the debugger for this course: prints do the same job, and `breakpoint()` doesn't work in Groundwork's editor, only in a real terminal. But when you meet one in an editor, it's the same idea as print debugging, with more power: pause, look at real values, step on.
+
+<details>
+<summary>Quick check: the debugger is paused on the line `end = start + per_page`. Has `end` been set yet?</summary>
+
+No. The line shown is the **next** one to run. Type `n` to run it, and then `end` exists.
+</details>
+
+## Step 4: fix the cause, not the symptom
+
+Once you've found the bug, there are two ways to make the reproduction pass. One is a trap.
+
+The **symptom** is what you saw: one item at 50 gives 40 instead of 45. The **cause** is why: the function takes away the number 10 instead of 10%.
+
+Fixing the symptom looks like this:
+
+```python
+def apply_discount(price, percent):
+    if price == 50:
+        return 45               # special case for the example that failed
+    return price - percent
+```
+
+The reproduction now prints `45`. Success? Try the original basket of 20, 30 and 50: it gives `75`, not 90. The special case hides the bug for one price and leaves it everywhere else. Real code full of special cases like this gets harder to understand every month.
+
+Fixing the cause means correcting the calculation itself. 10% of a price is `price * percent / 100`, so:
+
+```python
+def apply_discount(price, percent):
+    return price - price * percent / 100
+```
+
+Now one item at 50 gives `45.0`, and the whole basket gives `90.0`. (The `.0` is there because `/` always gives a decimal number in Python. 90.0 and 90 are equal.)
+
+A good test of a fix: could you explain **why** it's right, in a sentence? "10% of a price is price × 10 ÷ 100" is a reason. "It makes the 50 case work" isn't.
+
+## Step 5: check it's fixed
+
+"It seems fine now" isn't fixed. Finish properly:
+
+1. **Rerun the reproduction.** One item at 50 should now give 45.
+2. **Rerun the bigger case** that was originally reported: the basket of 20, 30 and 50 should give 90.
+3. **Check nothing nearby broke.** Other things that use `apply_discount` should still work.
+4. **Look for the same mistake elsewhere.** If someone wrote `price - percent` here, they may have done it in the delivery charge or the VAT code too.
+5. **Remove the debug prints.**
+
+The exercise's tests do steps 1 to 3 for you: they check pages 1, 2 and 3, and also a different page size, which catches a symptom-style fix.
+
+<details>
+<summary>Quick check: your fix makes the reproduction give the right answer. Why run the other cases too?</summary>
+
+Because a fix can make the one example right while leaving the bug elsewhere (a special case), or break something that used to work. Only checking several cases shows the cause is really fixed.
+</details>
+
+## Change one thing at a time
+
+While debugging, it's tempting to change several things at once: fix the line you suspect, and tidy up a couple of others while you're there. Here's what can happen. Someone fixes the discount correctly, and at the same time "tidies" the loop, accidentally indenting `return total` one step further:
+
+```python
+def apply_discount(price, percent):
+    return price - price * percent / 100
+
+
+def basket_total(prices, percent):
+    total = 0
+    for price in prices:
+        total = total + apply_discount(price, percent)
+        return total            # moved inside the loop by accident
+
+
+print(basket_total([20, 30, 50], 10))
+```
+
+```text
+18.0
+```
+
+Now `return` is inside the loop, so the function returns after the very first price (20, less 10%, is 18). The total is still wrong, so they conclude the discount fix didn't work, undo it, and go looking somewhere else. The right fix was in their hands, and they threw it away, because a second change hid it.
+
+**Change one thing, then run it again.** If the result improves, keep the change. If it gets worse, undo just that one change. Each run then tells you exactly what one change did. It feels slower, and it's much faster.
+
+<details>
+<summary>Quick check: you change two lines and the bug is gone. Which change fixed it?</summary>
+
+You can't tell. Maybe one, maybe both, and the other might have broken something you haven't noticed yet. Undo one, run it again, and you'll know.
+</details>
 
 ## Slicing: a chunk of a list
 
-The exercise uses **slicing**, a way to get part of a list:
+The exercise splits a list of products into pages, so you need a way to get **part** of a list. You know how to get **one** item by its position, `items[0]`. **Slicing** gets a run of items in one go, by giving two positions with a colon between them:
 
 ```python
 items = ["Lamp", "Desk", "Chair", "Shelf", "Rug"]
 #          0       1       2        3       4
 
-items[0:3]    # ["Lamp", "Desk", "Chair"]   positions 0, 1, 2
-items[3:5]    # ["Shelf", "Rug"]            positions 3, 4
-items[3:10]   # ["Shelf", "Rug"]            past the end is fine: you get what's there
+print(items[0:3])
+print(items[3:5])
+print(items[1:3])
 ```
 
-`items[a:b]` gives the items from position `a` **up to, but not including**, position `b`. That "not including" is the same rule as `range`, and it's deliberate: `items[0:3]` gives exactly 3 items.
+```text
+['Lamp', 'Desk', 'Chair']
+['Shelf', 'Rug']
+['Desk', 'Chair']
+```
+
+`items[a:b]` gives a new list of the items from position `a` **up to, but not including**, position `b`. So `items[1:3]` is positions 1 and 2: Desk and Chair. Position 3, Shelf, isn't included.
+
+That "not including" is the same rule as `range` from *Python: lists and loops*, and it's deliberate. It means `items[0:3]` gives exactly 3 items, and the next slice can start where the last one stopped: `items[0:3]` then `items[3:6]`, with nothing missed and nothing repeated. That's exactly what pages need.
+
+A few more forms you'll see:
+
+```python
+print(items[:2])     # leave out the start: from the beginning
+print(items[2:])     # leave out the end: to the end
+print(items[3:10])   # past the end is fine
+print(items[5:8])    # entirely past the end
+```
+
+```text
+['Lamp', 'Desk']
+['Chair', 'Shelf', 'Rug']
+['Shelf', 'Rug']
+[]
+```
+
+Slices are forgiving. If the end is past the last item, you just get what's there. If the whole slice is past the end, you get an empty list, `[]`. No error.
+
+Compare that with asking for **one** position that doesn't exist. Here it's run from a file called `slices.py`, where `print(items[5])` is line 7:
+
+```python
+print(items[5])
+```
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\practice\slices.py", line 7, in <module>
+    print(items[5])
+          ~~~~~^^^
+IndexError: list index out of range
+```
+
+That's the IndexError from *Reading errors and tracebacks*. A slice never gives an IndexError. That's handy for pages (the last page can be short), but it also means a slice with the wrong positions **fails silently**: you just get the wrong items, or an empty list. That's exactly what's happening to the shop's last page.
 
 <details>
-<summary>Quick check: with the list above, what's `items[1:3]`?</summary>
+<summary>Quick check: with the list above, what's `items[1:2]`? Is it `"Desk"`?</summary>
 
-`["Desk", "Chair"]`: positions 1 and 2. Position 3 isn't included.
+It's `['Desk']`: a **list** with one item in it. A slice always gives back a list, even if it has one item, or none. `items[1]` would give `"Desk"` on its own.
 </details>
 
 ### Pages are counted from 1, positions from 0
 
-That mismatch is the heart of the exercise. People say "page 1" for the first page, but the first product is at position 0. Whenever a human-friendly number (starting at 1) meets a list position (starting at 0), watch for off-by-one bugs.
+That mismatch is the heart of the exercise. People say "page 1" for the first page, but the first product is at position 0. Whenever a human-friendly number (starting at 1) meets a list position (starting at 0), watch for off-by-one bugs, from *Python: lists and loops*.
 
-Before you change any code in the exercise, work out by hand what `start` should be for page 1, page 2 and page 3, with 3 per page. Then compare with what the code calculates.
+Before you change any code in the exercise, work out by hand what `start` should be for page 1, page 2 and page 3, with 3 per page. Then compare with what the code calculates. The debugger session above has already shown you the first one: the code says 3.
 
-## Useful habits
+## Ask "what changed?"
 
-- **Change one thing at a time.** Otherwise you won't know which change fixed it, or which one broke something else.
-- **Ask "what changed?"** A bug that started last Tuesday usually comes from something that changed last Tuesday: new code, an updated package, a new setting. `git log` tells you exactly what changed, and when.
-- **Explain it out loud.** Rubber duck debugging, from the first module, works remarkably well.
+### The problem
+
+"It worked fine last week." You'll hear this constantly. The code hasn't changed by itself, so **something** did. A bug that started on a particular day almost always comes from a change on or just before that day.
+
+### What can change
+
+- **Code**: someone deployed a new version.
+- **Packages**: an updated package behaves differently.
+- **Settings**: a new payment setting, a changed `.env` value.
+- **Data**: the first customer with an apostrophe in their name, the first order over 1,000, the first month with 31 days in some code that assumed 30.
+
+### Using Git to see code changes
+
+For code, Git keeps the answer. From *Keeping secrets out, and reading history*, `git log --oneline` lists commits, newest first. If the bug started around the 10th of November, you can ask for only the commits since a date:
+
+```powershell
+git log --since=2026-11-09 --oneline
+```
+
+| Part | Meaning |
+| --- | --- |
+| `git log` | List the commits |
+| `--since=2026-11-09` | Only those made on or after this date. Dates are written year-month-day. |
+| `--oneline` | One short line per commit |
+
+In a small shop project, it prints:
+
+```text
+fbcac12 Fix typo on contact page
+5d02c43 Number pages from 1 instead of 0
+```
+
+Two commits. A typo fix on the contact page is unlikely to break product pages. "Number pages from 1 instead of 0" sounds very relevant. `git show` shows exactly what that one commit changed:
+
+```powershell
+git show 5d02c43
+```
+
+```text
+commit 5d02c438ff108f2e91172c8a5174175fa952ac6e
+Author: Sam <sam@example.com>
+Date:   Tue Nov 10 09:05:00 2026 +0000
+
+    Number pages from 1 instead of 0
+
+diff --git a/links.html b/links.html
+index bd88879..0a96901 100644
+--- a/links.html
++++ b/links.html
+@@ -1 +1 @@
+-<a href="shop?page=0">First page</a>
++<a href="shop?page=1">First page</a>
+```
+
+There's the story. The commit changed the "First page" link from `page=0` to `page=1` (the `-` line was removed, the `+` line added). But it didn't change `get_page`, which still treats the page number as if it starts at 0. So since the 10th of November, the "First page" link has been showing the second page. That's the bug in this lesson's exercise, and it took two commands to find when it started and why.
+
+For packages and settings, the same question works with different tools: release notes, or asking "did anyone change anything on Tuesday?" Often someone did.
+
+<details>
+<summary>Quick check: a report export started giving wrong totals on the 3rd of March. What's the first thing worth looking at?</summary>
+
+What changed on or just before the 3rd of March: `git log --since=` a day or two before, any deployment that day, package updates, and settings changes. Also check the data itself: was the 3rd the first time something unusual appeared in it?
+</details>
+
+## Other habits that help
+
+- **Explain it out loud.** Rubber duck debugging, from *Asking questions that get good answers*, works remarkably well. Saying "and then this line takes away the percent..." is often the moment you hear the bug.
 - **Take a break.** Fresh eyes find bugs that tired ones stare straight past.
 
 <Callout title="Asking AI to debug">
-AI can be good at spotting bugs, if you give it what you'd give a person: the code, the input, what you expected, and what actually happened. "It doesn't work" gets a guess. "For page 1 I expected Lamp, Desk, Chair but got Shelf, Rug, Clock" usually gets the answer.
+AI can be good at spotting bugs, if you give it what you'd give a person: the code, the input, what you expected, and what actually happened. "It doesn't work" gets a guess. "For page 1 I expected Lamp, Desk, Chair but got Shelf, Rug, Clock" usually gets the answer. Notice that's exactly a reproduction: following the method makes your questions better too.
 </Callout>
 
-## When strange input breaks things
+## When strange input breaks things: injection
 
-The second task mentions a bug that only hits customers with an apostrophe in their name, like O'Brien. That's a classic. Some code builds commands out of text that people type, and a stray apostrophe or quote mark changes the meaning of the command. Sometimes that's just a crash. Sometimes it lets an attacker sneak in their own commands, a security hole called **injection**. You'll meet it properly in the security part of the course. For now: odd characters breaking things is worth a second look.
+The second task mentions a checkout that fails only for customers with an apostrophe in their surname, like O'Brien. That's a classic, and it can point to something worse than a bug.
+
+### The problem
+
+Some programs build **commands** for other programs out of text. A shop might build an instruction for its customer database by pasting in whatever surname a customer typed. Here's the idea, using an f-string to build the text, with three different surnames:
+
+```python
+for surname in ["Smith", "O'Brien", "x' OR 'a'='a"]:
+    command = f"find customers where surname = '{surname}'"
+    print(command)
+```
+
+```text
+find customers where surname = 'Smith'
+find customers where surname = 'O'Brien'
+find customers where surname = 'x' OR 'a'='a'
+```
+
+Read each line the way the database would:
+
+1. **Smith**: the surname sits neatly between two quote marks. Fine.
+2. **O'Brien**: the apostrophe in the name **is** a quote mark. So the quoted text ends after `O`, and `Brien'` is left over as nonsense. The database can't make sense of the command, and checkout fails. That's the bug the client saw.
+3. **`x' OR 'a'='a`**: someone typed this on purpose. Their quote mark ends the surname early, and the rest, `OR 'a'='a'`, becomes part of the **command**: "surname is x, **or** a equals a". Since a always equals a, that matches **every** customer.
+
+When text that people type gets treated as part of a command, it's called **injection**: they've injected their own instructions. It's one of the most common and most damaging security holes there is. In the worst cases, attackers use it to read or delete a whole database.
+
+The fix is never "ask customers not to type apostrophes". It's to keep typed text and commands strictly separate, and every database tool has a proper way to do that. You'll learn it properly in the security part of the course. For now, the lesson for debugging is: **when an odd character, like a quote mark, breaks something, look twice.** It may be a security hole, not just a bug.
+
+<details>
+<summary>Quick check: why does O'Brien break the command, but Smith doesn't?</summary>
+
+The command puts the surname between quote marks. O'Brien contains a quote mark of its own, which ends the quoted text early, so the rest of the name is read as part of the command.
+</details>
 
 <ConsultantNote>
 Clients rarely report bugs precisely. "It's broken sometimes" is normal. Turning that into "it fails for surnames with apostrophes since last Tuesday's update" is a valuable skill. It's careful questions plus this method, and it's what makes clients trust you with their systems.
@@ -275,8 +783,15 @@ Clients rarely report bugs precisely. "It's broken sometimes" is normal. Turning
 | Word | Meaning |
 | --- | --- |
 | **Silent bug** | A bug that gives wrong results without crashing |
-| **Reproduce** | Make the bug happen on purpose, reliably |
-| **Print debugging** | Adding temporary prints to see what variables hold |
-| **Debugger** | A tool that pauses a program so you can inspect it |
+| **Reproduce** | Make the bug happen on purpose, reliably, with an example where you know the right answer |
+| **Narrow down** | Check data going into and out of each part, to find which part the bug is in |
+| **Print debugging** | Adding temporary, labelled prints to see what variables really hold |
+| **Debugger** | A tool that pauses a program so you can inspect any variable and step line by line |
+| **Breakpoint** | The line where a debugger pauses. In Python, `breakpoint()` puts one in. |
+| **pdb** | Python's built-in debugger, which runs in the terminal |
+| **Symptom / cause** | What you see going wrong / why it goes wrong. Fix the cause. |
+| **One change at a time** | Change one thing, then run again, so you know what each change did |
+| **"What changed?"** | A bug that started on a date usually comes from a change on that date |
+| **`git log --since=`** | Lists only the commits made after a date |
 | **Slicing** | `items[a:b]`: the items from position a up to, not including, b |
-| **Injection** | A security hole where typed-in text is treated as commands |
+| **Injection** | A security hole where typed-in text is treated as part of a command |

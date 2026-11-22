@@ -3,22 +3,22 @@ id: pub-sub-and-events
 title: "Publish and subscribe: event-driven design"
 order: 3
 topic: software-talking
-minutes: 55
-summary: How one event can reach many services that don't know about each other. Covers topics and subscribers, events versus commands, loose coupling, and the honest costs of eventual consistency and harder debugging.
+minutes: 85
+summary: How one event can reach many services that don't know about each other. Covers topics and subscribers, fan-out, events versus commands, loose coupling, Kafka's replayable log, and the honest costs of eventual consistency and harder debugging. You'll fan an event out by hand with real queues, then build a tiny broker.
 connectivity: offline
 prerequisites:
   - id: message-queues
     need: essential
-    why: Pub/sub builds directly on queues.
+    why: Pub/sub builds directly on queues, and the first task uses the practice queue again.
   - id: javascript-arrays
     need: essential
     why: The task uses arrays, objects and find().
   - id: webhooks
     need: helpful
     why: Webhooks are events sent between companies.
-revision: 1
+revision: 2
 teaches: [pub-sub, topic, subscriber, fan-out, event-vs-command, loose-coupling, eventual-consistency, event-driven-architecture, event-log-kafka, event-tracing-cost]
-uses: [nullish-coalescing, message-queue, producer-consumer, worker, at-least-once, dedupe-by-event-id, webhook, event-payload, service, api, database, architecture-diagram, js-function, const-let, js-object, js-dot-access, js-array, for-of, find-method, arrow-function, triple-equals, js-logic-operators, js-null-undefined, run-and-check]
+uses: [nullish-coalescing, message-queue, producer-consumer, worker, acknowledgement, at-least-once, dead-letter-queue, dedupe-by-event-id, webhook, event-payload, service, api, database, architecture-diagram, curl, curl-output-file, terminal, powershell, practice-folder, ps-variable, js-function, const-let, js-object, js-dot-access, js-array, for-of, find-method, arrow-function, triple-equals, js-logic-operators, js-null-undefined, run-and-check]
 predict:
   id: p1
   type: mcq
@@ -31,6 +31,57 @@ predict:
   answer: 1
   why: That's publish/subscribe. The order service doesn't know or care who's listening, so adding the fifth service means adding a listener, not changing the order service.
 tasks:
+  - id: fan-out-by-hand
+    type: terminal
+    title: "Share out work, then fan out news, with real queues"
+    instructions: |
+      You'll see the difference between a queue and a topic with your own eyes, using the practice queue from the last lesson. First, two workers share **one** queue, and each gets a **different** order. Then you'll play the broker: give the email service and the stock service a queue **each**, publish an event to both, and each gets **its own copy**. Last, you'll switch the stock service "off" and watch its copy wait for it.
+
+      You'll use one PowerShell window. The commands are the same kind as in *Message queues*, and the Learn section explains this setup under "How brokers really fan out". Groundwork must be running.
+    steps:
+      - text: Go to your practice folder and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir pubsub-lesson; cd pubsub-lesson
+      - text: "Make three fresh queue addresses for this run: one shared queue, and one queue each for the email and stock services. `$run` is a random number, so each run gets new queues."
+        command: >-
+          $run = Get-Random -Maximum 1000000; $shared = "http://localhost:4314/queues/shared-$run"; $email = "http://localhost:4314/queues/email-$run"; $stock = "http://localhost:4314/queues/stock-$run"; $shared; $email; $stock
+      - text: Write two events, one for order 501 and one for order 502, as JSON files.
+        command: >-
+          Set-Content order-501.json '{"type": "order.placed", "order_id": 501}'; Set-Content order-502.json '{"type": "order.placed", "order_id": 502}'; Get-Content order-501.json, order-502.json
+      - text: "**A queue shares work out.** Put both orders on the shared queue."
+        command: >-
+          curl.exe -s -w "\n" -H "Content-Type: application/json" -d "@order-501.json" "$shared/messages"; curl.exe -s -w "\n" -H "Content-Type: application/json" -d "@order-502.json" "$shared/messages"
+      - text: "Now the email service and the stock service each take the next message from the shared queue. Email gets order 501, and stock gets order 502. **Neither** sees both orders. That's right for sharing out work, and wrong for news that everyone needs."
+        command: curl.exe -s -o shared-email.txt "$shared/messages/next"; curl.exe -s -o shared-stock.txt "$shared/messages/next"; Get-Content shared-email.txt, shared-stock.txt
+      - text: "**A topic fans news out.** Be the broker: publish order 501 by putting a copy on **each** subscriber's own queue."
+        command: >-
+          curl.exe -s -w "\n" -H "Content-Type: application/json" -d "@order-501.json" "$email/messages"; curl.exe -s -w "\n" -H "Content-Type: application/json" -d "@order-501.json" "$stock/messages"
+      - text: "Each service takes from its own queue. **Both** get order 501: one event, two copies. That's fan-out."
+        command: curl.exe -s -o fan-email.txt "$email/messages/next"; curl.exe -s -o fan-stock.txt "$stock/messages/next"; Get-Content fan-email.txt, fan-stock.txt
+      - text: "Both services finished their work, so each acknowledges **its own** copy. (The ack answers are empty, so nothing prints.)"
+        command: curl.exe -s -X POST "$email/messages/m1/ack"; curl.exe -s -X POST "$stock/messages/m1/ack"
+      - text: "Now pretend the stock service is **down**. Publish order 502 to both queues. Only the email service is running, so only it takes its copy."
+        command: >-
+          curl.exe -s -w "\n" -H "Content-Type: application/json" -d "@order-502.json" "$email/messages"; curl.exe -s -w "\n" -H "Content-Type: application/json" -d "@order-502.json" "$stock/messages"; curl.exe -s -w "\n" "$email/messages/next"
+      - text: "Look at the stock service's queue. Order 502 is `waiting` for it. The email service didn't wait for stock, and stock hasn't lost anything."
+        command: curl.exe -s -o stock-waiting.txt $stock; Get-Content stock-waiting.txt
+      - text: The stock service comes back, and catches up.
+        command: curl.exe -s -o stock-catchup.txt "$stock/messages/next"; Get-Content stock-catchup.txt
+    checks:
+      - path: pubsub-lesson/shared-email.txt
+        contains: '"order_id":501'
+        hint: Run the step that puts both orders on the shared queue, then the step where email and stock take from it, in the same window.
+      - path: pubsub-lesson/shared-stock.txt
+        contains: '"order_id":502'
+        hint: The stock service should get the second order from the shared queue. Run the steps in order, in one window.
+      - path: pubsub-lesson/fan-stock.txt
+        contains: '"order_id":501'
+        hint: Publish order 501 to both the email and stock queues, then take from each.
+      - path: pubsub-lesson/stock-waiting.txt
+        contains: '"waiting":1'
+        hint: Publish order 502 to both queues, but only take from the email queue, then look at the stock queue's stats.
+      - path: pubsub-lesson/stock-catchup.txt
+        contains: '"order_id":502'
+        hint: Take the next message from the stock queue, in the same window where you set `$stock`.
   - id: tiny-broker
     type: javascript
     title: Build a tiny publish/subscribe broker
@@ -231,6 +282,51 @@ recall:
     type: self
     prompt: Name one benefit and one cost of event-driven design.
     modelAnswer: "Benefit: loose coupling. The publisher doesn't know its subscribers, so new reactions can be added without changing it, and a slow subscriber doesn't hold up the others. Cost: it's harder to follow what happens. One order touches several services at different moments, so debugging needs good logging and tracing, and the parts are only eventually consistent."
+  - id: r5
+    type: mcq
+    prompt: In the task, the stock service was "down" when order 502 was published. What happened to its copy?
+    options:
+      - It waited in the stock service's own queue, and stock took it when it came back
+      - It was lost
+      - The email service got two copies instead
+      - The publisher waited until stock came back
+    answer: 0
+    why: With a queue per subscriber, each copy waits for its own subscriber. The others carry on, and nobody waits for the slow one.
+  - id: r6
+    type: mcq
+    prompt: A new "loyalty" service subscribes to the order.placed topic today. On an ordinary pub/sub topic, which orders will it hear about?
+    options:
+      - Only orders placed from now on
+      - Every order ever placed
+      - Only yesterday's orders
+      - None until the publisher is changed
+    answer: 0
+    why: An ordinary topic delivers each event to the subscribers it has at that moment, then forgets it. Hearing about old events needs a log you can replay, like Kafka.
+  - id: r7
+    type: short
+    prompt: What's the name for the kind of event system that keeps every event in a long-lived, ordered log, so a new service can replay history?
+    accept: ['kafka', 'log', 'stream']
+    answerText: Kafka (an event log, or event streaming platform)
+  - id: r8
+    type: mcq
+    prompt: A customer says they never got their confirmation email for order 501. The shop is event-driven. What makes this quick to investigate?
+    options:
+      - An id carried in every event and every log line, so you can search all services' logs for that one order
+      - Restarting every service
+      - Turning off pub/sub
+      - Reading the order service's code
+    answer: 0
+    why: One order's story is spread across several services' logs. A shared id (a correlation id) lets you pull those lines together in time order.
+  - id: r9
+    type: mcq
+    prompt: What does "fan-out" mean?
+    options:
+      - One published event delivered to many subscribers, each getting its own copy
+      - Spreading work out so each message goes to one worker
+      - A fan that cools the server
+      - Sending a command to one service
+    answer: 0
+    why: Fan-out is the broker copying one event to every subscriber of the topic. Sharing work out is what a plain queue does.
 cards:
   - id: pubsub
     front: Publish/subscribe in one sentence?
@@ -244,6 +340,24 @@ cards:
   - id: kafka
     front: What's special about Kafka?
     back: It keeps events in a long-lived, ordered log, so subscribers can read at their own pace and even replay old events, for example to rebuild data or add a new service.
+  - id: topic
+    front: What is a topic?
+    back: A named channel for one kind of event, like order.placed. Publishers send to it, and every subscriber of it gets a copy.
+  - id: subscriber
+    front: What is a subscriber?
+    back: A service that has registered with the broker to receive every event on a topic. Each subscriber gets its own copy and handles it at its own pace.
+  - id: fan-out
+    front: Fan-out, and how brokers usually do it?
+    back: One event, delivered to every subscriber. Brokers often give each subscriber its own queue, and put a copy of each event on every one.
+  - id: eventual
+    front: What is eventual consistency?
+    back: After a change, the parts of a system disagree for a short while (the order exists, but stock isn't reduced yet), then catch up.
+  - id: eda
+    front: What is event-driven architecture?
+    back: A system designed around services publishing events about what happened, and other services reacting to them, instead of calling each other directly.
+  - id: tracing
+    front: How do you follow one order through an event-driven system?
+    back: Put a shared id (a correlation id) in every event, and in every log line about it, then search all the services' logs for that id.
 testOut:
   - id: t1
     type: mcq
@@ -268,84 +382,328 @@ docs:
     url: https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/event-driven
   - title: "Apache Kafka: Introduction"
     url: https://kafka.apache.org/intro
+  - title: "Amazon SNS: Fanout to Amazon SQS queues"
+    url: https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html
 videos: []
 ---
 
 ## In this lesson
 
-A queue shares work out: each message goes to **one** worker. Often, though, one thing that happens matters to **many** parts of a system. This lesson covers how that's done:
+A queue shares work out: each message goes to **one** worker. Often, though, one thing that happens matters to **many** parts of a system. This lesson covers how that's done, and what it costs:
 
 - **Publish/subscribe**: **topics**, **subscribers** and **fan-out**.
 - **Events versus commands**.
 - **Loose coupling**: why it's the big win.
-- **Eventual consistency** and harder debugging: the costs.
-- **Event-driven architecture**, and **Kafka**'s replayable log.
+- **Event-driven architecture**: designing a whole system this way.
+- **Eventual consistency** and **tracing**: the costs.
+- **Kafka**'s replayable log.
+
+In the first task you'll see a queue and a topic side by side, using real queues. In the second you'll build a tiny broker in JavaScript.
 
 ## One event, many listeners
 
-Picture the order service from the Predict question. After saving an order, it could call the email service, then the stock service, then analytics, then loyalty points, one after another. That works, but:
+Picture the order service from the Predict question. When an order is placed, four other things must happen: a confirmation email, a stock update, a sale recorded in analytics, and loyalty points added. The straightforward design is for the order service to call each one's API in turn:
 
-- If analytics is slow, every order waits for it.
-- If loyalty is down, does the order fail?
-- Adding a fifth reaction means changing, testing and redeploying the order service, for something it doesn't care about.
+1. Save the order.
+2. Call the email service. Wait for it.
+3. Call the stock service. Wait for it.
+4. Call analytics. Wait for it.
+5. Call loyalty. Wait for it.
+6. Answer the customer.
 
-**Publish/subscribe** ("pub/sub") turns it around. The order service **publishes** one **event**, "order.placed", to a **topic**: a named channel. Any service that cares has **subscribed** to that topic, and each gets **its own copy**. Step through it:
+That works, until real life arrives:
+
+- **Analytics is slow today.** Every order now waits for it, though the customer couldn't care less about analytics.
+- **Loyalty is down.** Does the order fail? Do you skip it, and remember to add the points later? The order service has to decide, for a service it isn't responsible for.
+- **Marketing wants a "thank you" text message too.** Someone has to change, test and redeploy the **order** service, the most important service in the shop, for something it doesn't care about.
+
+The real problem: the order service **knows about** every service that cares about orders. Each new one makes it bigger and more fragile.
+
+<details>
+<summary>Quick check: with the step-by-step design, the loyalty service's team wants to change its API address. Which other team has to change its code?</summary>
+
+The order service's team, because the order service calls loyalty directly and has its address built in. That's exactly the kind of knock-on change this lesson is about avoiding.
+</details>
+
+## Publish/subscribe
+
+**Publish/subscribe**, "pub/sub" for short, turns that around. The order service no longer calls anyone. It just announces what happened, once, and doesn't wait:
+
+1. The order service saves the order.
+2. It **publishes** one message, an **event**, saying "order 501 was placed". It sends it to a **broker**: a service in the middle, whose job is delivering events. (It's often the same kind of product as a queue.)
+3. The broker delivers a copy to every service that has said it wants to hear about orders.
+4. Each of those services reacts in its own time: email sends, stock reduces, analytics records.
+
+The order service is the **publisher**. It doesn't know who's listening, how many there are, or whether they're working right now. Step through it:
 
 <Viz name="pub-sub" />
 
-Sending one event to many subscribers is called **fan-out**. The order service doesn't know who's listening, and doesn't wait for any of them.
+Three ideas make this work: topics, subscribers and fan-out.
+
+## Topics
+
+A **topic** is a named channel on the broker, for one kind of event. The name says what kind:
+
+| Topic | Published by | When |
+| --- | --- | --- |
+| `order.placed` | Order service | A customer places an order |
+| `order.refunded` | Order service | An order is refunded |
+| `payment.failed` | Payment service | A card is declined |
+| `stock.low` | Stock service | Something is nearly sold out |
+
+A publisher sends each event to the matching topic. Names like `order.placed` are a common habit: the thing, a dot, then what happened to it, in the past tense. Webhook event types from the first lesson of this module, like `order.created`, follow the same pattern.
+
+Keeping one kind of event per topic matters because services choose what to hear **by topic**. The email service can listen to `order.placed` and `payment.failed` and ignore the rest. If everything went to one topic called `everything`, every service would receive every event and have to sort through them.
 
 <details>
-<summary>Quick check: how is a topic different from the queues in the last lesson?</summary>
+<summary>Quick check: the warehouse wants to know when stock runs low. Which topic would it listen to, and does the stock service need to know the warehouse exists?</summary>
 
-On a queue, each message goes to one worker, which shares out the work. On a topic, every subscriber gets its own copy, which spreads the news.
+`stock.low`. And no: the stock service just publishes to that topic. The warehouse decides for itself that it wants those events.
+</details>
+
+## Subscribers
+
+A **subscriber** is a service that has told the broker, ahead of time, "send me every event on this topic". That's called **subscribing**, and it's done once, in the broker's settings or with one call, usually when the service is first set up.
+
+Four things are true of subscribers:
+
+- **Each gets its own copy.** If three services subscribe to `order.placed`, every event on it is delivered three times, once to each.
+- **Each works at its own pace,** and each acknowledges its own copy when it's done, just like a worker in the last lesson.
+- **A subscriber only gets events published after it subscribed.** On an ordinary topic, the broker delivers each event to whoever is subscribed at that moment, then forgets it. A service that subscribes on Tuesday never hears about Monday's orders. (Kafka, at the end of this lesson, is different.)
+- **A subscriber can see the same event twice.** Like queues and webhooks, brokers usually deliver at least once. So each subscriber skips repeats by the event's id, exactly as with webhooks.
+
+What if a subscriber is down when an event is published? In a good setup, its copy **waits** for it, and it catches up when it's back. That's called a **durable** subscription, and the next section shows how it's usually done. You'll see it happen in the task.
+
+<details>
+<summary>Quick check: the email and stock services both subscribe to order.placed. The email service is slow today. Does the stock service wait for it?</summary>
+
+No. Each has its own copy, so the stock service handles its copy straight away, whatever the email service is doing.
+</details>
+
+## Fan-out
+
+Delivering one published event to many subscribers is called **fan-out**, because one arrow spreads out into many, like the ribs of a hand fan. The publisher sends **once**. The broker does the copying.
+
+This is the key difference from the last lesson:
+
+| | Queue | Topic |
+| --- | --- | --- |
+| One message goes to | **One** of the workers | **Every** subscriber |
+| Used to | Share **work** out | Spread **news** |
+| Adding another reader means | The work is split more ways | One more copy of every event |
+
+You'll see both in the first task, with real queues. Here's what came back on a real run. First, two services taking from **one shared queue**:
+
+```text
+{"id":"m1","body":{"type":"order.placed","order_id":501},"receive_count":1}
+{"id":"m2","body":{"type":"order.placed","order_id":502},"receive_count":1}
+```
+
+The email service got order 501, and the stock service got order 502. Neither saw both. That's perfect for sharing out jobs, and useless for news that both of them need.
+
+### How brokers really fan out
+
+The usual way a broker fans out with durable subscriptions is: **one queue per subscriber**. When an event is published to the topic, the broker puts a copy on each subscriber's queue. Each subscriber is then just a worker on its own queue, with everything from the last lesson: acknowledgements, retries, dead-letter queues.
+
+In the task, you play the broker yourself: you publish order 501 by putting a copy on the email service's queue **and** the stock service's queue. Then each takes from its own:
+
+```text
+{"id":"m1","body":{"type":"order.placed","order_id":501},"receive_count":1}
+{"id":"m1","body":{"type":"order.placed","order_id":501},"receive_count":1}
+```
+
+Both got order 501: one event, two copies. Then, with the stock service "down", order 502 is published to both queues, and only email takes its copy. The stock queue's stats:
+
+```json
+{"waiting":1,"in_flight":0,"done":1,"dead_letter":0}
+```
+
+Order 502 is waiting for the stock service, which takes it when it's back. Real products do the copying for you: in AWS, an SNS topic can deliver to several SQS queues, and Azure Service Bus topics have a "subscription" for each subscriber that works like its own queue.
+
+<details>
+<summary>Quick check: you want three copies of the email worker, to send emails faster. Should each copy subscribe to the topic separately?</summary>
+
+No, or every email would be sent three times. The email **service** subscribes once, which gives it one queue. Its three worker copies all take from that one queue, so they share the work. Topic between services, queue within a service.
 </details>
 
 ## Events and commands
 
-There are two kinds of message, and the difference shapes a whole design:
+There are two kinds of message, and mixing them up muddles a design:
 
 | | Event | Command |
 | --- | --- | --- |
 | Example | `OrderPlaced`, `PaymentFailed` | `SendReceiptEmail`, `ReduceStock` |
 | Says | **What happened**, in the past tense | **What to do** |
-| Sent to | Anyone who's interested | One specific service |
-| The sender | Doesn't care who reacts | Expects it to get done |
+| Sent to | Anyone who's interested (a topic) | One specific service (usually its queue) |
+| The sender | Doesn't care who reacts, or whether anyone does | Expects that one service to get it done |
+| Adding a new reaction | Add a subscriber | Change the sender to send another command |
 
-Pub/sub carries events. Queues often carry commands. Naming events in the past tense ("order **placed**", not "place order") keeps the difference clear, and it's a useful habit when reading or designing systems. Webhooks, from earlier in this module, are events sent between companies.
+An event is a **fact**: "order 501 was placed at 14:03". It can't be refused, because it already happened. A command is a **request**: it can fail, and the sender cares whether it did.
+
+So pub/sub carries events, and queues often carry commands. The order service publishing `OrderPlaced` doesn't know there's a receipt to send. The email service decides, by itself, that an `OrderPlaced` means "send a receipt", and might put a `SendReceiptEmail` command on its own queue to do it.
+
+Naming events in the past tense ("order **placed**", not "place order") keeps the difference clear, and it's a useful habit when reading or designing systems. Webhooks, from earlier in this module, are events sent between companies.
+
+<details>
+<summary>Quick check: a topic called "send-welcome-email" has five subscribers. What's odd about it?</summary>
+
+It's named as a command, "do this", but it's on a topic that five services hear. Who's supposed to send the email? Probably it should be an event, like `user.signed-up`, that the email service (and the other four) react to in their own ways.
+</details>
 
 ## Loose coupling: the big win
 
-When the publisher doesn't know its subscribers, the parts are **loosely coupled**: each can change without the others changing.
+**Coupling** is how much one part of a system depends on another: how much it has to know about it, and how much has to change, or stop, when the other changes or stops. Parts that know a lot about each other are **tightly coupled**. Parts that know little are **loosely coupled**.
 
-- **Add a reaction** (a "thank you" text message): add a subscriber. The order service is untouched.
-- **A subscriber fails**: the others carry on, and in a good setup, its events **wait** until it's back (often each subscriber has its own queue fed by the topic). It catches up.
-- **Different teams** can own different subscribers and release them independently.
+Compare the two designs for the shop:
 
-A design built mainly around services publishing and reacting to events like this is called **event-driven architecture**.
+| Question | Direct calls (tight) | Pub/sub (loose) |
+| --- | --- | --- |
+| What does the order service know? | Every other service's address and API | One topic name |
+| Add a "thank you" text message | Change and redeploy the order service | Add a subscriber. Order service untouched |
+| Analytics is slow | Every order is slow | Analytics falls behind. Orders are fine |
+| Loyalty is down | Orders fail, or need special handling | Loyalty's copies wait. It catches up later |
+| Teams | Every change needs the order team | Each team changes its own subscriber |
 
-## The costs: be honest about them
+That's the big win: each part can **change, be added, or fail** without the others having to change or stop.
 
-Event-driven design isn't free, and consultants earn their keep by naming the costs:
+<details>
+<summary>Quick check: two services share one database table, and both read and write it directly. Are they tightly or loosely coupled?</summary>
 
-- **Eventual consistency.** For a moment after an order is placed, the order exists but stock hasn't been reduced and the email hasn't gone. The parts **agree eventually**, not instantly. Usually that's fine, but not always. If two customers buy the last tent in the same second, something must decide who gets it.
-- **Harder to follow.** With direct calls, you can read one function to see what happens. With events, one order sets off reactions in several services at different moments. Debugging means good logs, a shared id carried through every event, and tracing tools. You'll meet those in Stage 3's lessons on seeing inside production.
-- **Duplicates.** Like queues and webhooks, pub/sub is usually at-least-once, so every subscriber must cope with seeing an event twice.
+Tightly. If one team changes the table, the other service can break. Loose coupling means each part knows as little as possible about the others' insides, here, perhaps, one publishing events the other listens to.
+</details>
 
-A useful rule: use events where **many** parts react to one thing, or where a slow part must never hold up an important one. Don't turn every simple function call into an event.
+## Event-driven architecture
+
+When a whole system is designed this way, with services announcing what happened and others reacting, instead of calling each other, it's called **event-driven architecture**.
+
+At that scale, the design is mostly a list of events and who reacts to each:
+
+| Event | Who reacts, and how |
+| --- | --- |
+| `order.placed` | Email: send confirmation. Stock: reduce. Analytics: record. Loyalty: add points |
+| `payment.failed` | Email: ask the customer to update their card. Orders: mark the order "on hold" |
+| `stock.low` | Purchasing: reorder. Website: show "only 3 left" |
+| `order.shipped` | Email: send tracking link. Analytics: record |
+
+Follow one order through it:
+
+1. The customer pays. The order service saves the order and publishes `order.placed`.
+2. The email, stock, analytics and loyalty services each get a copy and react.
+3. The stock service, reducing stock, notices only 3 tents are left, and publishes `stock.low`.
+4. Purchasing gets that, and reorders tents. The website starts showing "only 3 left".
+5. Later, the warehouse ships the order and publishes `order.shipped`, and the email service sends the tracking link.
+
+Nobody planned that chain in one place. Each service knows only which events it listens to and which it publishes.
+
+### When it fits, and when it doesn't
+
+It fits well when **many** parts react to one thing, when a slow or broken part must never hold up an important one, or when new reactions are added often.
+
+It's a poor fit when the caller **needs an answer** to carry on. "Is this discount code valid?" needs a yes or no before checkout can continue. That's an ordinary API call. Turning every function call into an event just makes a simple system hard to follow, which is the first of the costs below.
+
+<details>
+<summary>Quick check: the checkout page must show the shipping price before the customer pays. Event or direct call?</summary>
+
+A direct call. The page needs the answer right now to carry on, and there's exactly one service that can give it. Events suit "this happened, react if you care", not "I need an answer".
+</details>
+
+## The cost: eventual consistency
+
+With direct calls, by the time the customer sees "Thank you", everything is done. With events, it isn't. Here's a realistic timeline for one order:
+
+| Time | What's true |
+| --- | --- |
+| 0.00 s | The order is saved. `order.placed` is published. The customer sees "Thank you" |
+| 0.05 s | The stock service reduces stock: 4 tents left becomes 3 |
+| 0.30 s | The email is sent |
+| 2.00 s | The loyalty service, busy, adds the points |
+| 40 s | Analytics, which was restarting, comes back and records the sale |
+
+For those 40 seconds, the parts of the system **disagree**. The order exists, but the sales report doesn't count it. For 2 seconds, the customer's account page shows their old points total. The parts **agree eventually**, not instantly. That's called **eventual consistency**.
+
+Usually that's fine: nobody minds if loyalty points appear two seconds late. But not always:
+
+- **The last tent.** Two customers buy the last tent in the same second. If the order service only finds out about stock **after** publishing, both orders succeed, and one customer gets an apology. Something has to decide who gets it **before** saying "Thank you": the stock check has to be a direct call, inside the order.
+- **Confusing screens.** A customer places an order, opens "My orders" straight away, and it's not there yet. Designers handle this by showing "Processing…" rather than nothing.
+
+So for each reaction, ask: **is it OK if this happens a moment later?** If yes, an event is fine. If no, it belongs inside the request.
+
+<details>
+<summary>Quick check: a bank publishes "money.withdrawn", and the balance service reduces the balance when it gets the event. A customer withdraws money twice in quick succession. What could go wrong?</summary>
+
+The second withdrawal might be checked against a balance that hasn't been reduced yet for the first, so the customer could take out more than they have. Checking the balance can't be eventually consistent: it has to be done, and reserved, inside the withdrawal itself.
+</details>
+
+## The cost: tracing events
+
+With direct calls, you can read one function, top to bottom, to see everything that happens when an order is placed. With events, there's no such function. One order sets off reactions in several services, at different moments, each writing its own logs on its own machine.
+
+So when a customer writes "I never got my confirmation email for order 501", where do you look? Each service's log is full of thousands of other orders' lines, mixed together.
+
+The standard answer is to give each action an id when it starts, and carry it in **every** event and **every** log line that follows. It's often called a **correlation id**. The event might look like this:
+
+```json
+{"id": "evt_0042", "type": "order.placed", "correlation_id": "c-501-7f3a", "data": {"order_id": 501}}
+```
+
+Every service copies `correlation_id` into its logs, and into any event it publishes in turn. Then searching all the logs for `c-501-7f3a` pulls one order's story together, in time order. Here's an example of what that search might show (it's illustrative, not from a real system):
+
+```text
+14:03:00.010  orders     c-501-7f3a  order 501 saved, published order.placed
+14:03:00.055  stock      c-501-7f3a  tent stock 4 -> 3
+14:03:00.061  stock      c-501-7f3a  published stock.low
+14:03:00.300  email      c-501-7f3a  ERROR address bounced: ada@exmaple.com
+14:03:02.004  loyalty    c-501-7f3a  +35 points
+```
+
+Now the answer is obvious: there's a typo in the customer's email address. Without the shared id, you'd be guessing which of thousands of email log lines belonged to order 501.
+
+That's the cost of events: tracing has to be **designed in**, with ids and logs that can be searched together. Stage 3's lessons on seeing inside production come back to this, with tools built for it.
+
+<details>
+<summary>Quick check: the stock service publishes stock.low while handling an order.placed event. Should stock.low carry the same correlation id?</summary>
+
+Yes. It's part of the same story: that order caused the low-stock warning. Copying the id into every event published as a result is what lets you follow the whole chain.
+</details>
 
 ## Kafka: events as a log
 
-Most brokers deliver an event and then forget it. **Apache Kafka** is different: it keeps every event in a long-lived, ordered **log**, for days or forever. Each subscriber keeps its own place in the log and reads at its own pace. That makes things possible that ordinary pub/sub can't do:
+Most brokers deliver an event, wait for each subscriber's ack, and then forget it. **Apache Kafka** works differently. It keeps every event in a long-lived, ordered **log**: a list that's only ever added to at the end, like a ledger. Each event has a position number, called its **offset**:
 
-- **Replay**: a new service can read the whole history of events and build its data from scratch.
-- **Recovery**: after a bug, rewind and process events again.
+| Offset | Event |
+| --- | --- |
+| 0 | order.placed, order 498 |
+| 1 | order.placed, order 499 |
+| 2 | order.placed, order 500 |
+| 3 | order.placed, order 501 |
+| 4 | order.placed, order 502 |
 
-Kafka is powerful and widely used at large companies, and it's also a serious system to run. Managed services include Amazon MSK and Confluent. For smaller needs, simpler managed pub/sub services are common: Amazon SNS and EventBridge, Azure Event Grid and Service Bus topics, and Google Cloud Pub/Sub.
+Kafka doesn't delete an event when it's read. Each subscriber just keeps a **bookmark**: the offset of the next event it will read. Readers move their own bookmarks, at their own pace:
+
+| Subscriber | Bookmark | Meaning |
+| --- | --- | --- |
+| Email | 5 | Has read everything, and is waiting for the next one |
+| Analytics | 2 | Is behind, perhaps after a restart, and catching up |
+| Recommendations (new today) | 0 | Started at the beginning, and is reading all of history |
+
+That makes things possible that an ordinary topic can't do:
+
+- **Replay.** A new service can start its bookmark at 0, read every order ever placed, and build its data from scratch. On an ordinary topic, like the tiny broker you'll build, a late subscriber only sees what comes after it joined.
+- **Recovery.** Analytics had a bug for a day and counted everything wrong? Fix the bug, move its bookmark back a day, and process those events again.
+
+Kafka keeps events for a set time (a week is common) or forever, depending on how it's set up.
+
+It's powerful and widely used at large companies, and it's also a serious system to run. Managed versions include Amazon MSK and Confluent Cloud. For smaller needs, simpler managed pub/sub services are common: Amazon SNS and EventBridge, Azure Event Grid and Service Bus topics, and Google Cloud Pub/Sub.
+
+<details>
+<summary>Quick check: a company adds a fraud-checking service and wants it to look at the last month of orders, as well as new ones. Ordinary topic or Kafka?</summary>
+
+Kafka, or something like it that keeps a log. An ordinary topic would only deliver orders placed after the fraud service subscribed. With a log, it can start its bookmark a month back and read forward.
+</details>
 
 ## The task: a tiny broker
 
-In the JavaScript task you'll build the heart of a broker: topics, each with a list of subscribers, and each subscriber with its own **inbox** of events. You'll see fan-out, separate topics, and why a subscriber that joins late only sees events from then on, which is exactly why Kafka's replayable log is valuable.
+In the JavaScript task you'll build the heart of a broker: topics, each with a list of subscribers, and each subscriber with its own **inbox** of events. Publishing pushes a copy into every subscriber's inbox: fan-out. You'll see separate topics stay separate, and why a subscriber that joins late only sees events from then on, which is exactly why Kafka's replayable log is valuable.
 
 <ConsultantNote>
 "Should we go event-driven?" comes up in many architecture conversations, often because it sounds modern. Good answers are specific: which events, which subscribers, what happens when one is down, how a duplicate is handled, and how someone will trace a single order through the system at 2am. If those questions don't have answers yet, a few direct API calls might be the better design for now.
@@ -356,12 +714,19 @@ In the JavaScript task you'll build the heart of a broker: topics, each with a l
 | Word | Meaning |
 | --- | --- |
 | **Publish/subscribe** | Publishers send events to topics, and every subscriber gets a copy |
-| **Topic** | A named channel for one kind of event |
-| **Subscriber** | A service that receives every event on a topic |
+| **Broker** | The service in the middle that receives events and delivers them |
+| **Publisher** | The service that announces an event |
+| **Topic** | A named channel for one kind of event, like order.placed |
+| **Subscriber** | A service that receives every event on a topic it has subscribed to |
+| **Durable subscription** | One whose events wait while the subscriber is down |
 | **Fan-out** | One event delivered to many subscribers |
-| **Event vs. command** | "This happened" for anyone / "do this" for one service |
-| **Loose coupling** | Parts that can change or fail without the others changing |
-| **Eventual consistency** | The parts agree a moment later, not instantly |
+| **Event** | "This happened", a fact, for anyone who cares |
+| **Command** | "Do this", a request to one specific service |
+| **Coupling** | How much one part depends on another. Loose is good |
+| **Loose coupling** | Parts that can change, be added or fail without the others changing |
 | **Event-driven architecture** | A design built around services publishing and reacting to events |
+| **Eventual consistency** | The parts agree a moment later, not instantly |
+| **Correlation id** | An id carried in every event and log line, to follow one action |
+| **Tracing cost** | Following one action through many services needs shared ids and searchable logs |
 | **Kafka** | An event system that keeps a replayable, ordered log |
-| **Tracing cost** | Following one action through many services needs good logs and shared ids |
+| **Offset** | An event's position number in a Kafka log. Each reader keeps its own |

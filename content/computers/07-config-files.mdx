@@ -3,8 +3,8 @@ id: config-files
 title: "Settings files: JSON, YAML and .env"
 order: 7
 topic: how-computers-run-software
-minutes: 60
-summary: Programs keep their settings in plain text files with strict rules. Learn to read and write JSON, the most common format of all, plus YAML and .env files, and how to spot the one-character mistakes that break them.
+minutes: 80
+summary: Programs keep their settings in plain text files with strict rules. Learn to read and write JSON, the most common format of all, plus YAML and .env files, how to spot the one-character mistakes that break them, and how to pull single values out of JSON with PowerShell.
 connectivity: offline
 prerequisites:
   - id: env-and-path
@@ -13,9 +13,9 @@ prerequisites:
   - id: bash-basics
     need: helpful
     why: First mentions config files and variables.
-revision: 1
+revision: 2
 teaches: [text-format, json, json-object, json-array, json-values, json-rules, nesting, yaml, convertfrom-json, ps-variable, dot-access]
-uses: [config-file-intro, dotenv-file, environment-variable, file, file-extension, terminal, powershell, command, pipe, redirect, error-message, shell-variable, practice-folder, javascript-lang, python-lang]
+uses: [config-file-intro, dotenv-file, environment-variable, file, file-extension, terminal, powershell, command, pipe, redirect, error-message, reading-errors, shell-variable, practice-folder, javascript-lang, python-lang, nodejs, comment]
 predict:
   id: p1
   type: mcq
@@ -30,28 +30,32 @@ predict:
 tasks:
   - id: read-json
     type: terminal
-    title: Write a settings file, read it, change it
+    title: Write a settings file, read it, change it, break it
     instructions: |
-      You'll write a small JSON file describing a shop, have PowerShell read it into something it understands, pull out single values, change one, and save it again. Then you'll break a file on purpose and read the error.
+      You'll write a small JSON file describing a shop, have PowerShell read it into something it understands, pull out single values, see what happens when you ask for something that isn't there, change one value, and save it again. Then you'll break a file on purpose and read the error.
+
+      Do every step in the same PowerShell window: the variable you make in one step only exists in that window.
     steps:
       - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
         command: cd $HOME\Groundwork-Practice; mkdir json-lesson; cd json-lesson
       - text: "Write a JSON file. It's all on one line here to make copying easy. JSON doesn't care about line breaks."
         command: "Set-Content shop.json '{ \"name\": \"Corner Shop\", \"open\": true, \"port\": 3000, \"products\": [\"bread\", \"milk\", \"eggs\"], \"owner\": { \"name\": \"Dina\", \"email\": \"dina@example.com\" } }'"
-      - text: "Read it back. It's just text so far."
+      - text: "Read it back. It's just text so far: PowerShell shows it exactly as written, and has no idea what any of it means."
         command: Get-Content shop.json
-      - text: "Now have PowerShell **understand** it. `ConvertFrom-Json` reads JSON text and turns it into something PowerShell can work with. `$shop = ...` stores the result in a variable called `$shop`. (`-Raw` reads the whole file as one piece of text.)"
+      - text: "Now have PowerShell **understand** it. `-Raw` reads the whole file as one piece of text. `ConvertFrom-Json` turns that JSON text into something PowerShell can work with. `$shop = ...` stores the result under the name `$shop`. Nothing prints: the result went into the variable."
         command: $shop = Get-Content shop.json -Raw | ConvertFrom-Json
-      - text: "Show it. PowerShell lays it out as names and values."
+      - text: "Show what's in the variable. PowerShell lays it out as names and values, one per line."
         command: $shop
-      - text: "Reach inside with dots. `$shop.owner` is the owner object, and `.email` is the email inside it. Save it to a file."
+      - text: "Reach inside with dots. `$shop.owner` is the owner object, and `.email` is the email inside it. Save it to a file, and show it."
         command: $shop.owner.email > owner-email.txt; Get-Content owner-email.txt
-      - text: "Lists are counted from 0, so `[0]` is the first product."
-        command: $shop.products[0]
-      - text: "Change the port, then turn it back into JSON text and save it as a new file. Open it to see PowerShell's neatly laid-out version."
+      - text: "Lists are counted from 0, so `[0]` is the first product and `[2]` the third."
+        command: $shop.products[0]; $shop.products[2]
+      - text: "Now ask for things that aren't there: a fourth product, `[3]`, and a misspelled name, `ownr`. Both print **nothing**, not even an error. Remember that: a typo gives you silence, not a warning."
+        command: $shop.products[3]; $shop.ownr.email
+      - text: "Change the port, then turn it back into JSON text and save it as a new file. Show it to see PowerShell's laid-out version, with the new port."
         command: $shop.port = 8080; $shop | ConvertTo-Json | Out-File shop-updated.json; Get-Content shop-updated.json
-      - text: "Now break one on purpose: there's a comma after the last value. Read the red error, and find the word that tells you it's the JSON that's wrong."
-        command: "Set-Content broken.json '{ \"name\": \"Corner Shop\", }'; Get-Content broken.json -Raw | ConvertFrom-Json"
+      - text: "Now break one on purpose: there's a comma after the last item in the list, a **trailing comma**. Read the red error. The first line says exactly what's wrong, and shows the text it was reading."
+        command: "Set-Content broken.json '{ \"products\": [\"bread\", \"milk\",] }'; Get-Content broken.json -Raw | ConvertFrom-Json"
     checks:
       - path: json-lesson/shop.json
         contains: Corner Shop
@@ -61,13 +65,13 @@ tasks:
         hint: Run the `$shop = Get-Content shop.json -Raw | ConvertFrom-Json` step first, then `$shop.owner.email > owner-email.txt`, in the same window.
       - path: json-lesson/shop-updated.json
         contains: "8080"
-        hint: Run the `$shop.port = 8080; ...` step in the same window where you made `$shop`.
+        hint: Run the `$shop.port = 8080; ...` step in the same window where you made `$shop`. If you opened a new window, run the `$shop = ...` step again first.
   - id: broken-config
     type: flaw
     title: The settings file that stopped the shop
     language: json
     instructions: |
-      A shop's website won't start. The error says: `Unexpected token ] in JSON at position 118`. Someone edited this settings file by hand this morning. Which line breaks the rules of JSON?
+      A shop's website won't start. The error says: `SyntaxError: Unexpected token ']', ..."", "eggs",],` ... `is not valid JSON`. Someone edited this settings file by hand this morning. Which line breaks the rules of JSON?
     code: |
       {
         "name": "corner-shop",
@@ -89,7 +93,7 @@ tasks:
     explanation: |
       Line 6 has a comma after `"eggs"`, the last item in the list, just before `]`. JSON doesn't allow a comma after the last item. That's called a **trailing comma**, and it's one of the most common ways hand-edited JSON breaks.
 
-      The error message helped: "Unexpected token ]" means the reader expected another value after that comma, but found `]` instead.
+      The error message helped: "Unexpected token ']'" means the reader expected another value after that comma, but found `]` instead. And the snippet it quoted, `"eggs",],`, points straight at the spot.
 
       JavaScript code allows trailing commas, which is why people type them out of habit. JSON doesn't. When a settings file suddenly breaks after an edit, look for trailing commas, missing commas, and single quotes first.
 recall:
@@ -128,6 +132,62 @@ recall:
       - It can't
     answer: 1
     why: YAML uses indentation instead of braces, which makes it easy to read but means the number of spaces really matters.
+  - id: r5
+    type: mcq
+    prompt: 'Which JSON value is a number, not text?'
+    options: ['"3000"', '3000', "'3000'", '"three thousand"']
+    answer: 1
+    why: 'Numbers have no quotes. "3000" in double quotes is a piece of text that happens to contain digits, and a program may treat it differently.'
+  - id: r6
+    type: mcq
+    prompt: 'After `$shop = Get-Content shop.json -Raw | ConvertFrom-Json`, you type `$shop.ownr.email` by mistake. What happens?'
+    options:
+      - A red error saying ownr doesn't exist
+      - Nothing prints at all. A misspelled name just gives you nothing
+      - PowerShell guesses you meant owner
+      - The file is changed
+    answer: 1
+    why: Asking for a name that isn't there gives silence, not an error. When you get nothing back, check the spelling of every name in the chain.
+  - id: r7
+    type: mcq
+    prompt: 'You made `$shop` in one PowerShell window. In a new window, `$shop` prints nothing. Why?'
+    options:
+      - The JSON file was deleted
+      - Variables only last as long as the window they were made in. Run the $shop = ... line again
+      - $shop is a reserved name
+      - ConvertFrom-Json only works once
+    answer: 1
+    why: A PowerShell variable lives in that window's memory. The file is still there, so you just read it again.
+  - id: r8
+    type: mcq
+    prompt: Why do programs need settings files in a strict format, rather than plain sentences?
+    options:
+      - Formats make files smaller
+      - A program can't understand loose sentences. A format's exact rules let it find every name and value reliably
+      - Sentences aren't allowed in files
+      - It's faster to type
+    answer: 1
+    why: '"The port should be 3000, please" could be written a hundred ways. `"port": 3000` can only mean one thing.'
+  - id: r9
+    type: mcq
+    prompt: 'What does `ConvertFrom-Json` do?'
+    options:
+      - Checks the spelling in a file
+      - Turns JSON text into something PowerShell understands, so you can ask for single values
+      - Converts a file to YAML
+      - Deletes the JSON file
+    answer: 1
+    why: Before it, PowerShell only sees a line of text. After it, `$shop.owner.email` works.
+  - id: r10
+    type: mcq
+    prompt: 'In `{"owner": {"name": "Dina"}}`, what is the value of "owner"?'
+    options:
+      - '"Dina"'
+      - 'Another object, {"name": "Dina"}, nested inside the first'
+      - A list
+      - Nothing
+    answer: 1
+    why: That's nesting. To reach Dina you go into owner, then into name, written owner.name.
 cards:
   - id: json
     front: What is JSON?
@@ -140,10 +200,22 @@ cards:
     back: Double quotes only, commas between items, and no comma after the last item (no trailing comma). No comments allowed.
   - id: yaml
     front: What is YAML?
-    back: 'A settings format that uses indentation instead of braces, and `name: value` lines. Files end in .yml or .yaml. Spaces matter.'
+    back: 'A settings format that uses indentation instead of braces, and `name: value` lines. Files end in .yml or .yaml. Spaces matter, and tabs aren''t allowed.'
   - id: three-formats
     front: JSON, YAML or .env? How do you tell them apart?
     back: 'JSON has braces and double quotes. YAML has `name: value` lines and indentation. .env has `NAME=value` lines.'
+  - id: ps-json
+    front: How do you read one value out of a JSON file in PowerShell?
+    back: "`$shop = Get-Content shop.json -Raw | ConvertFrom-Json`, then dots and brackets: `$shop.owner.email`, `$shop.products[0]`."
+  - id: ps-var
+    front: What is a PowerShell variable?
+    back: "A name starting with $ that stores a value, set with =, like `$shop = ...`. It lasts until the window closes. A misspelled one is silently empty."
+  - id: list-index
+    front: In `["bread", "milk", "eggs"]`, what's at [0], [2] and [3]?
+    back: "[0] is bread, [2] is eggs. [3] doesn't exist, so you get nothing back, not an error. Lists count from 0."
+  - id: text-format
+    front: What is a text format?
+    back: Strict rules for laying out text so a program can read it reliably. JSON, YAML and .env are three formats. One wrong character can make a program reject the whole file.
 testOut:
   - id: t1
     type: mcq
@@ -168,29 +240,57 @@ docs:
     url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/JSON
   - title: "Microsoft: ConvertFrom-Json"
     url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertfrom-json
+  - title: "Microsoft: about Variables (PowerShell)"
+    url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_variables
 videos: []
 ---
 
 ## In this lesson
 
-- Why programs keep their settings in plain text files.
-- **JSON**: the most common format for settings and data on the planet. How to read it, write it, and spot what breaks it.
+- Why programs keep their settings in plain text files, in strict **formats**.
+- **JSON**: the most common format for settings and data on the planet. Its objects, lists and values, how they nest, and the rules that break it.
 - **YAML** and **.env**: two other formats you'll meet, and how to tell all three apart.
-- How to have PowerShell read a JSON file and pull out single values.
+- How to have PowerShell read a JSON file into a **variable**, and pull out single values with dots.
 
 This lesson matters for everything that follows. The next lesson is about `package.json`, a JSON file found in nearly every JavaScript project, and Stage 2 shows how websites send each other JSON constantly.
 
 ## Settings live in text files
 
-In the Bash lesson you met **config files**: files that hold a program's settings, like which port to listen on or what the shop is called.
+### The problem
 
-Most config files are **plain text**. You can open them in Notepad and read them. But a program can't read loose sentences like "the port should be 3000, please". It needs the settings written in a **format**: a strict set of rules for how the text is laid out, so a program can read it reliably.
+In the Bash lesson you met **config files**: files that hold a program's settings, like which port to listen on or what the shop is called. The program reads the file when it starts.
 
-There are several common formats. Each has its own rules, and the most common mistake is breaking a rule by one character.
+Most config files are **plain text**. You can open them in Notepad and read them. So why not just write the settings as sentences?
+
+```text
+The shop is called Corner Shop and it should use port 3000, please.
+```
+
+You understand that instantly. A program can't. Is the name "Corner Shop" or "Corner Shop and it should use port 3000"? Is "3000" a port, a price, or a year? The same sentence could be written a hundred ways, and a program would need to understand all of them.
+
+### Formats
+
+So settings are written in a **format**: a strict set of rules for how the text is laid out, so a program can read it reliably. Here's the same thing in JSON, the format this lesson is mostly about:
+
+```json
+{"name": "Corner Shop", "port": 3000}
+```
+
+There's only one way to read that. The name is exactly the text between the quotes. 3000 is clearly the value of "port".
+
+The price of that reliability is strictness. People can skip over a typo. Programs can't: break one rule by one character, and the program refuses the **whole file**. That's why you need to know the rules.
+
+There are several common formats. You'll meet three: JSON, YAML and .env.
+
+<details>
+<summary>Quick check: why can't a program just read settings written as normal sentences?</summary>
+
+Sentences can be written in endless ways, and the program can't be sure which word is the name, which is the value, and where each one ends. A format has one exact layout, so there's only one way to read it.
+</details>
 
 ## JSON
 
-**JSON** (said "jay-son", short for JavaScript Object Notation) is the most widely used format of all. It started in JavaScript, but now almost every language reads and writes it.
+**JSON** (said "jay-son", short for JavaScript Object Notation) is the most widely used format of all. It started in JavaScript, but now almost every language reads and writes it. JSON files end in `.json`.
 
 Here's a JSON file describing a shop:
 
@@ -207,7 +307,7 @@ Here's a JSON file describing a shop:
 }
 ```
 
-Let's take it apart.
+Let's take it apart, one piece at a time.
 
 ### Objects: named values in curly braces
 
@@ -220,32 +320,79 @@ The whole thing is wrapped in curly braces `{ }`. In JSON, curly braces hold an 
 - The **name** (also called a **key**) is always in double quotes.
 - Then a colon `:`.
 - Then the **value**.
-- Then a comma, if another named value follows.
+- Then a comma, if another named value follows. No comma after the last one.
 
-So `"port": 3000` means "the setting called port has the value 3000".
+So `"port": 3000` means "the setting called port has the value 3000". The shop file's outer object has five named values: name, open, port, products and owner.
+
+An object is like a form with labeled boxes. Each label appears once, and the order doesn't matter: `{"name": "Dina", "age": 34}` and `{"age": 34, "name": "Dina"}` mean the same.
+
+<details>
+<summary>Quick check: in `{"port": 3000, "debug": false}`, what are the keys and what are the values?</summary>
+
+The keys are `"port"` and `"debug"`. Their values are `3000` and `false`.
+</details>
 
 ### The kinds of values
+
+A value can be one of six kinds, and you can tell which by how it's written:
 
 | Kind | Looks like | Notes |
 | --- | --- | --- |
 | Text (a **string**) | `"Corner Shop"` | Always in **double** quotes |
 | Number | `3000`, `4.99`, `-2` | No quotes |
 | True or false | `true`, `false` | No quotes, all lower case |
-| Nothing | `null` | Means "no value" |
+| Nothing | `null` | Means "no value", deliberately empty |
 | List (an **array**) | `["bread", "milk"]` | Square brackets, items separated by commas |
 | Object | `{ "name": "Dina" }` | Curly braces, named values |
 
+The quotes matter. `3000` is a number. `"3000"` is a piece of text that happens to contain digits. To you they look the same. To a program they aren't: it can add 1 to a number, but not to text. A port written as `"3000"` can make a program fail with an error about the wrong type.
+
+<details>
+<summary>Quick check: what kind of value is each of these: `"true"`, `true`, `null`, `"null"`?</summary>
+
+`"true"` is text (it's in quotes). `true` is a true-or-false value. `null` means no value. `"null"` is text: the four letters n, u, l, l.
+</details>
+
 ### Lists: values in order, in square brackets
 
-`"products": ["bread", "milk", "eggs"]` is a **list**, called an **array** in JSON. Square brackets `[ ]` hold values in order, separated by commas.
+`"products": ["bread", "milk", "eggs"]` is a **list**, called an **array** in JSON. Square brackets `[ ]` hold values in order, separated by commas. Unlike an object's named values, order matters in a list, and the items have no names, only positions.
 
-Items in a list are numbered **starting from 0**, not 1. So `"bread"` is item 0, `"milk"` is item 1, and `"eggs"` is item 2. Nearly every programming language counts this way. It feels odd for a week, then normal forever.
+Items in a list are numbered **starting from 0**, not 1:
+
+| Position | Item |
+| --- | --- |
+| 0 | `"bread"` |
+| 1 | `"milk"` |
+| 2 | `"eggs"` |
+
+So a list of three items has positions 0, 1 and 2, and there's no position 3. Nearly every programming language counts this way. It feels odd for a week, then normal forever. You'll see in the task what happens when you ask for position 3.
+
+<details>
+<summary>Quick check: a list has 10 items. What's the position of the last one?</summary>
+
+9. Counting from 0, ten items are numbered 0 to 9.
+</details>
 
 ### Nesting: things inside things
 
-The value of `"owner"` is itself an object, with its own names and values. That's called **nesting**. Objects can hold lists, lists can hold objects, and it can go as deep as needed. Real JSON files are often nested several levels deep.
+The value of `"owner"` is itself an object, with its own names and values. That's called **nesting**: putting objects and lists inside other objects and lists.
 
-To describe where a value is, people often use dots: `owner.email` means "the email inside owner".
+Why do it? Because it groups things that belong together. Without nesting, you'd need `"ownerName"` and `"ownerEmail"` side by side with everything else. With it, everything about the owner sits in one place, and a second shop could have an owner with exactly the same keys.
+
+Nesting can go as deep as needed. Objects can hold lists, lists can hold objects. A list of owners might look like:
+
+```json
+{
+  "owners": [
+    { "name": "Dina", "email": "dina@example.com" },
+    { "name": "Sam", "email": "sam@example.com" }
+  ]
+}
+```
+
+A list (square brackets) of two objects (curly braces). Real JSON files are often nested several levels deep.
+
+To describe where a value is, people write the path to it with dots, and the position in brackets: `owner.email` means "the email inside owner", and `owners[1].name` means "the name inside owner number 1", which is Sam.
 
 <details>
 <summary>Quick check: in the shop JSON above, what's the value of `owner.name`? And what's item 2 of `products`?</summary>
@@ -268,7 +415,7 @@ These two mean exactly the same thing:
 }
 ```
 
-Programs ignore the spacing. People spread JSON out over many lines, with indentation, purely so humans can read it. In the task you'll write it on one line, because that's easier to copy into a terminal.
+Programs ignore the spacing between pieces. People spread JSON out over many lines, with indentation, purely so humans can see the nesting. In the task you'll write it on one line, because that's easier to copy into a terminal. (Spaces **inside** quotes do count: `"Corner Shop"` and `"CornerShop"` are different text.)
 
 ## The rules that break most often
 
@@ -283,7 +430,36 @@ JSON is strict. One wrong character and a program refuses to read the whole file
 | A comment | `"port": 3000 // main port` | JSON has no comments at all |
 | Capital True | `"open": True` | `"open": true` |
 
-When a program can't read a JSON file, the error usually says something like `Unexpected token` or `Invalid JSON`, and often gives a **position**: how many characters into the file it got before it gave up. The real mistake is usually just before that point.
+### What the error looks like
+
+Here's the real error Node gives for a settings file with a trailing comma on line 6, like the one in the second task:
+
+```text
+  "products": ["bread", "milk", "eggs",],
+                                       ^
+
+SyntaxError: Unexpected token ']', ..."", "eggs",],
+  "curr"... is not valid JSON
+```
+
+- The first two lines show the line it was reading, with a `^` under the exact spot it gave up.
+- `SyntaxError` means "this text breaks the format's rules". (Syntax is the word for a language's grammar.)
+- `Unexpected token ']'` means "I didn't expect a `]` here". After a comma, it expected another item.
+- The quoted bit, `"eggs",],`, is the text around the problem.
+
+Other programs word it differently, `Invalid JSON`, `Unexpected token`, or an error with a **position**, how many characters into the file it got before it gave up. The real mistake is usually just before that point.
+
+And here's PowerShell's version, from the last step of the task:
+
+```text
+ConvertFrom-Json : Invalid array passed in, extra trailing ','. (32): { "products": ["bread", "milk",] }
+```
+
+"Invalid array" (the list), "extra trailing ','" (the comma), and the text it was reading. The `(32)` is the position: 32 characters in.
+
+<Callout title="PowerShell is a little forgiving">
+The PowerShell built into Windows accepts a few things strict JSON doesn't, such as single quotes. Don't rely on that: Node, Python and most other programs reject them. Write proper JSON and it works everywhere.
+</Callout>
 
 <details>
 <summary>Quick check: what's wrong with `{"port": 3000, "debug": false,}`?</summary>
@@ -293,7 +469,9 @@ There's a comma after the last item, `false`, just before the closing brace. Tha
 
 ## YAML
 
-**YAML** is another settings format. Files end in `.yml` or `.yaml`. It's designed to be easy for people to read, so it drops most of the punctuation:
+### What it is
+
+**YAML** is another settings format. Files end in `.yml` or `.yaml`. It's designed to be easy for people to read and write by hand, so it drops most of the punctuation:
 
 ```yaml
 name: Corner Shop
@@ -308,16 +486,56 @@ owner:
   email: dina@example.com
 ```
 
-That's exactly the same information as the JSON example.
+That's exactly the same information as the JSON example. Compare them piece by piece:
 
-- Each setting is `name: value` on its own line.
-- **Indentation**, the spaces at the start of a line, shows what's inside what. `name: Dina` is indented under `owner:`, so it belongs to the owner.
+| JSON | YAML |
+| --- | --- |
+| `"port": 3000,` | `port: 3000` |
+| `"products": ["bread", "milk", "eggs"]` | `products:` then one `- item` per line |
+| `"owner": { "name": "Dina", ... }` | `owner:` then its settings **indented** underneath |
+| No comments | Comments allowed, starting with `#` |
+
+- Each setting is `name: value` on its own line. No quotes needed around plain text.
+- **Indentation**, the spaces at the start of a line, does the job of JSON's braces: it shows what's inside what. `name: Dina` is indented under `owner:`, so it belongs to the owner.
 - A dash `-` starts a list item.
-- Comments are allowed, starting with `#`.
-
-The catch: because indentation carries meaning, the number of spaces matters. One extra space can move a setting into the wrong place. And YAML must use spaces, never the Tab key.
 
 YAML is popular for files that set up servers and automated jobs, including the one that publishes Groundwork's lessons. Groundwork's course outline, `curriculum.yaml`, is YAML too.
+
+### What breaks it
+
+Because indentation carries the meaning, the number of spaces matters. Here's what a real YAML reader does with three versions of the owner:
+
+```yaml
+owner:
+  name: Dina
+  email: dina@example.com
+```
+
+Correct. Read as: owner, containing a name and an email.
+
+```yaml
+owner:
+  name: Dina
+ email: dina@example.com
+```
+
+One space short on the last line. The reader refuses it: `All mapping items must start at the same column at line 3, column 1`. At least you get an error.
+
+```yaml
+owner:
+name: Dina
+email: dina@example.com
+```
+
+No indentation at all. This one is worse: **no error**. The reader decides owner is empty, and name and email are settings of the shop itself. The file "works", but the program gets the wrong settings.
+
+And YAML must use spaces, never the Tab key. A tab gets `Tabs are not allowed as indentation`. Most code editors type spaces when you press Tab in a `.yml` file, for exactly this reason.
+
+<details>
+<summary>Quick check: in the correct YAML above, how does the reader know `email` belongs to `owner`?</summary>
+
+It's indented under `owner:`, by the same number of spaces as `name`. Indentation is how YAML shows nesting.
+</details>
 
 ## .env files, again
 
@@ -329,7 +547,7 @@ SHOP_NAME=Corner Shop
 PAYMENT_API_KEY=sk_test_abc123
 ```
 
-One `NAME=value` per line. No nesting, no lists. They're only used for environment variables, and they usually hold secrets, so they're never shared.
+One `NAME=value` per line. No nesting, no lists. They're only used for environment variables, they're loaded by a tool such as `node --env-file=.env`, and they usually hold secrets, so they're never shared.
 
 ## Telling them apart
 
@@ -339,29 +557,130 @@ One `NAME=value` per line. No nesting, no lists. They're only used for environme
 | `name: value` lines, indentation, dashes for lists | YAML (`.yml`, `.yaml`) |
 | `NAME=value` lines, names in capitals | .env |
 
+Why have three? Each suits a job. JSON is easy for programs to write and read, so programs use it to store and exchange data. YAML is easy for people to edit by hand, so it's used for long settings files. `.env` is the simplest possible way to list environment variables.
+
 ## Reading JSON from PowerShell
 
-In the task, you'll have PowerShell read a JSON file. Three new pieces:
+In the task, you'll have PowerShell read a JSON file and pull single values out of it. That takes three new pieces.
 
-**`ConvertFrom-Json`** takes JSON text and turns it into something PowerShell understands, so you can ask for single values instead of seeing a wall of text.
+### Variables in PowerShell
 
-**PowerShell variables.** In the Bash lesson you saw that a **variable** is a name that stores a value. PowerShell variables start with `$`, and you set one with `=`:
+#### The problem
+
+Reading and converting a file takes a whole command. If you need five values from it, you don't want to read and convert the file five times. You want to do it once, keep the result, and ask it questions.
+
+#### How they work
+
+In the Bash lesson you saw that a **variable** is a name that stores a value. PowerShell variables work the same way. Their names start with `$`, and you set one with `=`:
+
+```powershell
+$city = "Lisbon"
+$city            # prints: Lisbon
+```
+
+The first line stores the text "Lisbon" under the name `$city`, and prints nothing. The second line just names the variable, and PowerShell prints what's in it. (Unlike Bash, spaces around the `=` are fine in PowerShell.)
+
+Three things to know:
+
+- **It lasts as long as the window.** Close PowerShell and `$city` is gone. That's why the task says to stay in one window.
+- **A misspelled name is silently empty.** `$ctiy` prints nothing, with no error, just like a misspelled Bash variable.
+- **`$env:` is a special case.** `$env:PATH` from the last lesson is an environment variable, shared with programs you start. `$city` is an ordinary one, private to this window.
+
+<details>
+<summary>Quick check: you set `$shop` in one window, then open a second window and type `$shop`. What do you get?</summary>
+
+Nothing. Variables live in the window they were made in. In the new window, run the line that sets `$shop` again.
+</details>
+
+### ConvertFrom-Json
+
+`Get-Content shop.json` gives PowerShell the file as **text**: one long line of characters. PowerShell has no idea that `"owner"` is a name or that `"Dina"` belongs to it.
+
+**`ConvertFrom-Json`** reads JSON text and turns it into an **object** PowerShell understands, with real names and values you can ask for. In the task:
 
 ```powershell
 $shop = Get-Content shop.json -Raw | ConvertFrom-Json
 ```
 
-That reads the file, converts it from JSON, and stores the result under the name `$shop`. (`$env:PATH` from the last lesson is a special kind of variable. `$shop` is an ordinary one that you made.)
+| Part | Meaning |
+| --- | --- |
+| `Get-Content shop.json` | Read the file. |
+| `-Raw` | As one piece of text, rather than line by line. ConvertFrom-Json needs the whole thing at once. |
+| `\| ConvertFrom-Json` | Turn that JSON text into a PowerShell object. |
+| `$shop = ...` | Store the result under the name `$shop`. |
 
-**Dots and square brackets** reach inside, just like the dotted descriptions above:
+```text
+file  →  Get-Content -Raw  →  JSON text  →  ConvertFrom-Json  →  object in $shop
+```
+
+Then typing `$shop` shows it, laid out by PowerShell:
+
+```text
+name     : Corner Shop
+open     : True
+port     : 3000
+products : {bread, milk, eggs}
+owner    : @{name=Dina; email=dina@example.com}
+```
+
+Each line is one named value. PowerShell writes the list in curly braces and the nested object as `@{...}`, its own shorthand. Don't worry about those: the dots below get you inside.
+
+Going the other way, **`ConvertTo-Json`** turns an object back into JSON text. In the task you'll use it to save a changed copy. PowerShell lays it out with very wide indentation, but it's valid JSON:
+
+```text
+{
+    "name":  "Corner Shop",
+    "open":  true,
+    "port":  8080,
+    "products":  [
+                     "bread",
+                     "milk",
+                     "eggs"
+                 ],
+    "owner":  {
+                  "name":  "Dina",
+                  "email":  "dina@example.com"
+              }
+}
+```
+
+<details>
+<summary>Quick check: what's the difference between `Get-Content shop.json` and `$shop` after ConvertFrom-Json?</summary>
+
+The first is just text: you can read it, but PowerShell can't pick values out of it. The second is an object: PowerShell knows the names and values, so `$shop.port` works.
+</details>
+
+### Reaching inside with dots and brackets
+
+Once the JSON is in a variable, you reach inside it with the same dotted paths from earlier:
 
 ```powershell
 $shop.name            # Corner Shop
 $shop.owner.email     # dina@example.com
 $shop.products[0]     # bread
+$shop.products[2]     # eggs
 ```
 
-Python and JavaScript, which you'll learn later, read JSON in almost exactly the same way. Once you can find your way around a JSON file, you can find your way around most data.
+- A **dot** steps into a named value: `.owner` goes into owner, then `.email` goes into email.
+- **Square brackets** pick a position in a list: `[0]` is the first item.
+- You can change a value the same way: `$shop.port = 8080`.
+
+Ask for something that isn't there, and you get **nothing**: no value, and no error.
+
+```powershell
+$shop.products[3]     # (nothing: there are only three products, 0 to 2)
+$shop.ownr.email      # (nothing: "ownr" is a typo)
+```
+
+That silence is the trap. If a value comes back empty, don't assume the file is empty. Check the spelling of each name, and remember lists count from 0. You'll see both in the task.
+
+Python and JavaScript, which you'll learn later, reach into JSON in almost exactly the same way. Once you can find your way around a JSON file, you can find your way around most data.
+
+<details>
+<summary>Quick check: `$shop.Owner.Email` (capital letters) prints the email anyway. `$shop.owner.emial` prints nothing. Why the difference?</summary>
+
+PowerShell ignores capital letters in names, so Owner and owner are the same. But `emial` is a different word, a typo, and a name that doesn't exist gives nothing.
+</details>
 
 <ConsultantNote>
 A large share of "the app suddenly won't start" calls come down to a settings file someone edited by hand. Knowing the JSON and YAML rules lets you find a missing comma in seconds, instead of reinstalling things that were never broken.
@@ -376,9 +695,13 @@ A large share of "the app suddenly won't start" calls come down to a settings fi
 | **Object** | Named values in curly braces `{ }` |
 | **Key** | The name in a name-and-value pair, like `"port"` |
 | **String** | A piece of text. In JSON, always in double quotes. |
+| **null** | JSON's value for "nothing here" |
 | **Array (list)** | Values in order, in square brackets `[ ]`, counted from 0 |
 | **Nesting** | Objects and lists inside other objects and lists |
 | **Trailing comma** | A comma after the last item. Not allowed in JSON. |
+| **SyntaxError** | An error saying text breaks a format's or language's rules |
 | **YAML** | A settings format that uses `name: value` lines and indentation |
-| **`ConvertFrom-Json`** | Turns JSON text into something PowerShell can work with |
-| **`$name = ...`** | Creates a PowerShell variable |
+| **Variable** | A name that stores a value. In PowerShell, `$name = ...`, lasting until the window closes. |
+| **`ConvertFrom-Json`** | Turns JSON text into an object PowerShell can work with |
+| **`ConvertTo-Json`** | Turns an object back into JSON text |
+| **Dots and brackets** | `$shop.owner.email`, `$shop.products[0]`: reaching a value inside another |

@@ -3,22 +3,25 @@ id: http
 title: "HTTP: how browsers and servers talk"
 order: 4
 topic: networks-and-the-web
-minutes: 50
-summary: What requests and responses actually look like, what status codes mean, and how to read them.
+minutes: 85
+summary: What requests and responses actually look like, line by line. Methods, paths, headers, status codes, bodies and Content-Type, why HTTP has no memory, and how cookies keep you logged in anyway.
 connectivity: offline
 prerequisites:
   - id: dns
     need: essential
     why: Finding the address comes before sending the request.
+  - id: the-trip
+    need: essential
+    why: First shows a request and response with curl -v and -i, which this lesson reads line by line.
   - id: python-lists-loops
     need: essential
     why: The Python task picks an item out of a list by position.
   - id: python-decisions
     need: helpful
     why: The Python task returns True or False from a comparison.
-revision: 2
+revision: 3
 teaches: [http, http-method, url-path, http-header, status-code, response-body, status-families, content-type, stateless, cookie, str-split]
-uses: [http-intro, request-response, request-trip, browser, server-program, json, curl, network-tab, function, return-statement, list-index, type-conversion, comparison-operators, bool-type, run-and-check, tutor-not-ghostwriter]
+uses: [curl-verbose, http-intro, request-response, request-trip, five-stages, curl-output-file, pipe, browser, server-program, json, curl, network-tab, terminal, powershell, practice-folder, port, localhost, function, return-statement, list-index, type-conversion, comparison-operators, bool-type, run-and-check, tutor-not-ghostwriter]
 predict:
   id: p1
   type: mcq
@@ -39,6 +42,46 @@ tasks:
       This sends real requests to a practice API on your computer. Use the quick buttons or type your own, and read each response. The lab server is watching for four specific results.
 
       The goal isn't just to click. Before each Send, predict the status code.
+  - id: http-by-hand
+    type: terminal
+    title: HTTP by hand, with curl
+    instructions: |
+      You'll use: curl with `-i`, `-s` and `-o` (from *The trip a web request takes*). New in this task: `-v`, `-X`, `-H`, `-d`, `-c` and `-b`, each explained in the step that uses it and in the Learn section.
+
+      The lab above sent requests for you. Here you'll send them yourself, change one part at a time, and watch what changes in the answer.
+    steps:
+      - text: Open PowerShell and move into your practice folder.
+        command: cd $HOME\Groundwork-Practice
+      - text: "See the whole conversation. `-v` (verbose) shows the request curl sends, on lines starting `>`, and the response's status line and headers, on lines starting `<`. Find the method, the path, `200 OK`, and `content-type: application/json`. The body is the last line. (Because it doesn't end with a new line, PowerShell's prompt appears right after it.)"
+        command: curl.exe -v http://localhost:4314/orders/102
+      - text: "Save that response, with its status and headers, to a file."
+        command: curl.exe -s -i -o order-102.txt http://localhost:4314/orders/102; Get-Content order-102.txt
+      - text: "Same path, different method. `-X DELETE` makes curl send DELETE instead of GET. Deleting needs an API key, which you didn't send, so you get `401 Unauthorized`: \"I don't know who you are\"."
+        command: curl.exe -i -X DELETE http://localhost:4314/orders/102
+      - text: "Now send the key, in a header. `-H` adds a header to the request. This time the server knows who you are, but order 102 is read-only, so you get `403 Forbidden`: \"I know who you are, and you're still not allowed\"."
+        command: 'curl.exe -i -X DELETE -H "X-API-Key: practice-key" http://localhost:4314/orders/102'
+      - text: "A server-side problem. The practice API can answer with any status code you ask for. Here's a 503. Notice the extra `retry-after: 5` header: \"try again in 5 seconds\"."
+        command: curl.exe -i http://localhost:4314/status/503
+      - text: "Three kinds of content. Compare the `content-type` line in each: plain text, JSON, and an HTML page. (`-s` hides the progress table, and `Select-Object -First 3` shows only the first 3 lines.)"
+        command: curl.exe -s -i http://localhost:4314/hello | Select-Object -First 3; curl.exe -s -i http://localhost:4314/orders/102 | Select-Object -First 3; curl.exe -s -i http://localhost:4311/ | Select-Object -First 3
+      - text: "Stateless, part 1. Ask the API who you are. It has no idea: `401`, \"Not logged in\". Saved to a file, so you can compare later."
+        command: curl.exe -s -o me-before.txt http://localhost:4314/me; Get-Content me-before.txt
+      - text: "Log in. `-d` sends data in the request's body, and makes it a POST. `-c cookies.txt` tells curl to save any cookies the server sets into `cookies.txt`, the way a browser would remember them. Find the `set-cookie:` header in the response."
+        command: curl.exe -i -c cookies.txt -d "username=ada&password=practice-password" http://localhost:4314/login
+      - text: "Stateless, part 2. Ask again, without the cookie. Still `401`. You just logged in, but this request stands alone, and nothing in it says who you are."
+        command: curl.exe http://localhost:4314/me
+      - text: "Now ask again, sending the cookie. `-b cookies.txt` tells curl to send the cookies it saved, the way a browser sends them with every request. This time the server knows you."
+        command: curl.exe -s -b cookies.txt -o me-after.txt http://localhost:4314/me; Get-Content me-after.txt
+    checks:
+      - path: order-102.txt
+        contains: application/json
+        hint: This is created by the `curl.exe -s -i -o order-102.txt ...` step. If the file is missing, run the same command without `-s` to see the error.
+      - path: me-before.txt
+        contains: Not logged in
+        hint: This is created by the first `/me` step, before logging in.
+      - path: me-after.txt
+        contains: Hello ada
+        hint: Run the login step first (it creates cookies.txt), then the `-b cookies.txt` step. If it still says "Not logged in", check that cookies.txt exists in your practice folder.
   - id: parse-status
     type: python
     title: Read a status line with Python
@@ -119,6 +162,48 @@ recall:
       - "401: server broken. 403: page missing."
     answer: 1
     why: Despite the name "Unauthorized", 401 really means you aren't authenticated. 403 means you are, but you lack permission.
+  - id: r5
+    type: mcq
+    prompt: 'In `http://localhost:4314/orders/102`, which part is the path?'
+    options: ["http://", "localhost:4314", "/orders/102", "102 only"]
+    answer: 2
+    why: The path is everything after the name and port. It says which thing on that server you want.
+  - id: r6
+    type: mcq
+    prompt: 'A response''s headers say `Content-Type: application/json`. What does that tell you?'
+    options:
+      - The request was successful
+      - The body is JSON, so a program should read it as JSON
+      - The page is encrypted
+      - The server is written in JavaScript
+    answer: 1
+    why: Content-Type describes the body, so whoever receives it knows how to read it. text/html is a web page, text/plain is plain text.
+  - id: r7
+    type: mcq
+    prompt: Where is the actual content of a response, like the JSON or the HTML?
+    options: [In the status line, In the headers, In the body, after the blank line, In the URL]
+    answer: 2
+    why: Status line, then headers, then a blank line, then the body.
+  - id: r8
+    type: self
+    prompt: 'You logged in to a site, then sent another request with curl but without `-b cookies.txt`, and got "Not logged in". Explain why, using the word stateless.'
+    modelAnswer: HTTP is stateless. Each request stands alone, and the server doesn't remember that this same person logged in a moment ago. The only way it knows who you are is the session cookie sent with each request. Without -b, curl didn't send it, so to the server it was a stranger.
+  - id: r9
+    type: mcq
+    prompt: 'What does `"HTTP/1.1 200 OK".split()` give you?'
+    options:
+      - '"HTTP/1.1200OK"'
+      - "['HTTP/1.1', '200', 'OK']"
+      - The number 200
+      - "['H', 'T', 'T', 'P']"
+    answer: 1
+    why: .split() breaks text into a list of pieces wherever there are spaces. The pieces are still text, so '200' needs int() to become a number.
+  - id: r10
+    type: mcq
+    prompt: What does a server send to make the browser store a cookie?
+    options: [A Set-Cookie header in its response, A cookie file attachment, A 301 status, Nothing, the browser makes them up]
+    answer: 0
+    why: The response's Set-Cookie header asks the browser to store it. The browser then sends it back in a Cookie header on every request to that site.
 cards:
   - id: families
     front: What do the 2xx, 3xx, 4xx and 5xx status code families mean?
@@ -132,6 +217,21 @@ cards:
   - id: 401-403
     front: 401 or 403, which is which?
     back: "401: not logged in, or no valid credentials. 403: you're known, but not allowed."
+  - id: path
+    front: What is the path in a web address?
+    back: The part after the name and port, like `/orders/102`. It says which thing on the server you want. A wrong path usually gets a 404.
+  - id: content-type
+    front: What does the Content-Type header say?
+    back: What kind of content the body is, like `text/html` (a web page), `application/json` (JSON data) or `text/plain` (plain text).
+  - id: stateless-cookie
+    front: HTTP is stateless. So how does a site keep you logged in?
+    back: When you log in, the response's Set-Cookie header gives your browser a cookie. The browser sends it back in a Cookie header with every request to that site, and the server recognizes it.
+  - id: split
+    front: What does `.split()` do in Python?
+    back: 'Breaks text into a list of pieces wherever there are spaces. `"HTTP/1.1 404 Not Found".split()` gives `[''HTTP/1.1'', ''404'', ''Not'', ''Found'']`.'
+  - id: curl-http
+    front: What do curl's `-v`, `-X`, `-H` and `-d` do?
+    back: '`-v` shows the whole conversation. `-X DELETE` picks the method. `-H "Name: value"` adds a header. `-d "data"` sends data in the body, as a POST.'
 testOut:
   - id: t1
     type: mcq
@@ -148,6 +248,10 @@ testOut:
 docs:
   - title: "MDN: An overview of HTTP"
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview
+  - title: "MDN: HTTP messages"
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Messages
+  - title: "MDN: Using HTTP cookies"
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies
   - title: "MDN: HTTP response status codes"
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status
 videos: []
@@ -155,65 +259,232 @@ videos: []
 
 ## In this lesson
 
-- What an HTTP request and response actually look like. (They're just text.)
+- What an HTTP request and response actually look like, line by line. (They're just text.)
 - **Methods**: what a request wants to do.
-- **Status codes**: how it went, and which side to blame when it didn't.
+- **Paths**: which thing it's about.
 - **Headers**: the extra information that travels with every request and response.
-- Why HTTP has no memory, and how websites keep you logged in anyway.
+- **Status codes**, their four families, and which side to blame when something goes wrong.
+- **Bodies** and **Content-Type**: the content itself, and what kind it is.
+- Why HTTP has no memory (it's **stateless**), and how **cookies** keep you logged in anyway.
+- Python's **`.split()`**, for the Python task.
+- Three tasks: earn four status codes in the lab, send requests by hand with curl, and read a status line with Python.
 
-## A very polite text conversation
+## Why learn the raw messages?
 
-**HTTP** (HyperText Transfer Protocol) is the language browsers and servers speak. A **protocol** is just an agreed set of rules for a conversation. Here's a real HTTP request, exactly as it travels:
+In *The trip a web request takes*, stages 3 to 5 were "ask", "work" and "answer", and you saw a request and a response with curl. You already know the headline: HTTP is the language browsers and servers speak, and its messages are short pieces of text.
+
+This lesson takes those messages apart. That matters because almost everything in the rest of this course is built on them. APIs are HTTP requests. Logging in is HTTP plus cookies. CORS, in lesson 7, is HTTP headers. When something breaks, the clue is nearly always somewhere in one of these few lines. Once you can read them, the Network tab and curl stop being walls of text.
+
+**HTTP** stands for HyperText Transfer Protocol. A **protocol** is an agreed set of rules for a conversation, and HTTP's rules are simple: the client (your browser, or curl) sends a request, and the server sends back exactly one response. Then that exchange is over.
+
+## A whole conversation, line by line
+
+Here's a real request and response, from the task's `curl.exe -v http://localhost:4314/orders/102`. With `-v` (verbose), curl shows what it sent on lines starting `>`, and what it received on lines starting `<`. Lines starting `*` are curl's own notes, which you met in lesson 2, so they're left out here:
 
 ```text
-GET /orders/102 HTTP/1.1
-Host: localhost:4314
-Accept: application/json
+> GET /orders/102 HTTP/1.1
+> Host: localhost:4314
+> User-Agent: curl/8.22.0
+> Accept: */*
+>
+< HTTP/1.1 200 OK
+< content-type: application/json
+< x-lab: groundwork-practice-api
+< content-length: 80
+< Date: Sun, 22 Nov 2026 23:08:05 GMT
+< Connection: keep-alive
+< Keep-Alive: timeout=5
+<
+{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"}
 ```
 
-- `GET` is the **method**: what you want to do. GET means "please send me…".
-- `/orders/102` is the **path**: which thing you want. It's the part of a web address after the name and port.
-- `HTTP/1.1` is the version of the rules being used.
-- The lines after that are **headers**: extra information about the request, each one a name, a colon, and a value. `Host` says which site it's for. `Accept` says "I'd like JSON back, please".
+Both messages have the same shape:
 
-And the response:
+| Part | In the request | In the response |
+| --- | --- | --- |
+| **First line** | The **request line**: method, path, version. `GET /orders/102 HTTP/1.1` | The **status line**: version, status code, phrase. `HTTP/1.1 200 OK` |
+| **Headers** | One per line, `Name: value`. `Host`, `User-Agent`, `Accept` | Same layout. `content-type`, `content-length`, `Date` and more |
+| **Blank line** | Marks the end of the headers | Same |
+| **Body** | Empty here. A GET usually sends no body | The content: here, one order as JSON |
 
-```text
-HTTP/1.1 200 OK
-Content-Type: application/json
+That's all of HTTP's layout. Every page you've ever loaded was a conversation like this, often a hundred times over. The rest of this lesson takes each part in turn.
 
-{ "id": 102, "customer": "Grace", "item": "Monitor" }
-```
+<details>
+<summary>Quick check: in curl's `-v` output, which lines did your computer send, and which did the server send?</summary>
 
-- `200 OK` is the **status**: a number and a short phrase saying how it went.
-- Then come the response's headers. `Content-Type` says what kind of content follows: here, JSON.
-- Then a blank line, and the **body**: the actual content. For a web page, the body is HTML. For an API, it's usually JSON.
-
-That's really all HTTP is: text in a fixed layout. Every page you've ever loaded was a conversation like this.
+Lines starting `>` went out: your request. Lines starting `<` came back: the response's status line and headers. The body is printed on its own after them.
+</details>
 
 ## Methods: what do you want to do?
 
-| Method | Meaning | Example |
-| --- | --- | --- |
-| GET | Read something | See order 102 |
-| POST | Create something, or send data | Place a new order |
-| PUT | Replace or update something | Change an order |
-| DELETE | Remove something | Cancel an order |
+### The problem
 
-Typing an address in your browser always sends a GET. Submitting a form usually sends a POST.
+The same thing can be the subject of different actions. Order 102 can be looked at, changed or cancelled. The path says **which thing**. Something else has to say **what to do with it**.
+
+That's the **method**, the first word of the request line. There are a handful, and four matter most:
+
+| Method | Meaning | Example on `/orders/102` |
+| --- | --- | --- |
+| **GET** | Read something. Don't change anything | Show me order 102 |
+| **POST** | Create something new, or send data to be processed | (On `/orders`) place a new order. Also: log in |
+| **PUT** | Replace or update something | Change order 102 |
+| **DELETE** | Remove something | Cancel order 102 |
+
+You've been sending GET all along. **Typing an address into a browser always sends a GET**, and so does curl unless you tell it otherwise. Submitting a form, like a login form, usually sends a POST.
+
+### Seeing it
+
+In the task, you'll send the same path with a different method. curl's **`-X`** option picks the method:
+
+```powershell
+curl.exe -i -X DELETE http://localhost:4314/orders/102
+```
+
+```text
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+...
+
+{"error":"Missing or wrong API key. Send the header X-API-Key: practice-key"}
+```
+
+Same path as the GET that worked a moment ago, but a different answer. Reading is open to anyone. Deleting needs proof of who you are. The server decides what's allowed **per method**.
+
+<details>
+<summary>Quick check: you paste `http://localhost:4314/orders/102` into a browser's address bar. Can that delete the order?</summary>
+
+No. The address bar always sends GET, which only reads. Deleting needs a DELETE request, which a program (or curl with `-X DELETE`) has to send on purpose.
+</details>
+
+## Paths: which thing?
+
+The **path** is the part of a web address after the name and port. It says which thing on that server you mean. Take one address apart:
+
+| Part | What it is |
+| --- | --- |
+| `http://` | The **scheme**: which protocol to use. `https://` for the encrypted kind. |
+| `localhost` | The host: which computer (looked up with DNS, lesson 3). |
+| `:4314` | The port: which program on it (lesson 2). |
+| `/orders/102` | The **path**: which thing that program should give you. |
+
+Only the path, not the host or port, appears in the request line: `GET /orders/102 HTTP/1.1`. The host travels in the `Host` header instead, and the port was used to make the connection.
+
+Paths often read like folders: `/orders` is all the orders, and `/orders/102` is one of them. That's a convention, not a rule. The server program decides what every path means.
+
+Sometimes a path is followed by a `?` and extra settings, like `/orders?customer=ada`. That part is the **query**. The practice API reads it as "only Ada's orders". You'll meet queries properly with APIs, in lesson 6.
+
+A path the server doesn't recognize gets `404 Not Found`, as you saw with `/nope` in lesson 1. If you get a 404, check the path for typos first, including capital letters: servers often treat `/Orders` and `/orders` as different paths.
+
+<details>
+<summary>Quick check: what's the path in `https://shop.example/products/lamp?color=red`?</summary>
+
+`/products/lamp`. Everything after the name (and port, if there is one), up to the `?`. The `?color=red` part is the query.
+</details>
+
+## Headers: everything else
+
+### The problem
+
+The request line says what you want. But there's always more to say. Which site is this for, since one server computer can host many? What kind of answer can you read? Who are you? And on the way back: what kind of content is this, how long is it, may it be saved?
+
+**Headers** carry all of that. Each one is a line of the form `Name: value`. A request can have a few, a response often has a dozen, and anyone can invent new ones.
+
+### The ones you've seen
+
+In the request:
+
+| Header | What it says |
+| --- | --- |
+| `Host: localhost:4314` | Which site the request is for. Required. |
+| `User-Agent: curl/8.22.0` | Which program is asking. A browser puts a long description of itself here. |
+| `Accept: */*` | Which kinds of content it can take. `*/*` means anything. |
+
+In the response:
+
+| Header | What it says |
+| --- | --- |
+| `content-type: application/json` | What kind of content the body is. Its own section below. |
+| `content-length: 80` | How long the body is: 80 bytes (here, 80 characters). |
+| `Date` | When the response was made. |
+| `Connection: keep-alive` | The connection can be reused for the next request, instead of making a new one. |
+| `x-lab: groundwork-practice-api` | A made-up header the practice API adds. Names starting `x-` are often made-up ones like this. |
+
+Header names don't care about capitals: `content-type` and `Content-Type` are the same header. You'll see both in the task, from different servers.
+
+### Sending your own
+
+curl's **`-H`** option adds a header to the request. The practice API wants an API key, a kind of password for programs, sent in a header called `X-API-Key`:
+
+```powershell
+curl.exe -i -X DELETE -H "X-API-Key: practice-key" http://localhost:4314/orders/102
+```
+
+```text
+HTTP/1.1 403 Forbidden
+...
+
+{"error":"Orders 101 to 103 are read-only in the practice API, so other lessons keep working. Create your own order with POST /orders, then change that one."}
+```
+
+One extra header, and the answer changed from 401 to 403. The next section explains the difference. In the lab, the checkbox "Send the header X-API-Key: practice-key" does the same thing.
+
+<details>
+<summary>Quick check: a request has no `X-API-Key` header, and the server answers 401. Where would you add the key?</summary>
+
+In a header on the request: `X-API-Key: practice-key`. With curl, that's `-H "X-API-Key: practice-key"`. Not in the path, and not in the body.
+</details>
 
 ## Status codes: how did it go?
 
-The first digit tells you who to look at:
+The response's first line is the **status line**: `HTTP/1.1 200 OK`. It has three parts: the HTTP version, the **status code** (`200`), and a short phrase (`OK`).
 
-| Family | Meaning | Common examples |
+The number is the part that matters. Programs check the number. The phrase is only for humans reading it, and some servers word it differently, or leave it out.
+
+Every request gets exactly one status code, and it's the quickest way to tell what happened. These are the ones you've now seen for real:
+
+| Code | Phrase | What it meant |
 | --- | --- | --- |
-| **2xx** | It worked | `200 OK`, `201 Created` |
-| **3xx** | Go somewhere else | `301 Moved Permanently`, `302 Found` |
-| **4xx** | **Your request** has a problem | `400 Bad Request`, `401 Unauthorized` (not logged in), `403 Forbidden` (logged in, but not allowed), `404 Not Found`, `429 Too Many Requests` |
-| **5xx** | **The server** has a problem | `500 Internal Server Error`, `502 Bad Gateway`, `503 Service Unavailable` |
+| `200` | OK | It worked. Here's the order. |
+| `401` | Unauthorized | "I don't know who you are." No API key, or no login. |
+| `403` | Forbidden | "I know who you are, and you still can't do this." |
+| `404` | Not Found | Nothing at that path. |
+| `503` | Service Unavailable | The server can't handle it right now. |
 
-So a 4xx means look at what was sent: a wrong address, a missing login, bad data. A 5xx means look at the server: a crash, an overload, a broken connection to something behind it.
+401 and 403 confuse everyone, because "Unauthorized" sounds like "not allowed". It really means "not identified". 403 is the "not allowed" one. You'll see the difference for real in the task: 401 without the key, 403 with it.
+
+## Status code families: who to blame
+
+There are dozens of status codes, but you don't need to memorize them. The **first digit** tells you which family a code is in, and the family tells you where to look:
+
+| Family | Meaning | Look at | Common examples |
+| --- | --- | --- | --- |
+| **2xx** | It worked | Nothing to fix | `200 OK`, `201 Created`, `204 No Content` |
+| **3xx** | Go somewhere else | Where it's sending you | `301 Moved Permanently`, `302 Found`, `304 Not Modified` |
+| **4xx** | **Your request** has a problem | What was sent: the address, the login, the data | `400 Bad Request`, `401`, `403`, `404`, `429 Too Many Requests` |
+| **5xx** | **The server** has a problem | The server: its code, its database, its load | `500 Internal Server Error`, `502 Bad Gateway`, `503 Service Unavailable` |
+
+A 3xx comes with a header saying where to go instead. Here's a real one, from asking for `http://github.com` with `curl.exe -I`, which asks for the status and headers only:
+
+```text
+HTTP/1.1 301 Moved Permanently
+Content-Length: 0
+Location: https://github.com/
+```
+
+"This has moved permanently. Go to the `https://` address instead." A browser follows the `Location` header automatically, so you never notice. curl doesn't, unless you add `-L`.
+
+And a 5xx, from the task:
+
+```text
+HTTP/1.1 503 Service Unavailable
+content-type: application/json
+retry-after: 5
+...
+
+{"error":{"code":503,"message":"The server is overloaded or down for maintenance. Try again later."}}
+```
+
+The `retry-after: 5` header says "try again in 5 seconds". Your request was fine. Sending the same one later may well work. That's the difference that matters most: a **4xx** won't fix itself, because the request needs changing. A **5xx** might, because the problem is on the server's side.
 
 <details>
 <summary>Quick check: a user gets 403 Forbidden on an admin page. Are they logged in?</summary>
@@ -221,28 +492,219 @@ So a 4xx means look at what was sent: a wrong address, a missing login, bad data
 Yes, probably. 401 means "not logged in". 403 means "we know who you are, but you're not allowed in here".
 </details>
 
-## Splitting a status line in Python
+<details>
+<summary>Quick check: your app gets a 400 from an API. Should it just send the same request again?</summary>
 
-The Python task asks you to pull the number out of a status line like `"HTTP/1.1 404 Not Found"`. One new tool does most of the work: **`.split()`**, which breaks text into a list of words, wherever there are spaces:
+No. 4xx means the request itself has a problem, so sending the identical request will get the identical answer. Read the error in the body, and change the request. A 5xx, especially a 503, is the kind worth retrying.
+</details>
 
-```python
-"HTTP/1.1 404 Not Found".split()
-# ["HTTP/1.1", "404", "Not", "Found"]
-#      0         1      2       3
+## The body: the content itself
+
+After the headers and the blank line comes the **body**: the actual content. It's the part curl prints when you don't use `-i`, and the part a browser shows you.
+
+What's in it depends on what you asked for:
+
+- For a web page, the body is the page file: HTML.
+- For an API, it's usually data, as JSON, like the order above. (You learned JSON in Stage 1.)
+- For an image, it's the image itself.
+- It can also be **empty**. The 301 above had `Content-Length: 0`: no body at all, because the headers said everything.
+
+Requests can have a body too. When you log in, the username and password travel in the request's body. GET requests normally have none.
+
+Notice the body is the part that varies. The 401 and 403 answers above both had JSON bodies explaining what was wrong. **When a request fails, read the body**: good servers put the reason there, like "Missing or wrong API key. Send the header X-API-Key: practice-key".
+
+<details>
+<summary>Quick check: you run `curl.exe http://localhost:4314/orders/102` without `-i`. Which part of the response do you see?</summary>
+
+Only the body: the JSON for order 102. `-i` adds the status line and headers in front of it.
+</details>
+
+## Content-Type: what kind of body is this?
+
+### The problem
+
+A body is just bytes. The same bytes could be meant as a web page, as data, as a picture. The receiver has to know which, to know what to do with it: draw it as a page, read it as JSON, or show it as an image.
+
+The **`Content-Type`** header says what kind of content the body is. In the task, you'll compare three real responses:
+
+```text
+HTTP/1.1 200 OK
+content-type: text/plain;charset=UTF-8
 ```
 
-From there it's what you already know: pick the item at position 1, and turn the text `"404"` into the number 404 with `int()`.
+```text
+HTTP/1.1 200 OK
+content-type: application/json
+```
+
+```text
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=UTF-8
+```
+
+| Content-Type | What the body is | What a browser does with it |
+| --- | --- | --- |
+| `text/plain` | Plain text: `/hello` | Shows it as plain text |
+| `application/json` | JSON data: `/orders/102` | Shows the data, sometimes nicely laid out |
+| `text/html` | A web page: the practice website on port 4311 | Draws it as a page |
+| `image/png`, `image/jpeg` | A picture | Shows the picture |
+
+The part after `;`, `charset=UTF-8`, says how the letters are stored. UTF-8 is the usual answer, and you can ignore it.
+
+### When it's wrong
+
+If a server sends the wrong Content-Type, things break in confusing ways. Send an HTML page labelled `text/plain`, and the browser shows the raw code instead of the page. Send JSON labelled `text/html`, and a program expecting JSON may refuse to read it. So when a response "looks wrong" in the browser, check its Content-Type in the Network tab.
+
+It works in the other direction too. When a request has a body, its own `Content-Type` header tells the server how to read it. That's why, in the lab, sending a new order also sends `Content-Type: application/json`.
+
+<details>
+<summary>Quick check: you open an address in the browser and see raw `<html>` tags as text instead of a page. What's the likely cause?</summary>
+
+The server sent the page with the wrong Content-Type, probably `text/plain`, so the browser showed it as text instead of drawing it. It should be `text/html`.
+</details>
 
 ## HTTP has no memory
 
-HTTP is **stateless**: each request stands completely alone, and the server doesn't remember the last one. So how do websites keep you logged in from one page to the next?
+### The problem
 
-**Cookies.** When you log in, the server's response includes a header asking the browser to store a small piece of text, a cookie, often a long random code that identifies your login. The browser then sends that cookie back, in a header, with every request to the same site. The server sees it and knows it's you.
+HTTP is **stateless**: each request stands completely alone. The server answers it and forgets it. The next request, even from the same browser a second later, arrives as if from a stranger.
 
-That's why logging out of one site, or clearing your cookies, logs you out: the browser stops sending the cookie.
+That's deliberate. It keeps servers simple, and it means any one of many server computers can answer any request, which is how big sites handle millions of visitors. But it raises an obvious question. You log in once, then click around for an hour. How does each of those requests say "it's still me"?
+
+### Seeing it
+
+In the task, you'll ask the practice API who you are:
+
+```text
+PS> curl.exe http://localhost:4314/me
+{"error":"Not logged in. No valid session cookie came with this request."}
+```
+
+Then you log in, which works. Then you ask again **without** sending anything extra, and get exactly the same "Not logged in". You did log in, a moment ago, but that was a different request, and this one stands alone. Nothing in it says who you are.
+
+<details>
+<summary>Quick check: you log in successfully, then your very next request is told "Not logged in". The server isn't broken. What's missing?</summary>
+
+Something in the second request that says who you are, usually a cookie. HTTP is stateless, so the server only knows what each request itself carries.
+</details>
+
+## Cookies: how sites remember you
+
+The answer is **cookies**: small pieces of text that a browser stores for a site, and sends back with every request to that site.
+
+Here's the flow, with the real messages from the task.
+
+**1. You log in.** curl sends a POST with the username and password in the body. **`-d`** puts data in the body (and makes it a POST). **`-c cookies.txt`** tells curl to remember any cookies, in a file:
+
+```powershell
+curl.exe -i -c cookies.txt -d "username=ada&password=practice-password" http://localhost:4314/login
+```
+
+**2. The server checks them, and sets a cookie.** Its response includes a **`Set-Cookie`** header:
+
+```text
+HTTP/1.1 200 OK
+content-type: application/json
+x-lab: groundwork-practice-api
+set-cookie: session=b13a4176974eb86d824cd78c; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600
+...
+
+{"ok":true,"message":"Logged in as ada. Your browser (or curl) now holds a session cookie."}
+```
+
+| Part of the Set-Cookie | What it means |
+| --- | --- |
+| `session=b13a4176974eb86d824cd78c` | The cookie: a name, `session`, and a long random value. The server also wrote down "this value means Ada". |
+| `Path=/` | Send it back with requests to every path on this site. |
+| `HttpOnly` | JavaScript in the page may not read it. A safety setting. |
+| `SameSite=Lax` | Limits sending it when another website triggers the request. Another safety setting. |
+| `Max-Age=3600` | Keep it for 3600 seconds, one hour. Then it's thrown away, and you're logged out. |
+
+**3. Every later request carries it.** **`-b cookies.txt`** tells curl to send the saved cookie, in a `Cookie` header:
+
+```text
+PS> curl.exe -s -b cookies.txt http://localhost:4314/me
+{"user":"ada","message":"Hello ada. The server recognized your session cookie."}
+```
+
+The server looked up the value, found "Ada", and answered as if it remembered you. It didn't remember: the request told it.
+
+A browser does steps 2 and 3 for you, automatically, on every request. That's why logging out, or clearing your cookies, logs you out: the browser stops sending the cookie.
+
+It also means **a session cookie is as good as a password** while it lasts. Anyone who copies it can send it and be you. That's what `HttpOnly` helps prevent, and it's why your browser's cookies are worth protecting. (*Cookies and sessions: how websites remember you*, later in Stage 2, goes deeper.)
+
+<details>
+<summary>Quick check: who stores the cookie, and who decides what's in it?</summary>
+
+The server decides what's in it, with a Set-Cookie header. The browser (or curl, with `-c`) stores it, and sends it back with each request to that site.
+</details>
+
+## The lab
+
+The first task sends real requests to the practice API from inside Groundwork, and the lab server watches for four results: a **200** (read the orders), a **404** (ask for an order that doesn't exist), a **401** (create an order with no API key) and a **201 Created** (create one with the key). Before each Send, predict the status code, and afterwards read the headers and the body. The `curl` task then does the same kind of thing by hand, plus cookies.
+
+## Splitting a status line in Python
+
+The Python task asks you to pull the number out of a status line like `"HTTP/1.1 404 Not Found"`, and decide whether it's an error. Programs that check responses do this constantly.
+
+### .split()
+
+One new tool does most of the work: **`.split()`**. You put it after a piece of text, and it breaks the text into a **list** of pieces, wherever there are spaces. Here's what Python prints:
+
+```python
+line = "HTTP/1.1 404 Not Found"
+print(line.split())
+# ['HTTP/1.1', '404', 'Not', 'Found']
+```
+
+| Piece | Position |
+| --- | --- |
+| `'HTTP/1.1'` | 0 |
+| `'404'` | 1 |
+| `'Not'` | 2 |
+| `'Found'` | 3 |
+
+The spaces themselves are gone. Each piece is still text. So the code is at position 1, as you learned in *Python: lists and loops*:
+
+```python
+print(line.split()[1])
+# 404
+```
+
+It works the same for any status line, because the code is always the second piece:
+
+```python
+print("HTTP/2 503 Service Unavailable".split())
+# ['HTTP/2', '503', 'Service', 'Unavailable']
+```
+
+### The trap: text that looks like a number
+
+`line.split()[1]` prints `404`, which looks like a number. It isn't. It's the text `'404'`, and Python treats text and numbers as different things:
+
+```python
+print("404" == 404)
+# False
+```
+
+And comparing text with a number is an error. This is what Python prints for `"404" >= 400`:
+
+```text
+TypeError: '>=' not supported between instances of 'str' and 'int'
+```
+
+`str` is text, and `int` is a whole number. The fix is the one you learned with type conversion: `int("404")` turns the text into the number 404. Then comparisons work.
+
+So the task has two small functions: one that splits the line, picks position 1 and converts it with `int()`, and one that checks whether a code is 400 or more (4xx and 5xx are the error families).
+
+<details>
+<summary>Quick check: what does `"HTTP/1.1 200 OK".split()[2]` give you?</summary>
+
+`'OK'`. The pieces are `'HTTP/1.1'` (0), `'200'` (1) and `'OK'` (2).
+</details>
 
 <ConsultantNote>
-A status code cuts through a confusing bug report fast. "The app is broken" could be a 401 (their login expired), a 404 (a wrong link), or a 503 (the server's down), and each is a completely different problem. Opening the browser's Network tab (F12) and reading the status code is often step one of a diagnosis.
+A status code cuts through a confusing bug report fast. "The app is broken" could be a 401 (their login expired), a 404 (a wrong link), or a 503 (the server's down), and each is a completely different problem. Opening the browser's Network tab (F12) and reading the status code, then the response body, is often step one of a diagnosis.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -250,12 +712,19 @@ A status code cuts through a confusing bug report fast. "The app is broken" coul
 | Word | Meaning |
 | --- | --- |
 | **HTTP** | The protocol (agreed rules) browsers and servers use to talk |
-| **Method** | What a request wants to do: GET, POST, PUT, DELETE |
+| **Request line** | A request's first line: method, path, version, like `GET /orders/102 HTTP/1.1` |
+| **Method** | What a request wants to do: GET reads, POST creates, PUT updates, DELETE removes |
+| **Scheme** | The `http://` or `https://` at the start of an address |
 | **Path** | Which thing a request is about, like `/orders/102` |
+| **Query** | Extra settings after a `?` in an address, like `?customer=ada` |
 | **Header** | Extra information on a request or response, as `Name: value` |
-| **Status code** | How it went: 2xx worked, 3xx elsewhere, 4xx your problem, 5xx theirs |
-| **Body** | The content of a request or response |
+| **Status line** | A response's first line, like `HTTP/1.1 200 OK` |
+| **Status code** | The number saying how it went, like 200, 404 or 503 |
+| **Status families** | 2xx worked, 3xx go elsewhere, 4xx your request's problem, 5xx the server's |
+| **Body** | The content of a request or response, after the blank line |
 | **Content-Type** | The header saying what kind of content the body is |
 | **Stateless** | Each request stands alone, with no memory of the last |
-| **Cookie** | Text the browser stores and sends back with each request, often to keep you logged in |
-| **`.split()`** | Breaks text into a list of words |
+| **Cookie** | Text the browser stores for a site and sends back with each request |
+| **Set-Cookie** | The response header that asks the browser to store a cookie |
+| **`.split()`** | Breaks text into a list of pieces wherever there are spaces |
+| **`curl -v`, `-X`, `-H`, `-d`, `-c`, `-b`** | Show everything; pick the method; add a header; send a body; save cookies; send cookies |

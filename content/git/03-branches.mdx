@@ -3,16 +3,16 @@ id: branches
 title: Branches and merging
 order: 3
 topic: git-and-github
-minutes: 55
+minutes: 85
 summary: Working on something new without disturbing the version that works, then bringing it back in. This is how every team works.
 connectivity: offline
 prerequisites:
   - id: ignore-and-history
     need: essential
-    why: Continues with your repository, and uses HEAD and git log.
-revision: 2
+    why: Continues with your repository, and uses HEAD, commit IDs and git log.
+revision: 3
 teaches: [branch, main-branch, git-switch, git-merge, fast-forward, merge-commit, git-branch-delete, html-link, commit-am, git-log-graph]
-uses: [branch-intro, repository, commit, git-add, git-commit, git-status, git-log, head-ref, commit-id, html-tags, add-content, redirect, terminal]
+uses: [branch-intro, repository, commit, staging, git-add, git-commit, git-status, git-log, head-ref, commit-id, html-intro, html-tags, css-intro, add-content, text-editor, browser, relative-path, redirect, terminal]
 predict:
   id: p1
   type: mcq
@@ -29,24 +29,41 @@ tasks:
     type: terminal
     title: Build an About page on a branch
     instructions: |
-      Watch the files in the folder as you switch branches. It's the clearest way to see what a branch is.
+      Watch the files in the folder, and the page in your browser, as you switch branches. It's the clearest way to see what a branch is.
+
+      You'll do two merges: one where both branches have new work (a merge commit), and one where only the branch does (a fast-forward).
     steps:
       - text: Open PowerShell and go into your website's repository.
         command: cd $HOME\Groundwork-Practice\git-lesson\my-site
       - text: Create a branch called `add-about` and switch to it.
         command: git switch -c add-about
+      - text: "List the branches. There are two now, and the `*` marks the one you're on."
+        command: git branch
       - text: Make an About page and commit it, on this branch.
         command: Set-Content about.html "<h1>About me</h1>"; git add about.html; git commit -m "Add an about page"
+      - text: "List the branches again, with `-v` to show the commit each one points at. `add-about` has moved forward to your new commit. `main` is still on \"Add a stylesheet\"."
+        command: git branch -v
       - text: Switch back to `main`, then list the files. **about.html has gone**, because it only exists on the other branch so far.
         command: git switch main; Get-ChildItem
       - text: Meanwhile, do some work on main. Add a link on the home page. `-am` stages every changed file and commits in one step.
         command: "Add-Content index.html '<a href=\"about.html\">About</a>'; git commit -am \"Link to the about page\""
-      - text: Bring the branch's work into main. `--no-edit` accepts Git's suggested message.
+      - text: "Open index.html in your browser, or refresh it (File Explorer → Groundwork-Practice → git-lesson → my-site → index.html). There's an **About** link at the bottom now. Click it. You get an error page saying the file can't be found, because on main, about.html doesn't exist yet. Go back."
+      - text: "Draw the history as a graph. Each `*` is a commit. You can see the two lines of work splitting apart after \"Add a stylesheet\"."
+        command: git log --oneline --graph --all
+      - text: Bring the branch's work into main. `--no-edit` accepts Git's suggested message. Git says it made a merge.
         command: git merge add-about --no-edit
-      - text: about.html is back, now on main. Draw the history as a graph and save it. You can see the two lines of work joining.
-        command: git log --oneline --graph --all > ..\graph.txt; Get-Content ..\graph.txt
-      - text: The branch's work is merged, so delete the branch label.
+      - text: "about.html is back, now on main. Refresh the page in your browser and click **About** again. This time it opens."
+        command: Get-ChildItem
+      - text: The branch's work is merged, so delete the branch label. The commits stay in the history.
         command: git branch -d add-about
+      - text: "Now a second, smaller branch. Make it, change the stylesheet, and commit."
+        command: 'git switch -c gray-text; Add-Content style.css "p { color: gray; }"; git commit -am "Make paragraphs gray"'
+      - text: "Switch back to main and merge. This time nothing happened on main in the meantime, so Git says **Fast-forward** and makes no extra commit. Refresh the browser: the paragraph is gray."
+        command: git switch main; git merge gray-text
+      - text: Draw the whole history again and save it. You can see the lines splitting and joining for the first merge, and a straight line for the fast-forward.
+        command: git log --oneline --graph --all > ..\graph.txt; Get-Content ..\graph.txt
+      - text: Delete the second branch label.
+        command: git branch -d gray-text
     checks:
       - path: git-lesson/my-site/about.html
         contains: About me
@@ -54,6 +71,9 @@ tasks:
       - path: git-lesson/my-site/index.html
         contains: about.html
         hint: On main, run the step that adds the link and commits it.
+      - path: git-lesson/my-site/style.css
+        contains: gray
+        hint: Make the gray-text branch and commit on it, then switch to main and run `git merge gray-text`.
       - path: git-lesson/graph.txt
         contains: Merge branch 'add-about'
         hint: Run `git merge add-about --no-edit` on main, then the `git log --oneline --graph --all` step.
@@ -87,6 +107,66 @@ recall:
     type: self
     prompt: Why do teams keep main always working, and do all new work on branches?
     modelAnswer: So there's always a version that works and could be released, and half-finished work never breaks it. Each feature or fix happens on its own branch, gets checked, then joins main when it's ready. People can also work on different things without getting in each other's way.
+  - id: r5
+    type: mcq
+    prompt: You merge a branch into main, and Git says "Fast-forward". What happened?
+    options:
+      - Git skipped some commits
+      - main had no new commits since the branch split off, so Git just moved the main label forward to the branch's latest commit. No merge commit
+      - The merge failed
+      - Git made a merge commit quickly
+    answer: 1
+    why: A fast-forward is only possible when one line of work simply continues the other. If both have new commits, Git makes a merge commit instead.
+  - id: r6
+    type: mcq
+    prompt: What's special about a merge commit?
+    options:
+      - It has no changes
+      - It has two parents, one from each line of work it joins
+      - It deletes the branch
+      - It can't be undone
+    answer: 1
+    why: That's why the graph shows two lines meeting at it.
+  - id: r7
+    type: mcq
+    prompt: You create new.html and run `git commit -am "Add a page"`. Git says nothing was committed. Why?
+    options:
+      - -am is broken
+      - -a only stages files Git already tracks. A brand-new file needs `git add` first
+      - You need to save the file twice
+      - New files can't be committed
+    answer: 1
+    why: "`-a` means \"all changes to tracked files\". New files are untracked until you add them."
+  - id: r8
+    type: mcq
+    prompt: 'What does `<a href="about.html">About</a>` show on the page?'
+    options:
+      - The text about.html
+      - A clickable word "About" that opens about.html
+      - A picture
+      - Nothing, it's hidden
+    answer: 1
+    why: The text between the tags is what you click. href says where it goes.
+  - id: r9
+    type: mcq
+    prompt: You run `git branch -d add-about` after merging it. What happens to the commits made on that branch?
+    options:
+      - They're deleted
+      - They stay. They're part of main's history now. Only the label is removed
+      - They move to a new branch
+      - They're reverted
+    answer: 1
+    why: A branch is just a label. Deleting it doesn't touch commits. Git refuses -d if the branch has commits that aren't merged anywhere.
+  - id: r10
+    type: mcq
+    prompt: 'In `git log --oneline --graph --all`, what do `|\` and `|/` show?'
+    options:
+      - Errors
+      - Lines of work splitting apart and joining back together
+      - Deleted commits
+      - Folders
+    answer: 1
+    why: Each `*` is a commit, and the lines between them show which commit came before which, so you can see branches split and merge.
 cards:
   - id: branch
     front: What is a branch?
@@ -100,6 +180,24 @@ cards:
   - id: main-rule
     front: What's the usual rule for the main branch?
     back: It should always work. New work happens on branches and is merged in when ready, often through a pull request.
+  - id: branch-label
+    front: What is a branch, underneath?
+    back: A tiny file in .git holding one commit ID. Committing moves the label forward. That's why branches are instant and free to make.
+  - id: ff-vs-merge
+    front: Fast-forward compared with merge commit?
+    back: Fast-forward when only the branch has new commits, so main just moves forward. A merge commit, with two parents, when both sides have new commits.
+  - id: commit-am
+    front: What does `git commit -am "msg"` do, and what doesn't it include?
+    back: Stages every change to files Git already tracks, and commits. It doesn't include brand-new files. Those need `git add` first.
+  - id: html-link
+    front: 'How do you link to another page in HTML?'
+    back: '`<a href="about.html">About</a>`. href is where it goes, the text between the tags is what you click.'
+  - id: graph
+    front: How do you see branches splitting and joining?
+    back: "`git log --oneline --graph --all`. Each `*` is a commit, and the lines show how they connect."
+  - id: switch-files
+    front: What happens to your files when you switch branches?
+    back: Git changes them to match the branch you switch to. Files that only exist on another branch disappear from the folder until you switch back or merge.
 testOut:
   - id: t1
     type: mcq
@@ -122,51 +220,167 @@ docs:
     url: https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell
   - title: "Pro Git book: Basic Branching and Merging"
     url: https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging
+  - title: "MDN: Creating links"
+    url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Creating_links
 videos: []
 ---
 
 ## In this lesson
 
-- What a **branch** is, and why every team uses them.
+- What a **branch** is, why every team uses them, and what a branch really is underneath.
 - How to make a branch, switch between branches, and **merge** one into another.
-- The two kinds of merge Git does, and what you'll see in the history.
+- The two kinds of merge Git does, and how to read them in a history graph.
+- Two shortcuts: linking pages in HTML, and committing in one step.
 
 ## Parallel lines of work
 
-So far, every commit you've made has gone in a single line, one after another, on the branch called `main`.
+### The problem
+
+Your website works. Now you want to add an About page. It'll take a few commits, and halfway through the site will be in a half-finished state. Meanwhile, you might need to fix a typo on the home page, right now, without the half-finished About page going live with it.
+
+On a team it's worse: five people each working on something different, all in the same project. If everyone committed to the same single line, everyone's half-finished work would be mixed together, and nothing would ever be in a working state.
+
+You could copy the whole project folder for each piece of work. But then you'd have to copy the changes back by hand, and remember which copy has what. That's the `report-final-v2` problem again.
+
+### Branches
 
 A **branch** is a separate line of commits that splits off from another. While you work on a branch, `main` stays exactly as it was. When the work on the branch is ready, you **merge** it back: Git brings the branch's commits into main.
 
-Think of it like writing a new chapter of a document in a copy, then pasting it in once it's finished, except Git does the copying and pasting for you, and keeps the full history of both.
+Since the first Git lesson, every commit you've made has gone on the branch called `main`, one after another. Now you'll make more branches.
 
 Step through what you're about to do in the task:
 
 <Viz name="git-branches" />
 
-## Why teams work this way
+## What a branch really is
 
-- **main always works.** Half-finished features live on branches, so they never break the version people actually use.
+Here's the surprise: a branch isn't a copy of anything. **A branch is a label pointing at one commit.** That's all.
+
+Remember that each commit points back to the one before it. So if you know the newest commit on a line of work, you can follow the arrows back through all of it. A branch just remembers that newest commit:
+
+```text
+db418bb ← 298f625 ← 0b46d3b ← cb9398d
+                                 ↑
+                         main, add-about
+```
+
+Right after `git switch -c add-about`, both labels point at the same commit. When you commit on add-about, only the label you're on moves forward:
+
+```text
+db418bb ← 298f625 ← 0b46d3b ← cb9398d ← df39b9c
+                                 ↑          ↑
+                               main     add-about
+```
+
+You can see this for yourself. Each branch is a tiny file inside `.git`, holding one commit ID:
+
+```text
+PS> Get-Content .git\refs\heads\add-about
+cb9398de38e4a278cec0aca9fde90f46a4d3a9b7
+```
+
+(Just reading it is fine. Don't edit anything in `.git`.) That's why making a branch is instant and free: Git writes one small file.
+
+### Which branch am I on?
+
+`git branch` lists the branches, with `*` next to the one you're on:
+
+```text
+PS> git branch
+* add-about
+  main
+```
+
+Add `-v` to see where each label points:
+
+```text
+PS> git branch -v
+* add-about df39b9c Add an about page
+  main      cb9398d Add a stylesheet
+```
+
+`HEAD`, from the last lesson, is how Git remembers which branch you're on. "HEAD is the latest commit" was the short version. The full version: HEAD points at the branch you're on, and the branch points at its latest commit.
+
+<details>
+<summary>Quick check: you make a branch, and your project folder has 2,000 files. Does Git copy all 2,000?</summary>
+
+No. Making a branch just writes a small label holding one commit ID. That's why branches are instant, and why teams make them for every small piece of work.
+</details>
+
+## The main branch
+
+Any branch can be merged into any other, so Git doesn't treat `main` specially. Teams do. The usual rule is:
+
+> **main always works.** New work happens on branches, and joins main only when it's finished and checked.
+
+Why teams work this way:
+
+- **There's always a working version.** Half-finished features live on branches, so they never break the version people actually use. If the live site needs an urgent fix, main is ready for it.
 - **Everyone works separately.** One person fixes a bug on one branch while another builds a feature on another.
 - **Work can be checked before it joins.** That's what pull requests are for, coming up in a later lesson.
 - **Experiments are cheap.** Try an idea on a branch. If it doesn't work out, delete the branch, and main never knew.
 
-## The commands
+<details>
+<summary>Quick check: you're halfway through a new feature and a bug needs fixing on the live site right now. Where is the working version you can fix?</summary>
+
+On main. Because the feature is on its own branch, main still has the last working version. Switch to main, make a fix branch, fix it, and merge it, without the half-finished feature getting involved.
+</details>
+
+## git switch: moving between branches
 
 | Command | What it does |
 | --- | --- |
 | `git switch -c add-about` | Make a new branch called add-about, starting from where you are, and switch to it. `-c` means create. |
 | `git switch main` | Switch to an existing branch |
 | `git branch` | List branches. The one marked `*` is where you are. |
-| `git merge add-about` | Bring add-about's commits into the branch you're on now |
-| `git branch -d add-about` | Delete the add-about branch label, once it's merged |
 
-Older tutorials and AI answers often use `git checkout` to switch branches. It still works, but it does several unrelated jobs, which makes it easy to misuse. `git switch` is newer and only switches.
+When it works, Git says so:
+
+```text
+Switched to a new branch 'add-about'
+Switched to branch 'main'
+```
 
 ### What switching does to your files
 
-When you switch branches, Git changes the files in your folder to match that branch. A file that only exists on another branch **disappears** from the folder, and comes back when you switch back. Nothing is lost: it's safe in that branch's commits.
+When you switch branches, **Git changes the files in your folder to match that branch's latest commit.** A file that only exists on another branch **disappears** from the folder, and comes back when you switch back. A file that's different on the other branch changes to that version.
 
-This surprises everyone the first time, so the task makes it happen on purpose. Watch the folder.
+Nothing is lost: everything is safe in that branch's commits. Here's the folder on main, right after about.html was committed on add-about:
+
+```text
+PS> git switch main; Get-ChildItem
+Switched to branch 'main'
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        11/22/2026   5:59 PM             28 .env
+-a----        11/22/2026   5:59 PM             21 .gitignore
+-a----        11/22/2026   5:59 PM             86 index.html
+-a----        11/22/2026   5:59 PM             21 style.css
+```
+
+No about.html. This surprises everyone the first time, so the task makes it happen on purpose. (`.env` stays, because Git ignores it. It isn't in any branch.)
+
+### When switching fails
+
+Two errors you'll meet:
+
+```text
+fatal: invalid reference: nosuch
+```
+
+There's no branch with that name. Check the spelling with `git branch`.
+
+```text
+error: Your local changes to the following files would be overwritten by checkout:
+	about.html
+Please commit your changes or stash them before you switch branches.
+Aborting
+```
+
+You've changed a file but not committed, and the other branch has a different version of it. Switching would replace your file and lose your changes, so Git refuses. It's protecting you. Commit your changes first (or undo them), then switch. Nothing was changed.
+
+Older tutorials and AI answers often use `git checkout` to switch branches. It still works, but it does several unrelated jobs, which makes it easy to misuse. `git switch` is newer and only switches.
 
 <details>
 <summary>Quick check: you're on main, and about.html only exists on the add-about branch. Is about.html in your folder?</summary>
@@ -174,26 +388,216 @@ This surprises everyone the first time, so the task makes it happen on purpose. 
 No. It appears when you switch to add-about, or after you merge add-about into main.
 </details>
 
-## Two new shortcuts
+## Links between pages
 
-**A link in HTML.** In the task you'll add a link from the home page to an About page:
+### The problem
+
+Your site is about to have two pages. A visitor on the home page needs a way to get to the About page. That's a **link**: text you click to go to another page.
+
+### The a tag
 
 ```html
 <a href="about.html">About</a>
 ```
 
-`<a>` makes a link. `href` says where it goes (here, the file about.html in the same folder), and the text between the tags, "About", is what you click.
+| Part | Meaning |
+| --- | --- |
+| `<a>` ... `</a>` | A link. `a` is short for "anchor". |
+| `href="about.html"` | An attribute saying where it goes: the file about.html, in the same folder as this page. `href` is short for "hypertext reference". |
+| `About` | The text between the tags: what the visitor sees and clicks. Browsers usually show it blue and underlined. |
 
-**Committing everything at once.** `git commit -am "message"` stages every file Git is already tracking that has changed, and commits, in one step. `-a` means "all tracked changes", `-m` the message. It doesn't include brand-new files: those still need `git add`.
+You met attributes in the last lesson, in `<link rel="stylesheet" href="style.css">`. Same idea, same `href`: both say "this file". The difference is what the browser does with it. `<link>` loads the file quietly, to style the page. `<a>` shows clickable text, and opens the file when clicked.
 
-## Two kinds of merge
+`about.html` is a **relative** address: "in the same folder as this page". It works on your computer, and it'll keep working when the site is on the internet, because both files move together.
 
-- **Fast-forward.** If main hasn't changed since the branch split off, Git just moves main forward to include the branch's commits, as if they'd been made on main all along. No extra commit.
-- **Merge commit.** If both main and the branch have new commits, as in the task, Git combines them and records a special commit with **two parents**, one from each line. That's the `Merge branch 'add-about'` line you'll see.
+**If the file doesn't exist**, the link still shows, but clicking it gives an error page instead. Browsers don't check links in advance. In the task, you'll click the link on main **before** merging, while about.html only exists on the other branch, and see exactly that. After the merge, the same click works.
 
-`git log --oneline --graph --all` draws the history as a little picture made of characters, so you can see the lines split and join.
+<details>
+<summary>Quick check: what will `<a href="contact.html">Get in touch</a>` show, and what happens when you click it?</summary>
 
-Either way, you usually don't have to think about it. Git sorts it out by itself, unless the same lines were changed on both sides. That's a **conflict**, and it's the next lesson.
+The words "Get in touch", as a link. Clicking opens contact.html from the same folder, or an error page if there's no such file.
+</details>
+
+## Committing in one step: git commit -am
+
+You've been running `git add` then `git commit` every time. When you've only changed files Git already tracks, there's a shortcut:
+
+```powershell
+git commit -am "Link to the about page"
+```
+
+| Part | Meaning |
+| --- | --- |
+| `-a` | "All": stage every change to files Git **already tracks**, then commit |
+| `-m` | The message, as before |
+
+Two single-letter options can be squashed together: `-am` is `-a -m`.
+
+The catch: `-a` only includes files Git is already tracking. **A brand-new file isn't included.** Make `new.html` and try `-am`, and Git commits nothing:
+
+```text
+On branch main
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	new.html
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+So: new files need `git add` the first time. After that, `-am` picks up their changes.
+
+And because `-a` stages everything that's changed, you lose the choice that staging gives you. When you've changed several things and want separate commits, go back to `git add` with file names.
+
+<details>
+<summary>Quick check: you changed index.html and created contact.html. Does `git commit -am "Add contact page"` include both?</summary>
+
+No. Only index.html, which Git already tracks. contact.html is new, so it needs `git add contact.html` first.
+</details>
+
+## Merging
+
+### Which way does it go?
+
+**`git merge`** brings another branch's commits **into the branch you're on**. So you switch to the branch that should receive the work, then name the one to bring in:
+
+```powershell
+git switch main
+git merge add-about
+```
+
+Read it as: "I'm on main. Bring add-about's work in here." add-about isn't changed.
+
+Git does one of two kinds of merge, depending on what happened while the branches were apart.
+
+### Merge commits: when both sides moved on
+
+In the task, you commit "Add an about page" on add-about, and then "Link to the about page" on main. Both lines have new work that the other doesn't have. Here's the graph just before the merge:
+
+```text
+* df39b9c Add an about page
+| * a8d76ed Link to the about page
+|/
+* cb9398d Add a stylesheet
+```
+
+Git can't just pick one line. It has to combine them. So it makes a new commit that includes both sets of changes: a **merge commit**. A merge commit is special because it has **two parents**: the latest commit from each line.
+
+```text
+PS> git merge add-about --no-edit
+Merge made by the 'ort' strategy.
+ about.html | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 about.html
+```
+
+- **`Merge made by the 'ort' strategy`**: Git made a merge commit. "ort" is the name of the method Git uses to combine changes. You can ignore it.
+- The rest is like `git show --stat`: what the merge brought into main. Here, the new about.html.
+
+Every commit needs a message, merge commits included. Git suggests one, `Merge branch 'add-about'`. Without `--no-edit`, Git opens your text editor, Notepad, with that suggestion in it, so you can change it. Save and close to accept. `--no-edit` skips that and accepts the suggestion.
+
+### Fast-forward: when only the branch moved on
+
+Later in the task you make a branch called gray-text, commit on it, and merge it straight back. This time, **main had no new commits** while the branch was apart:
+
+```text
+main
+ ↓
+06dd8d4 ← f148971
+             ↑
+         gray-text
+```
+
+There's nothing to combine. gray-text is just main plus one more commit. So Git simply slides the main label forward to the same commit, as if the work had been done on main all along:
+
+```text
+PS> git merge gray-text
+Updating 06dd8d4..f148971
+Fast-forward
+ style.css | 1 +
+ 1 file changed, 1 insertion(+)
+```
+
+- **`Updating 06dd8d4..f148971`**: main is moving from the first commit to the second.
+- **`Fast-forward`**: no merge commit was needed. No message, no editor.
+
+Either way, you usually don't have to choose. Git does whichever fits. Both are normal.
+
+<details>
+<summary>Quick check: you make a branch, commit twice on it, and meanwhile a teammate commits once on main. When you merge, which kind of merge will it be?</summary>
+
+A merge commit. Both lines have new work, so Git has to combine them, with a commit that has two parents. A fast-forward only happens when main has nothing new.
+</details>
+
+## Drawing history as a graph
+
+`git log --oneline` shows a single list. Once there are branches, you want to see the shape. **`git log --oneline --graph --all`** draws it:
+
+| Option | Meaning |
+| --- | --- |
+| `--oneline` | One line per commit, as before |
+| `--graph` | Draw lines showing how commits connect |
+| `--all` | Include every branch, not just the one you're on |
+
+Here's the real graph at the end of the task:
+
+```text
+* f148971 Make paragraphs gray
+*   06dd8d4 Merge branch 'add-about'
+|\
+| * df39b9c Add an about page
+* | a8d76ed Link to the about page
+|/
+* cb9398d Add a stylesheet
+* 0b46d3b Ignore secrets and installed packages
+* 298f625 Add a line about me
+* db418bb Add a first page
+```
+
+Read it from the bottom up, oldest first:
+
+- Each **`*`** is a commit. The lines show which commit came before which.
+- After "Add a stylesheet", **`|/`** shows the line splitting in two.
+- The two columns are the two lines of work. "Add an about page" is on one, "Link to the about page" on the other.
+- **`|\`** under the merge commit shows the two lines joining. The merge commit sits where they meet, with two parents.
+- "Make paragraphs gray" sits straight on top: the fast-forward added it in a straight line, with no join.
+
+<details>
+<summary>Quick check: why does the graph use `--all`?</summary>
+
+Without it, Git only shows the branch you're on and what led to it. A branch that hasn't been merged yet wouldn't appear.
+</details>
+
+## Deleting a branch
+
+Once a branch is merged, its label isn't needed any more: its commits are part of main now. Leaving old labels around makes `git branch` cluttered and confusing, so you delete them:
+
+```text
+PS> git branch -d add-about
+Deleted branch add-about (was df39b9c).
+```
+
+**Only the label is deleted.** The commits stay in the history: you can still see "Add an about page" in the graph. `(was df39b9c)` tells you where the label pointed.
+
+`-d` is careful. If a branch has commits that haven't been merged anywhere, deleting the label would make them hard to find, so Git refuses:
+
+```text
+error: the branch 'experiment' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D experiment'
+```
+
+Capital `-D` deletes it anyway. Use that only for an experiment you really want to throw away.
+
+You can't delete the branch you're on, either. Switch to main first.
+
+<details>
+<summary>Quick check: you delete the add-about branch after merging it. Is about.html deleted?</summary>
+
+No. The merge brought about.html into main, and its commits are part of main's history. Deleting the branch only removes the label.
+</details>
+
+## When merging needs you
+
+Git combines branches by itself, even when both changed the same file, as long as they changed different lines. When both branches changed the **same lines** differently, Git can't know which is right. That's a **conflict**, and it's the next lesson.
 
 <ConsultantNote>
 How a team uses branches says a lot about how it works. Does main always work? Is work reviewed before merging? Can anyone change main directly? Simple rules here prevent a lot of "who broke the site?" moments, and setting them up is a quick win for a client.
@@ -203,11 +607,15 @@ How a team uses branches says a lot about how it works. Does main always work? I
 
 | Word | Meaning |
 | --- | --- |
-| **Branch** | A separate line of commits |
+| **Branch** | A separate line of commits. Underneath, a label pointing at its latest commit. |
 | **main** | The main branch, which should always work |
-| **Merge** | Bringing one branch's commits into another |
-| **`git switch`** | Moves you to another branch, changing the files to match |
-| **Fast-forward** | A merge where main simply moves forward, with no extra commit |
+| **`git switch`** | Moves you to another branch, changing the files to match. `-c` creates a new one. |
+| **`git branch`** | Lists branches, with `*` on yours. `-v` shows where each points. |
+| **`<a href="...">`** | An HTML link. href says where it goes, the text between the tags is what you click. |
+| **`git commit -am`** | Stage all changes to tracked files and commit, in one step. Not new files. |
+| **Merge** | Bringing one branch's commits into the branch you're on |
 | **Merge commit** | A commit with two parents, joining two lines of work |
-| **`<a href="...">`** | An HTML link |
-| **`git commit -am`** | Stage all changes to tracked files and commit, in one step |
+| **Fast-forward** | A merge where main simply moves forward, with no extra commit |
+| **`--no-edit`** | Accept Git's suggested message instead of opening the editor |
+| **`git log --graph --all`** | Draws every branch's history, with lines splitting and joining |
+| **`git branch -d`** | Deletes a merged branch's label. The commits stay. |

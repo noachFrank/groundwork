@@ -3,19 +3,19 @@ id: python-decisions
 title: "Python: making decisions with if"
 order: 3
 topic: reading-code
-minutes: 65
-summary: Comparisons, if, elif and else, and why indentation matters in Python. Plus the boundary bugs that catch everyone.
+minutes: 95
+summary: Comparisons, if, elif and else, returning different answers from inside an if, and combining conditions with and, or and not. Plus the boundary bugs that catch everyone, and how testers find them.
 connectivity: offline
 prerequisites:
   - id: python-first-functions
     need: essential
-    why: The exercise is a function with two parameters that returns an answer.
+    why: The exercise is a function with two parameters that returns an answer. If def and return are new to you, do that lesson first.
   - id: python-first-steps
     need: essential
     why: Values, variables and the bool type (True and False).
-revision: 2
+revision: 3
 teaches: [comparison-operators, equals-vs-assign, if-statement, elif-else, return-in-branch, and-or-not, boundary-bug, boundary-testing]
-uses: [function, def-keyword, parameter, argument, function-call, return-statement, indented-block, bool-type, variable, assignment, int-float, str-type, print-fn, f-string, run-and-check, pass-placeholder]
+uses: [function, def-keyword, parameter, argument, function-call, return-statement, indented-block, indentation-error, none-value, function-checks, bool-type, variable, assignment, int-float, str-type, print-fn, f-string, run-and-check, pass-placeholder, typeerror-str-int, value-types]
 predict:
   id: p1
   type: mcq
@@ -32,16 +32,26 @@ tasks:
     type: python
     title: Work out the shipping cost
     instructions: |
-      You'll use: `if`, `elif`, `else` and `>=` from this lesson, inside a function with two parameters, using `return` (from *Python: your first functions*). The checks will call your function with lots of different orders.
+      You'll use: `if`, `elif`, `else` and `>=`, and returning from inside an `if`, all from this lesson. The task is a **function**: a `def` line with two parameters that gives back its answer with `return`. Those come from the lesson before this one, *Python: your first functions*. If `def`, parameters or `return` feel unfamiliar, go back and do that lesson first: this task is much easier with it.
 
       The rules: international orders always cost **15**. Domestic orders of **50 or more** ship free (**0**). Other domestic orders cost **5**.
 
-      `is_international` will be `True` or `False`. Remember that `if is_international:` is enough to check it.
+      Rule 1 is written for you, as an example. Add rule 2 as an `elif` and rule 3 as an `else`, each with its own `return`, all indented inside the function. Then delete the placeholder `return 0`. The checks will call your function with lots of different orders, including exactly 50.
+
+      `is_international` will be `True` or `False`. `if is_international:` is enough to check it.
     starter: |
       def shipping_cost(order_total, is_international):
-          # Your if / elif / else goes here.
-          # Use return to give back the cost, for example: return 5
-          return 0
+          # Rule 1: international orders always cost 15.
+          if is_international:
+              return 15
+          # Rule 2: domestic orders of 50 or more ship free (0).
+          #   Write an elif here, with a condition about order_total,
+          #   and a return line indented under it.
+
+          # Rule 3: every other order costs 5.
+          #   Write an else here, with a return line indented under it.
+
+          return 0   # a placeholder: delete this line once your elif and else are written
 
 
       print(shipping_cost(20, False))   # should print 5
@@ -50,17 +60,23 @@ tasks:
     tests:
       - name: small domestic order costs 5
         code: |
-          assert shipping_cost(20, False) == 5, f"A 20 domestic order should cost 5, but your function returned {shipping_cost(20, False)}."
+          r = shipping_cost(20, False)
+          assert r is not None, "shipping_cost(20, False) gave back None. Every branch needs its own return: add else: with return 5 under it."
+          assert r == 5, f"A domestic order of 20 should cost 5, but shipping_cost(20, False) gave back {r!r}. If it's 0, the placeholder return 0 may still be doing the work: write the else with return 5."
       - name: exactly 50 ships free
         code: |
-          assert shipping_cost(50, False) == 0, "An order of exactly 50 should ship free. Check whether you used > or >=."
+          r = shipping_cost(50, False)
+          assert r == 0, f"A domestic order of exactly 50 should ship free (0), but shipping_cost(50, False) gave back {r!r}. Check whether you used > or >=."
       - name: just under 50 still pays
         code: |
-          assert shipping_cost(49.99, False) == 5, "49.99 is under 50, so it should cost 5."
+          r = shipping_cost(49.99, False)
+          assert r == 5, f"49.99 is under 50, so it should cost 5, but shipping_cost(49.99, False) gave back {r!r}. Rule 3, the else with return 5, should catch it."
       - name: international always costs 15
         code: |
-          assert shipping_cost(20, True) == 15, "International orders cost 15."
-          assert shipping_cost(500, True) == 15, "International orders cost 15, even big ones. Check the international rule comes first."
+          r = shipping_cost(20, True)
+          assert r == 15, f"International orders cost 15, but shipping_cost(20, True) gave back {r!r}."
+          r = shipping_cost(500, True)
+          assert r == 15, f"International orders cost 15, even big ones, but shipping_cost(500, True) gave back {r!r}. Check the international rule comes first."
     solution: |
       def shipping_cost(order_total, is_international):
           if is_international:
@@ -134,6 +150,53 @@ recall:
     options: [Either a or b is true, Both a and b are true, Neither is true, Always]
     answer: 1
     why: '`and` needs both. `or` needs at least one.'
+  - id: r5
+    type: mcq
+    prompt: |
+      What does `grade(30)` give back?
+
+      ```python
+      def grade(score):
+          if score >= 50:
+              return "pass"
+      ```
+    options: ['"pass"', '"fail"', None, An error]
+    answer: 2
+    why: 30 isn't 50 or more, so the return inside the if is skipped. Nothing else returns, so the function falls off the end and gives back None. Every path through a function needs a return.
+  - id: r6
+    type: mcq
+    prompt: 'With `if total >= 50:` then `elif total >= 20:` then `else:`, which blocks run when total is 80?'
+    options:
+      - The if block and the elif block, because 80 is more than both
+      - Only the if block
+      - Only the else block
+      - All three
+    answer: 1
+    why: Python runs the block under the first true condition and skips the rest. Only one block in an if / elif / else ever runs.
+  - id: r7
+    type: mcq
+    prompt: 'A rule says "discount for orders **over** 100". Which values should a tester try first?'
+    options:
+      - 50 and 500
+      - 100, plus just either side, like 99.99 and 100.01
+      - Only 1000
+      - Negative numbers
+    answer: 1
+    why: Boundary testing means trying exactly the limit, and just either side of it. "Over 100" means 100 itself gets no discount, so 100 is the value most likely to show a bug.
+  - id: r8
+    type: mcq
+    prompt: 'Python says `SyntaxError: invalid syntax. Maybe you meant ''=='' or '':='' instead of ''=''?` on the line `if price = 0:`. What''s the fix?'
+    options:
+      - "`if price == 0:`"
+      - "`if price := 0`"
+      - Remove the colon
+      - Put 0 in quotes
+    answer: 0
+    why: After `if` you're asking a question, so it needs `==`. A single `=` stores a value, which makes no sense in a condition.
+  - id: r9
+    type: self
+    prompt: 'Why does `def shipping_cost(...)` with `if is_international: return 15` as its first branch never need to check "and not international" in the later branches?'
+    modelAnswer: Because return ends the function. If the order is international, the function returns 15 and stops there, so no later line runs. Any line after that if is only reached when the order is not international.
 cards:
   - id: if-elif-else
     front: How do if, elif and else work?
@@ -147,6 +210,15 @@ cards:
   - id: boundary
     front: What is a boundary bug?
     back: A mistake at the edge of a range, like `>` instead of `>=`. Always test the exact boundary value, such as exactly 50.
+  - id: equals-assign
+    front: "= or ==?"
+    back: "`=` stores a value (`x = 5`). `==` asks a question and gives True or False (`x == 5`). After `if`, it's always a question."
+  - id: return-in-if
+    front: What happens when a return inside an if runs?
+    back: The function ends right there, with that answer. Later lines are skipped. But if no return is reached on some path, the function gives back None.
+  - id: boundary-testing
+    front: How do you test a rule like "50 or more"?
+    back: "Try one value clearly inside (80), one clearly outside (20), exactly the boundary (50), and just either side (49.99, 50.01)."
 testOut:
   - id: t1
     type: mcq
@@ -171,11 +243,15 @@ videos: []
 ## In this lesson
 
 - How to **compare** values, and get True or False back.
+- The difference between `=` and `==`.
 - How to make a program **choose** what to do with `if`, `elif` and `else`.
+- How to **return different answers** from inside an `if`.
 - How to combine conditions with `and`, `or` and `not`.
 - **Boundary bugs**: the `>` versus `>=` mistake that catches everyone, and how testers find them.
 
-You'll write the decisions inside functions, like the ones from the last lesson.
+<Callout kind="warn" title="This lesson needs functions">
+Every example from the middle of this lesson, and the exercise, is a **function**: a `def` line, parameters, and `return`. Those are taught in *Python: your first functions*, the lesson just before this one. If you skipped it, or `return` still feels shaky, do it first. It's the single most useful thing you can do before this exercise.
+</Callout>
 
 ## Programs that choose
 
@@ -185,7 +261,9 @@ That's what `if` is for. But first, the program needs a way to ask yes-or-no que
 
 ## Comparisons: asking yes-or-no questions
 
-A **comparison** checks two values against each other and gives back a bool: `True` or `False`.
+A shop's rule says "free shipping on orders of 50 or more". Before the program can act on that, it has to ask: is this order 50 or more? Yes or no?
+
+A **comparison** asks exactly that kind of question. It checks two values against each other and gives back a bool: `True` or `False`, from *Python: values, variables and printing*.
 
 | Operator | Means | Example | Result |
 | --- | --- | --- | --- |
@@ -196,98 +274,536 @@ A **comparison** checks two values against each other and gives back a bool: `Tr
 | `<=` | less than or equal to | `5 <= 5` | `True` |
 | `>=` | more than or equal to | `4 >= 5` | `False` |
 
-Comparisons work on text too: `"Ada" == "Ada"` is `True`, and `"ada" == "Ada"` is `False`, because capitals count.
+A comparison is a value, like a sum is a value. You can print it, or store it in a variable:
 
-<Callout kind="warn" title="= and ==">
-One `=` **stores** a value: `x = 5` puts 5 into x. Two `==` **ask** a question: `x == 5` checks whether x is 5, and gives True or False. Mixing them up is one of the classic mistakes. You'll see a nastier version of it in JavaScript later.
-</Callout>
+```python
+order_total = 50
+print(order_total >= 50)
+print(order_total > 50)
+is_big = order_total >= 50
+print(is_big)
+```
+
+```text
+True
+False
+True
+```
+
+Line by line: 50 is "more than or equal to" 50, so `True`. 50 is not "more than" 50, so `False`. Then the answer to `order_total >= 50`, which is `True`, is stored in `is_big`, and printed.
+
+### Comparing text
+
+Comparisons work on text too, letter for letter:
+
+```python
+print("Ada" == "Ada")
+print("ada" == "Ada")
+print("50" == 50)
+```
+
+```text
+True
+False
+False
+```
+
+Capitals count, so `"ada"` isn't `"Ada"`. And remember types: `"50"` in quotes is text, and `50` is a number. They're never equal. Asking which is bigger is worse:
+
+```python
+print("50" > 49)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1, in <module>
+TypeError: '>' not supported between instances of 'str' and 'int'
+```
+
+"You can't ask whether text is more than a number." Same fix as in the first lesson: convert with `int(...)` or `float(...)` first.
 
 <details>
-<summary>Quick check: what does `10 >= 10` give?</summary>
+<summary>Quick check: what does `10 >= 10` give? And `10 > 10`?</summary>
 
-`True`. "More than **or equal to**", and 10 is equal to 10.
+`10 >= 10` is `True`: "more than **or equal to**", and 10 is equal to 10. `10 > 10` is `False`: 10 isn't **more** than itself.
+</details>
+
+## = and ==: storing versus asking
+
+Python uses two symbols that look almost the same, for completely different jobs:
+
+- **One `=` stores.** `x = 5` puts 5 into x. You learned it as "store", in the first lesson. It doesn't ask anything, and it doesn't give back True or False.
+- **Two `==` ask.** `x == 5` checks whether x is 5, and gives back True or False. It doesn't change x.
+
+Reading them out loud helps: `x = 5` is "x **becomes** 5". `x == 5` is "**is** x equal to 5?".
+
+After `if`, you're always asking, so it's always `==`. Use one `=` by mistake, and Python stops before running anything:
+
+```python
+x = 5
+if x = 5:
+    print("five")
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2
+    if x = 5:
+       ^^^^^
+SyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?
+```
+
+Python even guesses the fix: "Maybe you meant `==`". (The other suggestion, `:=`, is an advanced feature you can ignore.) Mixing these up is one of the classic mistakes. You'll see a nastier version in JavaScript later, where the wrong one doesn't give an error at all.
+
+<details>
+<summary>Quick check: after `x = 3`, then `x == 4`, what's in x?</summary>
+
+Still `3`. `x == 4` only asks a question (the answer is False). It never changes x. Only `=` stores.
 </details>
 
 ## if: run some lines only when something's true
 
+Here's an `if` in a tiny program, run twice with different totals:
+
 ```python
+order_total = 80
 if order_total >= 50:
-    shipping = 0
+    print("Free shipping!")
+print("Thanks for your order")
+
+order_total = 20
+if order_total >= 50:
+    print("Free shipping!")
+print("Thanks for your order")
 ```
 
-Read it as: "**If** the order total is 50 or more, **then** set shipping to 0."
+```text
+Free shipping!
+Thanks for your order
+Thanks for your order
+```
 
-- `if` is followed by a condition, something that's True or False, then a colon `:`.
-- The indented lines below it only run when the condition is `True`. When it's `False`, Python skips them.
+Read the `if` as: "**If** the order total is 50 or more, **then** print Free shipping!".
 
-That's the same indentation rule you learned with functions: the indented lines **belong to** the line above. An `if` inside a function is indented once more:
+- For 80: the condition is `True`, so the indented line runs. Then the next unindented line runs.
+- For 20: the condition is `False`, so Python **skips** the indented line. "Thanks for your order" still runs, because it isn't indented under the `if`. It runs every time.
+
+The parts:
+
+| Part | What it means |
+| --- | --- |
+| `if` | "Only run the next block when..." |
+| `order_total >= 50` | The **condition**: anything that's True or False. Usually a comparison. |
+| `:` | "The block comes next, indented underneath". It must be there. |
+| The indented lines | The block. They run only when the condition is `True`. |
+
+It's the same shape as a `def`: a line ending in a colon, then indented lines that belong to it. And the same errors when it's wrong:
+
+```python
+order_total = 80
+if order_total >= 50
+    print("free")
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2
+    if order_total >= 50
+                        ^
+SyntaxError: expected ':'
+```
+
+```python
+order_total = 80
+if order_total >= 50:
+print("free")
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 3
+    print("free")
+    ^^^^^
+IndentationError: expected an indented block after 'if' statement on line 2
+```
+
+### A bool can be the whole condition
+
+A condition is anything that's True or False. A variable that already holds True or False is enough on its own:
+
+```python
+is_international = True
+if is_international:
+    print("Abroad")
+is_international = False
+if is_international:
+    print("Abroad")
+print("done")
+```
+
+```text
+Abroad
+done
+```
+
+`if is_international:` means the same as `if is_international == True:`, and reads better. You'll use exactly this in the exercise.
+
+<details>
+<summary>Quick check: in the first program above, why is "Thanks for your order" printed twice but "Free shipping!" only once?</summary>
+
+"Thanks for your order" isn't indented, so it isn't part of the `if`. It runs every time. "Free shipping!" is indented under the `if`, so it only runs when the condition is True, which was only for 80.
+</details>
+
+## Returning from inside an if
+
+Now put an `if` inside a function. This is the shape of almost every exercise from here on, so it's worth going slowly.
+
+The problem: a function has to give back **different answers in different situations**. Free shipping for big orders, 5 for small ones. The tool: a `return` inside an `if`.
 
 ```python
 def shipping_cost(order_total):
     if order_total >= 50:       # inside the function
         return 0                # inside the if, inside the function
     return 5                    # inside the function, after the if
+
+print(shipping_cost(80))
+print(shipping_cost(20))
+print(shipping_cost(50))
 ```
 
-Follow it through for an order of 80: the condition is True, so it returns 0, and the function ends right there. (Remember: `return` ends the function immediately.) For an order of 20: the condition is False, so Python skips the indented `return 0`, carries on, and reaches `return 5`.
+```text
+0
+5
+0
+```
+
+The `if` is indented once, because it's inside the function. The `return 0` is indented twice, because it's inside the `if`, which is inside the function.
+
+Remember from the last lesson: **`return` ends the function immediately**. That's what makes this work. Follow it for 80:
+
+1. `order_total` is 80.
+2. Is 80 >= 50? `True`, so Python runs the indented line under the `if`.
+3. `return 0`: hand back 0, and **leave the function**. The `return 5` line never runs.
+
+Now follow it for 20:
+
+1. `order_total` is 20.
+2. Is 20 >= 50? `False`, so Python skips `return 0`.
+3. It carries on to the next line in the function, `return 5`, and hands back 5.
+
+So the last line is only ever reached when the `if` didn't return. You don't need to write "if it's under 50" for it. Here's that effect made visible, with a print between the two returns:
+
+```python
+def size(n):
+    if n >= 10:
+        return "big"
+    print("checking small")
+    return "small"
+
+print(size(15))
+print(size(3))
+```
+
+```text
+big
+checking small
+small
+```
+
+For 15, the function returned "big" straight away, so "checking small" never printed. For 3, it got past the `if`, printed, and returned "small".
+
+### The trap: a path with no return
+
+What if the `if` is False, and there's nothing after it?
+
+```python
+def grade(score):
+    if score >= 50:
+        return "pass"
+
+print(grade(70))
+print(grade(30))
+```
+
+```text
+pass
+None
+```
+
+For 30, the `if` is skipped, and the function reaches its end without meeting a `return`. You know what a function gives back then: `None`. So **every path** through a function needs a `return`. If a check ever says your function "gave back None" for some values but not others, look for the path that has no return.
+
+<details>
+<summary>Quick check: in `shipping_cost` above, what does `shipping_cost(50)` give back, and which return line gives it?</summary>
+
+`0`, from `return 0` inside the `if`. 50 >= 50 is True, so the function returns there, and `return 5` never runs.
+</details>
 
 ## elif and else: more than one path
 
-Often there are several possibilities:
+Often there are more than two possibilities. Free shipping from 50, cheap shipping from 20, and full price below that:
 
 ```python
-if order_total >= 50:
-    shipping = 0
-elif order_total >= 20:
-    shipping = 2.5
-else:
-    shipping = 5
+def shipping_for(order_total):
+    if order_total >= 50:
+        shipping = 0
+    elif order_total >= 20:
+        shipping = 2.5
+    else:
+        shipping = 5
+    return shipping
+
+print(shipping_for(80))
+print(shipping_for(30))
+print(shipping_for(10))
 ```
 
-- `elif` means "else, if…": checked only if everything above it was False.
-- `else` catches everything that's left. It has no condition.
+```text
+0
+2.5
+5
+```
+
+- **`elif`** means "else, if...": a further condition, checked only if everything above it was False.
+- **`else`** catches everything that's left. It has no condition, just a colon. It must come last.
 
 Python checks the conditions **from the top** and runs the block under the **first one that's True**. Then it skips the rest. **Only one block ever runs.**
 
-Follow it for 30: is 30 >= 50? No. Is 30 >= 20? Yes, so shipping = 2.5, and the `else` is skipped.
+Follow it for 30:
 
-Order matters. If the 20 check came first, an order of 80 would match it first and never reach the 50 check.
+| Line | Question | Answer | What happens |
+| --- | --- | --- | --- |
+| `if order_total >= 50:` | Is 30 >= 50? | False | Skip this block |
+| `elif order_total >= 20:` | Is 30 >= 20? | True | Run this block: shipping = 2.5. Skip everything below. |
+| `else:` | | | Skipped, because a block above already ran |
+| `return shipping` | | | After the whole if / elif / else. Returns 2.5. |
 
-<details>
-<summary>Quick check: in the example above, what's shipping for an order of 10?</summary>
+For 80, the very first condition is True, so shipping is 0, and the `elif` isn't even asked, even though 80 is also more than 20.
 
-`5`. Neither condition is True, so the `else` runs.
-</details>
+`elif` and `else` can't stand alone. They only make sense straight after an `if` block. An `else` with no `if` above it is a SyntaxError: `invalid syntax`.
 
-## Combining conditions
+### Order matters
 
-- `and`: **both** must be True.
-- `or`: **at least one** must be True.
-- `not`: flips True to False, and False to True.
+Swap the first two conditions:
 
 ```python
-if password_ok and not account_locked:
-    print("Welcome")
+def shipping_for(order_total):
+    if order_total >= 20:
+        shipping = 2.5
+    elif order_total >= 50:
+        shipping = 0
+    else:
+        shipping = 5
+    return shipping
+
+print(shipping_for(80))
 ```
 
-"If the password is right, and the account is **not** locked."
+```text
+2.5
+```
 
-A bool variable can be a condition all by itself: `if is_international:` means the same as `if is_international == True:`, and reads better.
+An order of 80 matches the 20 check first, so it gets 2.5, and the 50 check is never asked. No error, just a wrong answer. When conditions overlap, put the **most specific** one, or the one that must win, first.
 
-When you read a combined condition, try it with each combination of True and False. That's how the bug in this lesson's second task shows itself.
+### elif versus a second if
 
-## Test the edges
+Two separate `if`s are not the same as `if` / `elif`. With two `if`s, **both** questions are asked, and both blocks can run:
 
-When you read or test a condition, try three kinds of value:
+```python
+def shipping_for(order_total):
+    shipping = 5
+    if order_total >= 50:
+        shipping = 0
+    if order_total >= 20:
+        shipping = 2.5
+    return shipping
 
-- One clearly inside the range, like 80.
-- One clearly outside it, like 20.
-- **Exactly the boundary**, like 50, and just either side of it, like 49.99.
+print(shipping_for(80))
+```
 
-The boundary is where `>` versus `>=` bugs hide. "Free shipping on orders of **50 or more**" needs `>=`. With `>`, an order of exactly 50 gets charged, and only a test at exactly 50 catches it. Testers call this **boundary testing**, and these mistakes **boundary bugs**.
+```text
+2.5
+```
+
+For 80, the first `if` sets shipping to 0. Then the second `if` is asked too, is also True, and overwrites it with 2.5. `elif` would have stopped after the first match.
+
+### With return in each branch
+
+When every branch returns, the shape is the same, but each block ends the function on the spot:
+
+```python
+def ticket_price(age, is_member):
+    if is_member:
+        return 6
+    elif age >= 65:
+        return 7
+    else:
+        return 10
+
+print(ticket_price(30, True))
+print(ticket_price(70, True))
+print(ticket_price(65, False))
+print(ticket_price(64, False))
+```
+
+```text
+6
+6
+7
+10
+```
+
+Read the rules out of the code: members always pay 6. Non-members aged 65 or over pay 7. Everyone else pays 10. Look at the second call: a member aged 70 pays 6, not 7, because the member check comes first and returns. The order of the branches **is** the order of the rules.
+
+This is exactly the shape of the exercise: one rule per branch, the rule that must win first, a `return` in each, and an `else` for everyone left over.
+
+<details>
+<summary>Quick check: in the first `shipping_for` above, what's shipping for an order of 10?</summary>
+
+`5`. Neither condition is True (10 isn't 50 or more, nor 20 or more), so the `else` block runs.
+</details>
+
+## Combining conditions: and, or, not
+
+Some rules have two parts. "Let someone log in if their password is right **and** their account isn't locked." One comparison can't say that. You combine conditions with three words:
+
+- **`and`**: True only when **both** sides are True.
+- **`or`**: True when **at least one** side is True.
+- **`not`**: flips one value. `not True` is False, `not False` is True.
+
+Here's every combination, run through Python:
+
+| `a` | `b` | `a and b` | `a or b` |
+| --- | --- | --- | --- |
+| True | True | True | True |
+| True | False | False | True |
+| False | True | False | True |
+| False | False | False | False |
+
+`and` is strict: one False spoils it. `or` is generous: one True is enough.
+
+Now the login rule:
+
+```python
+def can_log_in(password_ok, account_locked):
+    if password_ok and not account_locked:
+        return True
+    return False
+
+print(can_log_in(True, False))
+print(can_log_in(True, True))
+print(can_log_in(False, False))
+```
+
+```text
+True
+False
+False
+```
+
+Follow the second call: `password_ok` is True and `account_locked` is True. `not account_locked` flips that to False. So it's `True and False`, which is False. The `if` is skipped, and the function returns False. A locked account stays out, as it should.
+
+You can combine comparisons the same way:
+
+```python
+x = 7
+print(x > 5 and x < 10)
+```
+
+```text
+True
+```
+
+"Is x more than 5, and less than 10?" Both are true for 7.
+
+When you read a combined condition, try it with each combination of True and False, like the table above. That's how the bug in this lesson's second task shows itself.
+
+<details>
+<summary>Quick check: a rule says "staff can see the report if they're a manager **and** in the finance team". Someone writes `if is_manager or in_finance:`. Who gets in who shouldn't?</summary>
+
+Anyone who is **either** a manager **or** in finance: every manager in every team, and everyone in finance. `or` needs only one side to be True. The rule needs `and`.
+</details>
+
+## Boundary bugs
+
+Business rules are written in words. Code needs symbols. The translation is where a whole family of bugs comes from. Each of these phrases means a different symbol:
+
+| The rule says | Includes exactly 50? | Code |
+| --- | --- | --- |
+| "50 or more", "at least 50", "from 50" | Yes | `>= 50` |
+| "more than 50", "over 50" | No | `> 50` |
+| "under 50", "less than 50" | No | `< 50` |
+| "up to 50", "50 or less", "at most 50" | Yes | `<= 50` |
+
+Pick the wrong one, and the code is right for almost every value, and wrong for **exactly one**: the boundary itself. Here's free shipping written both ways, tried on five orders:
+
+```python
+def shipping_wrong(order_total):
+    if order_total > 50:
+        return 0
+    return 5
+
+def shipping_right(order_total):
+    if order_total >= 50:
+        return 0
+    return 5
+```
+
+| Order | `shipping_wrong` (`>`) | `shipping_right` (`>=`) |
+| --- | --- | --- |
+| 80 | 0 | 0 |
+| 50.01 | 0 | 0 |
+| **50** | **5** | **0** |
+| 49.99 | 5 | 5 |
+| 20 | 5 | 5 |
+
+Four out of five orders agree. Only the order of exactly 50 shows the bug. A customer who spends exactly 50 is charged for shipping they were promised free. That's a **boundary bug**: a mistake at the exact edge of a range. They're some of the most common bugs in all software, because they hide from anyone who only tries "normal" values.
+
+<details>
+<summary>Quick check: "Children **under** 12 travel free." Which is right: `age < 12` or `age <= 12`?</summary>
+
+`age < 12`. "Under 12" doesn't include 12, so a 12-year-old pays. `age <= 12` would let 12-year-olds travel free too.
+</details>
+
+## Boundary testing: how to find them
+
+You can't see a boundary bug by trying 80 and 20. You have to go looking for it. When you read or test a condition, try these kinds of value:
+
+1. One **clearly inside** the range, like 80.
+2. One **clearly outside** it, like 20.
+3. **Exactly the boundary**, like 50.
+4. **Just either side** of it, like 49.99 and 50.01.
+
+Testers call this **boundary testing**. It's quick, and it's where the bugs are.
+
+The hidden checks in this lesson's exercise do exactly this. Their names give it away:
+
+```text
+✓ small domestic order costs 5
+✓ exactly 50 ships free
+✓ just under 50 still pays
+✓ international always costs 15
+```
+
+"Exactly 50" and "just under 50" are boundary tests. If you use `>` instead of `>=`, your function still gives the right answer for 20 and for 500, but the "exactly 50" check fails, with a message pointing at `>` versus `>=`.
+
+<details>
+<summary>Quick check: a rule says "orders up to 10 kg ship by post". Which three weights would you test first?</summary>
+
+Exactly 10, and just either side, like 9.99 and 10.01. 10 kg itself should ship by post ("up to" includes it), so the code needs `<= 10`.
+</details>
+
+## Putting it together: from rules to code
+
+Here's a routine for turning written rules into an `if` / `elif` / `else` function, like the exercise:
+
+1. **List the rules in order of priority.** Which one wins when two could both apply? That one goes first. (In the ticket example, "members always pay 6" wins over the age rule.)
+2. **One branch per rule.** The first is `if`, the middle ones `elif`, the leftover case `else`.
+3. **Translate each phrase carefully.** "50 or more" is `>= 50`. Check the table above.
+4. **Give every branch its own `return`.** Then no path falls off the end with None.
+5. **Test the edges.** Try the boundary value and just either side, plus one value for each rule.
 
 <ConsultantNote>
-Business rules, like "free shipping over 50", "discount for members", or "managers can approve refunds", end up as `if` statements. When a client says "the system is charging people wrongly", the bug is very often one condition with the wrong operator, or a missing case.
+Business rules, like "free shipping over 50", "discount for members", or "managers can approve refunds", end up as `if` statements. When a client says "the system is charging people wrongly", the bug is very often one condition with the wrong operator, a branch in the wrong order, or a missing case.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -298,7 +814,8 @@ Business rules, like "free shipping over 50", "discount for members", or "manage
 | **`==` vs `=`** | `==` asks "is it equal?". `=` stores a value. |
 | **Condition** | Anything that's True or False, used after `if` |
 | **`if`** | Runs its indented lines only when the condition is True |
-| **`elif` / `else`** | Further checks, and a catch-all, after an `if`. Only one block runs. |
+| **`elif` / `else`** | Further checks, and a catch-all, after an `if`. Only the first True block runs. |
+| **Return in a branch** | A `return` inside an if ends the function there. Every path needs one, or you get None. |
 | **`and` / `or` / `not`** | Both / at least one / the opposite |
 | **Boundary bug** | A mistake at the exact edge of a range, like `>` instead of `>=` |
 | **Boundary testing** | Testing exactly at the edge, and just either side |

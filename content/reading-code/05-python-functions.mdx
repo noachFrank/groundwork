@@ -3,19 +3,19 @@ id: python-functions
 title: "Python: functions in depth, and return versus print"
 order: 5
 topic: reading-code
-minutes: 60
-summary: Why code is split into functions, the return-versus-print confusion that trips up nearly every beginner, how None sneaks into a program, and a few string tools you'll use constantly.
+minutes: 90
+summary: Why code is split into functions, the return-versus-print confusion that trips up nearly every beginner, how None sneaks into a program, why the line that crashes is often not the line that's wrong, and a few string tools you'll use constantly. Every example is traced step by step, with what Python really prints.
 connectivity: offline
 prerequisites:
   - id: python-lists-loops
     need: essential
-    why: The examples loop and branch inside functions.
+    why: The examples loop and branch inside functions, and string positions work like list positions.
   - id: python-first-functions
     need: essential
-    why: Introduces def, parameters and return, which this lesson builds on.
-revision: 2
+    why: Introduces def, parameters, return and None, which this lesson builds on.
+revision: 3
 teaches: [return-vs-print, none-trap, crash-vs-cause, string-index, upper-lower, format-decimals, nested-calls, local-variable, function-reuse, honest-function-names]
-uses: [function, def-keyword, parameter, argument, function-call, return-statement, none-value, if-statement, elif-else, return-in-branch, list-index, str-type, f-string, print-fn, arithmetic, typeerror-str-int, error-message, variable]
+uses: [function, def-keyword, parameter, argument, function-call, return-statement, none-value, if-statement, elif-else, return-in-branch, list-index, negative-index, len-fn, append, str-type, int-float, f-string, print-fn, arithmetic, typeerror-str-int, error-message, reading-errors, variable, assignment, indented-block, function-checks, program-flow]
 predict:
   id: p1
   type: mcq
@@ -28,21 +28,25 @@ tasks:
     type: python
     title: Fix and finish three small functions
     instructions: |
-      You'll use: `return` versus `print`, `[0]` on a string, `.upper()`, and `:.2f` inside an f-string, all from this lesson.
+      You'll use: `return` versus `print`, `[0]` on a string, `.upper()`, and `:.2f` inside an f-string, all from this lesson. Plus `def`, parameters and `return` from *Python: your first functions*.
 
-      `full_name` is written, but it prints instead of returning, so other code can't use its answer. Fix it, then finish the other two.
+      `full_name` is written, but it prints instead of returning, so other code can't use its answer. Press **Run and check** before changing anything: the first two lines of output are `Ada Lovelace` and then `None`, exactly like the example in the Learn section. (The other two `None` lines are the unfinished functions.) Fix it, then finish the other two.
     starter: |
       def full_name(first, last):
+          # This prints the name, but gives back None. Make it give the name back.
           print(first + " " + last)
 
 
       def initials(first, last):
-          # "Ada", "Lovelace" should give "A.L."
+          # "Ada", "Lovelace" should give back "A.L."
+          # and "grace", "hopper" should give back "G.H." (capitals, always).
+          # Hint: first[0] is the first letter of first. .upper() makes a capital copy.
           pass
 
 
       def format_price(amount):
-          # 12.5 should give "$12.50", and 3 should give "$3.00"
+          # 12.5 should give back "$12.50", and 3 should give back "$3.00"
+          # Hint: an f-string with :.2f after the name inside the curly brackets.
           pass
 
 
@@ -54,15 +58,21 @@ tasks:
         code: |
           result = full_name("Ada", "Lovelace")
           assert result is not None, "full_name gave back None. It prints the name, but other code needs it returned. Change print(...) to return ..."
-          assert result == "Ada Lovelace", f'Expected "Ada Lovelace", got "{result}".'
+          assert result == "Ada Lovelace", f'full_name("Ada", "Lovelace") should give back "Ada Lovelace", but it gave back {result!r}. Check the space in the middle.'
       - name: initials
         code: |
-          assert initials("Ada", "Lovelace") == "A.L.", f'Expected "A.L.", got {initials("Ada", "Lovelace")!r}. Use first[0] and last[0].'
-          assert initials("grace", "hopper") == "G.H.", "Initials should be capitals, even if the name isn't. Try .upper()."
+          r = initials("Ada", "Lovelace")
+          assert r is not None, "initials gave back None. Replace pass with a return line."
+          assert r == "A.L.", f'initials("Ada", "Lovelace") should give back "A.L.", but it gave back {r!r}. Use first[0] and last[0], with a dot after each.'
+          r2 = initials("grace", "hopper")
+          assert r2 == "G.H.", f'initials("grace", "hopper") should give back "G.H.", but it gave back {r2!r}. Initials should be capitals even if the name isn\'t. Try first[0].upper().'
       - name: format_price
         code: |
-          assert format_price(12.5) == "$12.50", f'Expected "$12.50", got {format_price(12.5)!r}.'
-          assert format_price(3) == "$3.00", f'Expected "$3.00", got {format_price(3)!r}. Try f"${{amount:.2f}}".'
+          r = format_price(12.5)
+          assert r is not None, "format_price gave back None. Replace pass with a return line."
+          assert r == "$12.50", f'format_price(12.5) should give back "$12.50", but it gave back {r!r}. Try f"${{amount:.2f}}".'
+          r2 = format_price(3)
+          assert r2 == "$3.00", f'format_price(3) should give back "$3.00", but it gave back {r2!r}. Try f"${{amount:.2f}}".'
     solution: |
       def full_name(first, last):
           return first + " " + last
@@ -146,6 +156,53 @@ recall:
     type: self
     prompt: Why do programmers split code into functions?
     modelAnswer: To reuse the same logic in many places without copying it, to give a chunk of code a clear name that explains what it does, to test pieces separately, and to make big programs easier to read and change. Fix a bug in one function and it's fixed everywhere it's used.
+  - id: r5
+    type: mcq
+    prompt: 'A traceback has two "File" lines: `line 7, in <module>` and then `line 5, in receipt_line`. Where did Python actually fail?'
+    options:
+      - Line 7, the first one listed
+      - Line 5, inside receipt_line, the last File line before the error
+      - Somewhere else entirely
+      - Both lines failed
+    answer: 1
+    why: The File lines run from the outside in. Line 7 called receipt_line, and inside it, line 5 is where it failed. But the cause may be earlier still, so work backwards from there.
+  - id: r6
+    type: mcq
+    prompt: 'With `word = "Python"`, what is `word[1]`?'
+    options: ['"P"', '"y"', '"t"', An error]
+    answer: 1
+    why: 'Like lists, strings count from 0. word[0] is "P", so word[1] is "y".'
+  - id: r7
+    type: mcq
+    prompt: 'After `name = "grace"` then `name.upper()`, what does `print(name)` show?'
+    options: [GRACE, grace, Grace, None]
+    answer: 1
+    why: '`.upper()` gives back a new, capital copy. It doesn''t change name. To keep it, store it: `name = name.upper()`.'
+  - id: r8
+    type: short
+    prompt: 'What does `f"{9.999:.2f}"` give?'
+    accept: ['^\s*"?10\.00"?\s*$']
+    answerText: '"10.00": rounded to two decimal places, as text.'
+  - id: r9
+    type: mcq
+    prompt: 'With `def double(x): return x * 2` and `def add_one(x): return x + 1`, what is `add_one(double(5))`?'
+    options: ["11", "12", "10", An error]
+    answer: 0
+    why: The inside call runs first. double(5) is 10, then add_one(10) is 11.
+  - id: r10
+    type: mcq
+    prompt: 'A function stores `total = price * 1.2` and returns it. Outside, after calling it, `print(total)` gives a NameError. Why?'
+    options:
+      - The function didn't run
+      - total is a local variable. It only existed while the function ran. Store the returned value instead.
+      - print can't show numbers
+      - total is a reserved word
+    answer: 1
+    why: 'Variables made inside a function vanish when it ends. Write `total = add_tax(10)` to catch the returned value in a variable of your own.'
+  - id: r11
+    type: self
+    prompt: 'A function is called `total_with_tax(price)`, but its body is `return price * 0.2`. What''s wrong, and why does it matter?'
+    modelAnswer: The name promises the total including tax, but it returns only the tax. Anyone who trusts the name will charge 2 instead of 12. Either the name or the body is wrong. Code is read by the name far more than by the body, so a name that lies causes bugs elsewhere.
 cards:
   - id: def
     front: 'What are the parts of `def add(a, b): return a + b`?'
@@ -159,6 +216,27 @@ cards:
   - id: crash-vs-cause
     front: Is the line that crashes always the line that's wrong?
     back: No. It's where the problem was noticed. Work backwards to where the bad value came from.
+  - id: reuse
+    front: What's the main practical reason to put a calculation in a function instead of copying it?
+    back: Change it in one place and every use follows. Copies drift apart when one is updated and another is missed.
+  - id: nested-calls
+    front: 'In `add_one(double(5))`, which runs first?'
+    back: The inside call, double(5), giving 10. Its answer becomes the argument to add_one, giving 11.
+  - id: local-variable
+    front: What's a local variable?
+    back: A variable made inside a function, including its parameters. It only exists while the function runs. To get a value out, return it.
+  - id: string-index
+    front: 'With `word = "Python"`, what are `word[0]`, `word[-1]` and `word[6]`?'
+    back: '"P", "n", and `IndexError: string index out of range`, because the last position is 5.'
+  - id: upper-lower
+    front: What do `.upper()` and `.lower()` do to the original string?
+    back: Nothing. They give back a new copy in capitals or small letters. Store the copy if you want to keep it. Without the brackets, you get the tool itself, not the result.
+  - id: format-decimals
+    front: 'What does `f"${amount:.2f}"` give for 3, and what type is it?'
+    back: '"$3.00", a string. Good for showing to people. Do any maths before formatting.'
+  - id: honest-names
+    front: What makes a function name honest?
+    back: It says what the function gives back, and the function does nothing surprising besides. A wrong name misleads every reader.
 testOut:
   - id: t1
     type: mcq
@@ -181,6 +259,8 @@ docs:
     url: https://docs.python.org/3/tutorial/controlflow.html#defining-functions
   - title: "Python tutorial: Fancier output formatting"
     url: https://docs.python.org/3/tutorial/inputoutput.html#fancier-output-formatting
+  - title: "Python docs: String methods"
+    url: https://docs.python.org/3/library/stdtypes.html#string-methods
 videos: []
 ---
 
@@ -189,49 +269,164 @@ videos: []
 - Why programmers split code into functions at all.
 - **return versus print**: the difference that trips up nearly every beginner.
 - How **None** sneaks into a program and causes crashes far away from the real mistake.
-- Why the line that crashes often isn't the line that's wrong.
-- A few string tools you'll use constantly: first letters, capitals, and money with two decimal places.
+- Why the line that crashes often isn't the line that's wrong, and how to work backwards.
+- **Calls inside calls**, and why variables inside a function stay there.
+- A few string tools you'll use constantly: letters by position, capitals, and money with two decimal places.
+- Reading functions critically: does each one do what its name says?
 
-In *Python: your first functions* you learned how to write and call a function. This lesson is about using them well, and reading them critically.
+In *Python: your first functions* you learned how to write and call a function: `def`, <Term id="parameter">parameters</Term>, <Term id="argument">arguments</Term>, `return`, and the `None` a function gives back when it has no return. This lesson is about using them well, and reading them critically. If any of those words feel shaky, a quick look back at that lesson will make this one much easier.
 
 ## Why bother with functions?
 
-You could write every program as one long list of lines. Programmers don't, for four reasons:
+### The problem: copies
 
-- **Reuse.** Write the shipping rules once, and use them from the checkout, the invoice and the order history. Fix a bug in one place, and it's fixed everywhere.
-- **Names explain.** `calculate_tax(order)` tells you what's happening without reading a single line inside it.
+A café adds 20% tax to its prices. Without functions, you might write the same sum everywhere you need it:
+
+```python
+coffee = 3.5 * 1.2
+cake = 4.25 * 1.2
+juice = 2.5 * 1.2
+print(coffee)
+print(cake)
+print(juice)
+```
+
+```text
+4.2
+5.1
+3.0
+```
+
+That works. Now the tax goes up to 25%. You have to find and change **every** `1.2`. In three lines that's easy. In a real program, the same sum might be in the checkout, the receipt, the order history and the monthly report, in different files, written by different people. Miss one, like this:
+
+```python
+coffee = 3.5 * 1.25
+cake = 4.25 * 1.25
+juice = 2.5 * 1.2      # missed this one
+```
+
+and the juice is now charged at the old rate. No error, no warning. Just a wrong price, until a customer or an accountant notices.
+
+### The fix: one function
+
+Put the rule in one function, and use it everywhere:
+
+```python
+def with_tax(price):
+    return price * 1.25
+
+print(with_tax(3.5))
+print(with_tax(4.25))
+print(with_tax(2.5))
+```
+
+```text
+4.375
+5.3125
+3.125
+```
+
+The rate lives in **one** line. Change it there, and every price follows, because they all go through the same function. That's the main reason programmers split code into functions, but there are four in all:
+
+- **Reuse.** Write a rule once, use it from anywhere. Fix a bug in one place, and it's fixed everywhere.
+- **Names explain.** `with_tax(price)` tells you what's happening without reading a single line inside it.
 - **Testing.** A function can be checked on its own, with lots of inputs. That's exactly what Groundwork's hidden checks do with yours.
 - **Smaller pieces.** Big programs are hundreds of small functions calling each other. Each one is small enough to understand.
+
+<details>
+<summary>Quick check: the same discount rule is copied into five places, and you fix a bug in four of them. What happens?</summary>
+
+The fifth place still has the bug, and nothing tells you. Some customers get the right discount and some the wrong one, which is much harder to track down than a bug that happens every time. With one shared function, there's only one place to fix.
+</details>
 
 ## return versus print
 
 This is the most common beginner confusion of all, so it's worth getting completely solid.
 
+### Two functions that look the same
+
 ```python
 def add_printing(a, b):
-    print(a + b)       # shows 5 on screen, gives back None
+    print(a + b)
 
 def add_returning(a, b):
-    return a + b       # gives back 5
-
-x = add_printing(2, 3)    # the screen shows 5, but x is None
-y = add_returning(2, 3)   # nothing appears, but y is 5, ready to use
+    return a + b
 ```
 
-Both look like they "work" when you try them. The difference only shows when other code tries to **use** the answer.
+Try each one on its own and they both seem to "work": one shows 5, and the other gives back 5. The difference only shows when other code tries to **use** the answer:
+
+```python
+x = add_printing(2, 3)
+y = add_returning(2, 3)
+print("x is", x)
+print("y is", y)
+print(y * 10)
+print(x * 10)
+```
+
+```text
+5
+x is None
+y is 5
+50
+Traceback (most recent call last):
+  File "my_script.py", line 12, in <module>
+TypeError: unsupported operand type(s) for *: 'NoneType' and 'int'
+```
+
+(The line numbers count from the top of the whole program, with the two functions above, which is why it says line 12.)
+
+Follow it line by line:
+
+1. `x = add_printing(2, 3)`: Python jumps into add_printing, with a as 2 and b as 3. It prints `5`. That's the first line of output. Then the function ends without a `return`, so the call gives back **None**, and `x` is None.
+2. `y = add_returning(2, 3)`: Python jumps into add_returning. Nothing is printed. It returns 5, so `y` is 5.
+3. `print("x is", x)` shows `x is None`. The 5 that appeared on screen was never stored anywhere.
+4. `print("y is", y)` shows `y is 5`.
+5. `y * 10` is 50. The returned value is a real number you can keep working with.
+6. `x * 10` crashes. You can't multiply None. `NoneType` is the type of None, so the error reads: "you can't use `*` with None and an int".
+
+The screen showing 5 **looked** like an answer. But printing only puts text in front of a person's eyes. The code that called the function got nothing.
+
+### The picture
+
+Think of asking a colleague to add up a bill.
+
+- **print** is them reading the total out loud. You heard it, but if you didn't write it down, you have nothing to put on the invoice.
+- **return** is them handing you a slip of paper with the total on it. You can put it in the invoice, add it to something else, or read it out yourself.
 
 | | `print(x)` | `return x` |
 | --- | --- | --- |
 | Who is it for? | A person looking at the screen | The code that called the function |
 | Can other code use the value? | No | Yes |
+| What does the call give back? | None (unless there's also a return) | x |
 | Does the function stop there? | No, it carries on | Yes, immediately |
 
-A function that **works something out** should almost always **return** it. Let the code that called it decide whether to print it, store it, or use it in another calculation.
+### What you'll see in exercises
+
+Groundwork's starters often end with lines like `print(full_name("Ada", "Lovelace"))`. That line **prints what the function returns**. Here's what it shows when the function prints instead of returning, which is exactly this lesson's exercise before you fix it:
+
+```python
+def full_name(first, last):
+    print(first + " " + last)
+
+print(full_name("Ada", "Lovelace"))
+```
+
+```text
+Ada Lovelace
+None
+```
+
+Two lines. `Ada Lovelace` comes from the `print` **inside** the function. `None` comes from the `print` **outside**, showing what the function gave back. If you ever see a stray `None` under the right answer, this is why.
+
+### The rule
+
+A function that **works something out** should almost always **return** it. Let the code that called it decide whether to print it, store it, or use it in another calculation. Functions whose whole job is showing something to a person, like printing a receipt, can print, and that's fine. Their name should say so.
 
 <details>
-<summary>Quick check: `total = add_printing(2, 3)`. What's in `total`?</summary>
+<summary>Quick check: `total = add_printing(2, 3)`. What appears on screen, and what's in `total`?</summary>
 
-`None`. The function printed 5, but never returned anything, so the call gives back None.
+`5` appears on screen, printed by the function. `total` is `None`, because the function never returned anything.
 </details>
 
 ## How None sneaks in
@@ -244,34 +439,167 @@ def discount_for(total):
         return total * 0.1
     if total >= 50:
         total * 0.05        # works it out, then throws it away!
+
+print(discount_for(150))
+print(discount_for(60))
+print(discount_for(20))
 ```
 
-For 150, it returns 15. For 60, the second `if` is True, but that line has no `return`, so the answer is thrown away and the function falls off the end, returning None. For 20, neither `if` matches, and it also returns None.
+```text
+15.0
+None
+None
+```
 
-The None doesn't cause a problem straight away. It travels on, stored in a variable, until some later line tries to do maths with it:
+Follow each one through:
+
+| Call | `total >= 100`? | `total >= 50`? | What happens | Gives back |
+| --- | --- | --- | --- | --- |
+| `discount_for(150)` | Yes | (never asked) | Returns 150 * 0.1 | `15.0` |
+| `discount_for(60)` | No | Yes | Works out 60 * 0.05, which is 3.0, then throws it away. No return, so it falls off the end. | `None` |
+| `discount_for(20)` | No | No | Neither if runs. Falls off the end. | `None` |
+
+Line 5 is the sneaky one. `total * 0.05` is a perfectly valid line: Python works out 3.0, and since nothing stores or returns it, the 3.0 is simply dropped. Python doesn't warn you. A calculation on its own line, without `return` or `=`, does nothing useful.
+
+### Where it finally crashes
+
+The None doesn't cause a problem straight away. It travels on, stored in a variable, until some later line tries to do maths with it. Add these three lines to the end of the program above (so the last one is line 12):
+
+```python
+price = 60
+discount = discount_for(price)
+print(price - discount)
+```
 
 ```text
+Traceback (most recent call last):
+  File "my_script.py", line 12, in <module>
 TypeError: unsupported operand type(s) for -: 'int' and 'NoneType'
 ```
 
-"Unsupported operand types for `-`" means "you can't subtract these two things", and `NoneType` is the type of None. That's the clue: **something is None that shouldn't be**.
+Read the last line in pieces:
 
-### The crash is where it was noticed, not where it started
+- **"unsupported operand type(s) for -"**: "you can't subtract these two things". (An operand is a value on either side of a symbol like `-`.)
+- **`'int' and 'NoneType'`**: the left one was an int, the 60. The right one was of type NoneType, which means it was **None**.
 
-That error points at the line doing the subtraction, which is perfectly fine. The real mistake is the missing `return`, several lines earlier, in a different function. When a crash makes no sense on its own line, work **backwards**: where did this value come from, and why is it wrong? You'll practice exactly this in the second task.
+So the clue is: **something is None that shouldn't be.** Whenever you see `NoneType` in an error, ask "which function forgot to return?"
+
+### The fix: return on every path
+
+Make sure every way through the function reaches a `return`. Here it is fixed, with the same three `print` lines underneath:
+
+```python
+def discount_for(total):
+    if total >= 100:
+        return total * 0.1
+    if total >= 50:
+        return total * 0.05
+    return 0
+```
+
+```text
+15.0
+3.0
+0
+```
+
+Now 150 gives 15.0, 60 gives 3.0, and 20 reaches the last line and gives 0. When you read a function, follow each path to its end and check it ends in a `return`.
+
+<details>
+<summary>Quick check: in the broken version, what does `discount_for(100)` give back?</summary>
+
+`10.0`. 100 >= 100 is True, so the first `return` runs. Only orders under 100 hit the broken path.
+</details>
+
+## The crash is where it was noticed, not where it started
+
+In the example above, the error points at `print(price - discount)`. That line is perfectly fine. The real mistake is the missing `return`, several lines earlier, inside a different function. Python can only tell you where it **noticed** something impossible, not where the bad value was **made**.
+
+### Reading a traceback with more than one File line
+
+When the crash happens inside a function, the traceback shows the whole route there. Here's a small receipt program:
+
+```python
+def price_with_vat(price):
+    return price * 1.2
+
+def receipt_line(item, price):
+    return item + ": " + price_with_vat(price)
+
+print(receipt_line("Coffee", 3.5))
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 7, in <module>
+  File "my_script.py", line 5, in receipt_line
+TypeError: can only concatenate str (not "float") to str
+```
+
+Read it in this order:
+
+1. **The last line first: what went wrong.** `TypeError: can only concatenate str (not "float") to str`. Someone tried to join text and a decimal number with `+`. You know this one from *Python: values, variables and printing*.
+2. **Then the File lines, from the top: the route.** They go from the outside in. `line 7, in <module>` is the main program, which called receipt_line. `line 5, in receipt_line` is inside that function, where it actually failed. The last File line is where Python was when it gave up.
+3. **Now work backwards.** Line 5 joins `item + ": " + price_with_vat(price)`. The first two are text. What's the third? It comes from price_with_vat, which returns `price * 1.2`, a float. So the cause is mixing text and a number on line 5. (Here it's the same line. In the None example, the cause was in a different function.)
+
+The fix: turn the number into text, for example with an f-string: `return f"{item}: {price_with_vat(price)}"`.
+
+### The habit
+
+When a crash makes no sense on its own line, ask two questions, over and over:
+
+- **Which value here is wrong?** (The error usually names its type, like `NoneType` or `float`.)
+- **Where did that value come from?** Follow it back: to the variable, to the line that stored it, to the function that returned it, to the path through that function.
+
+You stop when you find the line that made the wrong value. That's the line to fix. You'll practice exactly this in the second task, and *Reading errors and tracebacks* goes further later.
+
+<details>
+<summary>Quick check: an error says `line 9, in <module>` and the last line mentions `NoneType`. Line 9 is `print(total + tax)`. Is line 9 the bug?</summary>
+
+Probably not. Line 9 is where Python noticed. One of `total` or `tax` is None. Find where each was stored, and check whether the function that made it returns on every path.
+</details>
 
 ## Calls inside calls
 
-A function call is a value, so you can pass one call straight into another:
+A function call **becomes** the value it returns. So anywhere you can put a value, you can put a call, even inside another call:
 
 ```python
 def double(x):
     return x * 2
 
-print(double(double(3)))    # 12
+def add_one(x):
+    return x + 1
+
+print(double(double(3)))
+print(add_one(double(5)))
+print(double(add_one(5)))
 ```
 
-Python works from the **inside out**: `double(3)` gives 6, then `double(6)` gives 12, then print shows it.
+```text
+12
+11
+12
+```
+
+Python always works from the **inside out**. Follow `add_one(double(5))`:
+
+1. Python can't call add_one yet, because it doesn't know its argument. So it works out the inside first.
+2. `double(5)`: x is 5, returns 10.
+3. The inside call is replaced by its answer, so it's now `add_one(10)`.
+4. `add_one(10)`: x is 10, returns 11.
+5. `print(11)` shows `11`.
+
+Swap them, `double(add_one(5))`, and the order changes the answer: add_one(5) is 6, then double(6) is 12.
+
+This only works because the inner function **returns**. If double printed instead, the inner call would give back None, and the outer call would crash trying to work with it. Nested calls are one of the biggest reasons to return rather than print.
+
+You've seen this before without the name: `print(with_tax(3.5))` is a call inside a call. So is `first[0].upper()` later in this lesson, which works left to right in the same spirit: first `first[0]`, then `.upper()` on that.
+
+<details>
+<summary>Quick check: what does `double(add_one(double(1)))` give?</summary>
+
+`6`. Inside out: double(1) is 2, add_one(2) is 3, double(3) is 6.
+</details>
 
 ## Variables inside a function stay inside
 
@@ -283,57 +611,305 @@ def add_tax(price):
     return total
 
 add_tax(10)
-print(total)      # NameError: name 'total' is not defined
+print(total)
 ```
 
-Outside the function, there's no `total`. That's a good thing: two functions can both use a variable called `total` without interfering. Such variables are called **local** variables. The only way to get a value **out** of a function is to `return` it.
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 6, in <module>
+NameError: name 'total' is not defined
+```
 
-## String tools for the exercise
+The function ran, and `total` was 12.0 inside it. But when the function returned, its variables were thrown away. On line 6, outside the function, there's no `total`. Such variables are called **local variables**: they're local to the function, like a note on a whiteboard that's wiped when the meeting ends.
 
-Three things you'll need in the task, and in plenty of real code:
+Parameters are local too. After `add_tax(10)`, writing `print(price)` outside the function gives `NameError: name 'price' is not defined`.
 
-**A string's letters have positions too.** Like a list, `name[0]` is the first letter, and `name[-1]` the last:
+### Why that's a good thing
+
+It means two functions can both use a variable called `total` without interfering. And a function can't accidentally change a variable outside it with the same name:
 
 ```python
-name = "Ada"
-name[0]     # "A"
-name[-1]    # "a"
+total = 100
+
+def add_tax(price):
+    total = price * 1.2
+    return total
+
+add_tax(10)
+print(total)
 ```
 
-**`.upper()` and `.lower()`** give back a copy in capitals or small letters. Like `append` on lists, they're written with a dot after the value:
+```text
+100
+```
+
+The `total` inside the function is a separate variable that happens to share the name. Storing 12.0 in it didn't touch the `total` outside, which is still 100.
+
+### How to get a value out
+
+The only way to get a value **out** of a function is to `return` it, and then catch it in a variable of your own:
 
 ```python
-"grace".upper()      # "GRACE"
-"grace"[0].upper()   # "G"
+result = add_tax(10)
+print(result)
 ```
 
-**Two decimal places for money.** Inside an f-string's curly brackets, `:.2f` means "show this number with exactly 2 digits after the decimal point":
+```text
+12.0
+```
+
+That's another reason return matters: it's the function's one exit for values.
+
+<details>
+<summary>Quick check: a function sets `count = 5` inside it and returns nothing. Outside, you write `print(count)`. What happens?</summary>
+
+`NameError: name 'count' is not defined`, unless there's a separate `count` outside the function. The `count` inside vanished when the function ended. Return it, and store the result.
+</details>
+
+## Letters by position
+
+The exercise needs someone's initials: the first letter of each name. A string is a sequence of characters, and like a list, each character has a position, counted **from 0**:
+
+```text
+word   =   "P   y   t   h   o   n"
+index:      0   1   2   3   4   5
+from end:  -6  -5  -4  -3  -2  -1
+```
+
+So you get letters out with the same square brackets you use on a list:
+
+```python
+word = "Python"
+print(word[0])
+print(word[1])
+print(word[-1])
+print(len(word))
+```
+
+```text
+P
+y
+n
+6
+```
+
+`word[0]` is the first letter, `word[-1]` the last, and `len` gives the number of characters, just as it gives the number of items in a list.
+
+Go past the end, and you get the same kind of error as with lists. Add this line to the end of the example above:
+
+```python
+print(word[6])
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 6, in <module>
+IndexError: string index out of range
+```
+
+"Python" has 6 letters, so the last position is 5. There's no position 6. The same error comes from an **empty** string, `""`, which has no letters at all, so even `[0]` doesn't exist. That's worth remembering for real data: a form where someone left their surname blank gives `""`, and code that takes `last[0]` will crash.
+
+One difference from lists: you can read a string's letters, but you can't change them in place. Tools like `.upper()`, next, give you a new string instead.
+
+<details>
+<summary>Quick check: with `city = "Paris"`, what are `city[1]` and `city[-2]`?</summary>
+
+`"a"` and `"i"`. Counting from 0: P is 0, a is 1. Counting from the end: s is -1, i is -2.
+</details>
+
+## Capitals and small letters: .upper() and .lower()
+
+Initials should be capitals even if someone typed their name in small letters. **`.upper()`** gives back a copy of the text in capitals, and **`.lower()`** a copy in small letters:
+
+```python
+print("ada lovelace".upper())
+print("McDonald".lower())
+print("R2-D2 ok".upper())
+```
+
+```text
+ADA LOVELACE
+mcdonald
+R2-D2 OK
+```
+
+Digits, spaces and punctuation are left alone. Like `append` on lists, these are written with a dot after the value, then the name, then round brackets.
+
+### It gives back a copy
+
+`.upper()` does **not** change the original. It returns a new string:
+
+```python
+name = "grace"
+loud = name.upper()
+print(loud)
+print(name)
+```
+
+```text
+GRACE
+grace
+```
+
+`name` is still `grace`. So this line on its own does nothing useful, exactly like the thrown-away `total * 0.05` earlier:
+
+```python
+name.upper()     # makes "GRACE", then throws it away
+```
+
+To keep the result, store it (`name = name.upper()`), return it, or use it straight away.
+
+### You can chain it
+
+Because `word[0]` is itself a string, one letter long, you can call `.upper()` on it directly:
+
+```python
+print("grace"[0].upper())
+```
+
+```text
+G
+```
+
+Left to right: `"grace"[0]` is `"g"`, then `.upper()` on that gives `"G"`. That's exactly what you need for initials.
+
+### Forgetting the brackets
+
+Write `.upper` without `()` and Python doesn't run it. It gives you the tool itself instead of its result:
+
+```python
+name = "grace"
+print(name.upper)
+```
+
+```text
+<built-in method upper of str object at 0x000001ECB2A6EA00>
+```
+
+(The long number at the end changes every time.) If you see `built-in method` where you expected text, add the brackets. Try to join it to text and you get an error that says the same thing in a different way: `TypeError: can only concatenate str (not "builtin_function_or_method") to str`.
+
+<details>
+<summary>Quick check: what does `"hopper"[0].upper() + "."` give?</summary>
+
+`"H."`. `"hopper"[0]` is `"h"`, `.upper()` makes it `"H"`, and `+ "."` joins a dot on.
+</details>
+
+## Two decimal places for money
+
+### The problem
+
+Prices should always show two decimal places: `$3.00`, not `$3`, and `$12.50`, not `$12.5`. But Python shows numbers as short as it can, and sometimes, as you saw in the first Python lesson, with tiny leftovers like `0.30000000000000004`.
+
+### The fix: `:.2f` inside an f-string
+
+Inside an f-string's curly brackets, after the value, `:.2f` means "show this number with exactly 2 digits after the decimal point":
 
 ```python
 amount = 3
-f"${amount:.2f}"     # "$3.00"
-f"${12.5:.2f}"       # "$12.50"
+print(f"${amount:.2f}")
+print(f"${12.5:.2f}")
+print(f"{0.1 + 0.2:.2f}")
+print(f"{9.999:.2f}")
 ```
 
-(The `$` there is just a dollar sign in the text.)
+```text
+$3.00
+$12.50
+0.30
+10.00
+```
 
-## Reading functions in other people's code
+Take `{amount:.2f}` apart:
 
-When you read unfamiliar code, start with the function names, what goes in, and what comes back. Only dig into the inside of the ones you need. And check that each function does what its name says.
+| Part | Meaning |
+| --- | --- |
+| `amount` | The value to show. Could be a calculation. |
+| `:` | "Here comes how to show it." |
+| `.2` | Two digits after the decimal point. `.1` would be one, `.0` none. |
+| `f` | As a decimal number ("fixed-point"). |
+
+The `$` before the curly brackets is just a dollar sign in the text. It has nothing to do with the formatting.
+
+It **rounds** when it cuts digits off: 9.999 becomes `10.00`. Because of the way computers store decimals, a few numbers ending in exactly 5 round down instead of up: `f"{2.675:.2f}"` gives `2.67`. For showing prices to people that's fine. Systems that handle real money use special tools for exact decimals, which are beyond this course.
+
+### The result is text
+
+`f"{12.5:.2f}"` gives the **string** `"12.50"`, not a number. That's what you want for showing it, but you can't do maths with it any more:
+
+```python
+price_text = f"{12.5:.2f}"
+print(price_text + 1)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
+TypeError: can only concatenate str (not "int") to str
+```
+
+So do all the maths with numbers first, and format at the very end, just before showing. That's why the exercise's function is called `format_price`: it's the last step, turning a finished number into text for people.
+
+<details>
+<summary>Quick check: what does `f"{7:.2f}"` give? Is it a number?</summary>
+
+`"7.00"`, and no: it's a string. Use the number 7 for maths, and the formatted text for display.
+</details>
+
+## Functions that do what they say
+
+When you read unfamiliar code, you mostly read **function names**. Nobody reads the inside of every function: you see `calculate_tax(order)` and trust that it calculates the tax. So the name is a promise, and a function that breaks it misleads every reader.
+
+Here are two ways a name can lie.
+
+**It gives back something different.**
+
+```python
+def total_with_tax(price):
+    return price * 0.2
+
+print(total_with_tax(10))
+```
+
+```text
+2.0
+```
+
+The name promises the total, 12.0. The body returns only the tax, 2.0. Someone writing the checkout reads the name, uses it as the price, and charges 2 instead of 12. Python can't spot this: the code runs perfectly. Only a person comparing the name with the body can.
+
+**It does something surprising on the side.** A function called `get_user` that also deletes old records, or `format_price` that also sends an email. The caller only wanted a value, and got a side effect they never asked for.
+
+When you review code, for each function ask:
+
+1. From the name alone, what should it give back?
+2. Does every path through it return that? (Remember the None trap.)
+3. Does it do anything else that the name doesn't mention, like printing, changing things outside it, or sending something?
+
+If the name and the body disagree, one of them is wrong, and it's worth asking which.
+
+<details>
+<summary>Quick check: a function called `is_member(name)` returns the text "yes" or "no". Is anything off?</summary>
+
+Names starting with `is_` usually promise `True` or `False`. Code like `if is_member(name):` would treat "no" as true-ish and let everyone in, because any non-empty text counts as true in an if. Either return a bool, or rename it.
+</details>
 
 <ConsultantNote>
-A function called `get_user` that also deletes old records, or `calculate_total` that quietly sends an email, is a warning sign in a code review. Functions should do what their name says, and nothing surprising. Spotting names that lie is part of judging code quality.
+A function called `get_user` that also deletes old records, or `calculate_total` that quietly sends an email, is a warning sign in a code review. Functions should do what their name says, and nothing surprising. Spotting names that lie is part of judging code quality, and you can do it long before you could write the code yourself. When you read unfamiliar code, start with the function names, what goes in, and what comes back. Then dig into only the ones you need.
 </ConsultantNote>
 
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
+| **Reuse** | Writing a rule once, in a function, and calling it from everywhere it's needed |
 | **return vs print** | return gives a value back to code. print only shows it to a person. |
 | **NoneType** | The type of None. Seeing it in an error means something is None that shouldn't be. |
+| **Operand** | A value on either side of a symbol like `+` or `-` |
 | **Crash vs cause** | Errors show where a problem was noticed. Work backwards to where it started. |
-| **Local variable** | A variable made inside a function. It doesn't exist outside. |
-| **NameError** | Python's error when a name doesn't exist (where it's used) |
-| **`text[0]`** | The first character of a string |
-| **`.upper()` / `.lower()`** | A copy of the text in capitals / small letters |
-| **`:.2f`** | In an f-string, show a number with two decimal places |
+| **Nested call** | A call inside another call, like `add_one(double(5))`. The inside runs first. |
+| **Local variable** | A variable made inside a function, including its parameters. It doesn't exist outside. |
+| **NameError** | Python's error when a name doesn't exist where it's used |
+| **`text[0]`** | The first character of a string. `text[-1]` is the last. |
+| **IndexError** | Python's error when a position doesn't exist, like `[6]` in a 6-letter word |
+| **`.upper()` / `.lower()`** | A new copy of the text in capitals / small letters. The original doesn't change. |
+| **`:.2f`** | In an f-string, show a number with two decimal places. The result is text. |
+| **Honest function name** | A name that says what the function gives back, with nothing surprising on the side |

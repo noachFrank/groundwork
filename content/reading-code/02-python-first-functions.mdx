@@ -3,16 +3,16 @@ id: python-first-functions
 title: "Python: your first functions"
 order: 2
 topic: reading-code
-minutes: 60
-summary: Wrap code in a function with def, give it inputs called parameters, hand back an answer with return, and call it as many times as you like. Almost every exercise from here on is written this way, so this lesson builds it up slowly.
+minutes: 110
+summary: Wrap code in a function with def, give it inputs called parameters, hand back an answer with return, and call it as many times as you like. Almost every exercise from here on is written this way, so this lesson builds it up slowly, one piece at a time, with every error you're likely to meet.
 connectivity: offline
 prerequisites:
   - id: python-first-steps
     need: essential
     why: Variables, arithmetic, strings and print, which functions are built from.
-revision: 1
+revision: 2
 teaches: [function, def-keyword, parameter, argument, function-call, return-statement, indented-block, indentation-error, pass-placeholder, none-value, function-checks]
-uses: [python-lang, variable, assignment, arithmetic, str-type, int-float, print-fn, f-string, run-and-check, error-message, typeerror-str-int, comment]
+uses: [python-lang, variable, assignment, arithmetic, str-type, int-float, print-fn, f-string, run-and-check, error-message, typeerror-str-int, comment, program-flow, value-types, reading-errors]
 predict:
   id: p1
   type: mcq
@@ -29,13 +29,78 @@ predict:
   answer: 1
   why: '`double(4)` runs the function with `n` set to 4. It works out 4 * 2 and **returns** 8: hands it back to whoever asked. A function is a small machine: a value goes in, a value comes out.'
 tasks:
+  - id: call-them
+    type: python
+    title: Use a function someone else wrote
+    instructions: |
+      You'll use: calling a function, arguments, and storing what it gives back, all from this lesson's Learn step.
+
+      Before writing your own functions, practise **using** one. The function at the top is finished: don't change it. Your job is to call it, under the numbered comments, and store what it gives back.
+    starter: |
+      # This function is finished. Don't change it.
+      # It takes a number of minutes and gives back how many seconds that is.
+      def minutes_to_seconds(minutes):
+          return minutes * 60
+
+
+      # 1. Call minutes_to_seconds with the argument 5,
+      #    and store what it gives back in a variable called five.
+      #    Hint: the line starts with  five = minutes_to_seconds(
+
+
+      # 2. Make a variable called cooking_time that holds 12.
+      #    Then call minutes_to_seconds with cooking_time as the argument,
+      #    and store what it gives back in a variable called cooking_seconds.
+
+
+      # 3. Print cooking_seconds.
+
+    tests:
+      - name: five holds the answer for 5 minutes
+        code: |
+          assert "five" in globals(), "There's no variable called five yet. Step 1 starts with: five = minutes_to_seconds("
+          assert not callable(five), "five holds the function itself, not its answer. To call it, put brackets with the argument inside straight after the name: minutes_to_seconds(5)"
+          assert five == 300, f"five should be 300 (5 minutes is 300 seconds), but it's {five!r}. Check the argument in the brackets is 5."
+      - name: cooking_seconds is worked out from cooking_time
+        code: |
+          assert "cooking_time" in globals(), "There's no variable called cooking_time yet. Step 2 starts with: cooking_time = 12"
+          assert cooking_time == 12, f"cooking_time should be 12, but it's {cooking_time!r}."
+          assert "cooking_seconds" in globals(), "There's no variable called cooking_seconds yet. Store the answer: cooking_seconds = minutes_to_seconds(cooking_time)"
+          assert not callable(cooking_seconds), "cooking_seconds holds the function itself, not its answer. Add brackets with the argument inside: minutes_to_seconds(cooking_time)"
+          assert cooking_seconds == 720, f"cooking_seconds should be 720 (12 minutes is 720 seconds), but it's {cooking_seconds!r}. Pass cooking_time as the argument."
+      - name: cooking_seconds was printed
+        code: |
+          printed = __output__.strip() or "(nothing)"
+          assert "720" in __output__, f"720 wasn't printed yet. Add print(cooking_seconds) at the end. So far your code printed: {printed}"
+    solution: |
+      def minutes_to_seconds(minutes):
+          return minutes * 60
+
+
+      five = minutes_to_seconds(5)
+
+      cooking_time = 12
+      cooking_seconds = minutes_to_seconds(cooking_time)
+
+      print(cooking_seconds)
+    wrong: |
+      def minutes_to_seconds(minutes):
+          return minutes * 60
+
+
+      five = minutes_to_seconds
+
+      cooking_time = 12
+      cooking_seconds = minutes_to_seconds(cooking_time)
+
+      print(cooking_seconds)
   - id: first-functions
     type: python
     title: Finish three small functions
     instructions: |
-      You'll use: `def`, parameters and `return`, from this lesson, plus arithmetic and joining text from the last one.
+      You'll use: `def`, parameters, `pass` and `return`, from this lesson, plus arithmetic and joining text with `+` from *Python: values, variables and printing*.
 
-      Each function has a comment saying what it should give back. The `print` lines at the bottom call your functions, so you can see what they return when you press **Run and check**.
+      Each function has a comment saying what it should give back. Replace each `pass` with a `return` line, indented under the `def`. The `print` lines at the bottom call your functions, so you can see what they give back when you press **Run and check**. The hidden checks call your functions again with other values, as explained in the Learn step.
     starter: |
       # 1. Give back the price with 20% tax added.
       #    price_with_tax(10) should give back 12.0
@@ -46,14 +111,16 @@ tasks:
 
       # 2. Give back "Hello, " followed by the name and "!".
       #    greeting("Ada") should give back "Hello, Ada!"
+      #    Hint: join three pieces of text with +, and use the parameter, name.
       def greeting(name):
           pass
 
 
       # 3. Write this one yourself, from the def line down.
-      #    A function called rectangle_area that takes width and height,
-      #    and gives back width times height.
+      #    A function called rectangle_area that takes two parameters,
+      #    width and height, and gives back width times height.
       #    rectangle_area(3, 4) should give back 12
+      #    Hint: it has the same shape as total_cost in the Learn step.
 
 
       print(price_with_tax(10))
@@ -64,22 +131,29 @@ tasks:
       - name: price_with_tax adds 20%
         code: |
           r = price_with_tax(10)
-          assert r is not None, "price_with_tax gave back None. Replace pass with a return line, like: return price * 1.2"
-          assert round(r, 2) == 12.0, f"price_with_tax(10) should give back 12.0, but it gave back {r}."
-          assert round(price_with_tax(50), 2) == 60.0, f"price_with_tax(50) should give back 60.0, but it gave back {price_with_tax(50)}. Use the parameter, price, not a fixed number."
+          assert r is not None, "price_with_tax(10) gave back None, which means the function never reached a return line. Replace pass with: return price * 1.2"
+          assert isinstance(r, (int, float)), f"price_with_tax(10) should give back the number 12.0, but it gave back {r!r}."
+          assert round(r, 2) == 12.0, f"price_with_tax(10) should give back 12.0, but it gave back {r!r}."
+          r50 = price_with_tax(50)
+          assert round(r50, 2) == 60.0, f"price_with_tax(50) should give back 60.0, but it gave back {r50!r}. Work it out from the parameter, price, not from a fixed number."
       - name: greeting builds the text
         code: |
           r = greeting("Ada")
-          assert r is not None, "greeting gave back None. Use return, not print, to give the text back."
+          assert r is not None, 'greeting("Ada") gave back None. Use return to hand the text back. (print only shows it on screen, and the function still gives back None.)'
           assert r == "Hello, Ada!", f'greeting("Ada") should give back "Hello, Ada!", but it gave back {r!r}. Check the comma, the space and the !'
-          assert greeting("Sam") == "Hello, Sam!", "greeting should use whatever name it's given, not always Ada."
+          r2 = greeting("Sam")
+          assert r2 == "Hello, Sam!", f'greeting("Sam") should give back "Hello, Sam!", but it gave back {r2!r}. Use the parameter, name, rather than the text "Ada".'
       - name: rectangle_area exists and multiplies
         code: |
-          assert "rectangle_area" in globals(), "There's no function called rectangle_area yet. Start with: def rectangle_area(width, height):"
-          r = rectangle_area(3, 4)
-          assert r is not None, "rectangle_area gave back None. Did you forget return?"
-          assert r == 12, f"rectangle_area(3, 4) should give back 12, but it gave back {r}."
-          assert rectangle_area(5, 2) == 10, "rectangle_area(5, 2) should give back 10."
+          assert "rectangle_area" in globals(), "There's no function called rectangle_area yet. Start with the def line: def rectangle_area(width, height):"
+          try:
+              r = rectangle_area(3, 4)
+          except TypeError as e:
+              raise AssertionError(f"Calling rectangle_area(3, 4) failed with: {e}. Check the def line has two parameters in its brackets, separated by a comma: def rectangle_area(width, height):")
+          assert r is not None, "rectangle_area(3, 4) gave back None. Did you forget return?"
+          assert r == 12, f"rectangle_area(3, 4) should give back 12, but it gave back {r!r}."
+          r2 = rectangle_area(5, 2)
+          assert r2 == 10, f"rectangle_area(5, 2) should give back 10, but it gave back {r2!r}. Use the parameters, width and height, rather than fixed numbers."
     solution: |
       def price_with_tax(price):
           return price * 1.2
@@ -166,6 +240,75 @@ recall:
       - It guesses
     answer: 1
     why: Python uses indentation, usually four spaces, to group lines. The function's body is every indented line under its def.
+  - id: r5
+    type: mcq
+    prompt: 'With `def price_with_tax(price):` and `cost = 20`, you call `price_with_tax(cost)`. Inside the function, what is `price`?'
+    options:
+      - An error, because the names don't match
+      - "20"
+      - The word "cost"
+      - None
+    answer: 1
+    why: Only the value travels into the function. The argument is the variable cost, whose value is 20, so the parameter price is 20. The names never need to match.
+  - id: r6
+    type: mcq
+    prompt: 'A check says "price_with_tax(10) gave back None". What does that tell you?'
+    options:
+      - The answer was 0
+      - The function never reached a return line, for example because pass is still there or return is missing
+      - Python is broken
+      - The argument was None
+    answer: 1
+    why: None is what a function gives back when it ends without a return. Look for a leftover pass, a missing return, or a print where a return should be.
+  - id: r7
+    type: mcq
+    prompt: 'Python says `IndentationError: expected an indented block after function definition on line 1`. What does it want?'
+    options:
+      - A shorter function name
+      - At least one line indented under the def line on line 1
+      - A blank line after the def
+      - Curly brackets
+    answer: 1
+    why: Every def needs a body of at least one indented line. If you have nothing to put there yet, write pass.
+  - id: r8
+    type: mcq
+    prompt: 'Someone writes `def price_with_tax(price): return 12.0`. It prints 12.0 for price_with_tax(10). Why does the hidden check still fail?'
+    options:
+      - The check is broken
+      - The check also calls it with other values, like 50, and it still gives back 12.0 instead of 60.0
+      - 12.0 should be 12
+      - Checks don't allow return
+    answer: 1
+    why: Checks call your function many times with different arguments. The function has to work the answer out from its parameter, not give back a fixed number.
+  - id: r9
+    type: mcq
+    prompt: 'What does `print(price_with_tax)` show, with no brackets after the name?'
+    options:
+      - The answer for 0
+      - "Something like `<function price_with_tax at 0x...>`, because the function wasn't called"
+      - An error
+      - None
+    answer: 1
+    why: Without brackets you're talking about the machine itself, not using it. Brackets after the name are what call it.
+  - id: r10
+    type: mcq
+    prompt: |
+      What does this print?
+
+      ```python
+      def double(n):
+          return n * 2
+          print("Done")
+
+      print(double(5))
+      ```
+    options: ['Done, then 10', '10', '10, then Done', An error]
+    answer: 1
+    why: return hands back 10 and ends the function at once, so the print line inside it never runs.
+  - id: r11
+    type: self
+    prompt: 'Explain the difference between `def total_cost(price, quantity):` and `total_cost(3.5, 2)`, as if to a friend.'
+    modelAnswer: The first is defining. It builds the function, names it total_cost, and says it will be given two values, called price and quantity inside. It runs nothing. The second is calling. It runs the function's indented lines with price set to 3.5 and quantity set to 2, and the call turns into whatever the function returns, here 7.0.
 cards:
   - id: function
     front: What is a function?
@@ -175,13 +318,28 @@ cards:
     back: "`def price_with_tax(price):` defines it, which runs nothing yet. `price_with_tax(10)` calls it, which runs its code with price set to 10."
   - id: param-arg
     front: Parameter or argument?
-    back: "The parameter is the name in the def line (`price`). The argument is the actual value you pass when calling (`10`)."
+    back: "The parameter is the name in the def line (`price`). The argument is the actual value you pass when calling (`10`, or a variable like `cost`). Only the value travels: the names don't have to match."
   - id: return
     front: What does return do?
     back: Hands a value back to the code that called the function, and ends the function there. Without it, the function gives back None.
   - id: indent
     front: Why does indentation matter in Python?
     back: It decides which lines belong to what. A function's body is every line indented under its def.
+  - id: indentation-errors
+    front: What do "expected an indented block", "unexpected indent" and "'return' outside function" mean?
+    back: "Python couldn't make sense of the indentation, so nothing ran. Nothing is indented under a def / a line is indented for no reason / a return isn't indented under any def."
+  - id: pass
+    front: What is pass for?
+    back: It means "do nothing". Python needs at least one line under a def, so pass holds the place until you write the real code. In exercises, replace it.
+  - id: none
+    front: What is None, and when does a function give it back?
+    back: Python's value for "nothing". A function gives it back when it ends without reaching a return, for example when pass is still there.
+  - id: checks
+    front: How do the hidden checks test a function?
+    back: "They call it themselves, many times, with different arguments, and compare what it returns with the right answer. So it must use its parameters and return the answer. The print lines in the starter are just for you."
+  - id: call-errors
+    front: "What do these mean: \"name 'x' is not defined\" and \"missing 1 required positional argument\"?"
+    back: "The first: Python doesn't know that name yet. The def is below the call, or the name is misspelled. The second: the call passed fewer arguments than the def line has parameters."
 testOut:
   - id: t1
     type: mcq
@@ -213,17 +371,52 @@ videos: []
 
 ## In this lesson
 
-- What a **function** is, and why nearly all real code is made of them.
-- How to write one with `def`, give it inputs called **parameters**, and hand back an answer with `return`.
-- How to **call** a function, as many times as you like.
-- Why **indentation**, the spaces at the start of a line, matters so much in Python.
-- How the exercises in the rest of this module are set up, so they make sense from now on.
+- What a **function** is, and the problem it solves.
+- How to write one with **`def`**, give it inputs called **parameters**, and hand back an answer with **`return`**.
+- How to **call** a function, and pass it **arguments**, as many times as you like.
+- Why **indentation**, the spaces at the start of a line, matters so much in Python, and the errors you get when it's wrong.
+- **`pass`** and **`None`**, which you'll meet in every exercise from now on.
+- How the hidden **checks** test your functions, and a step-by-step way to write one from a blank line.
 
-This lesson goes slowly on purpose. Every Python exercise after it uses functions.
+This lesson goes slowly on purpose. **Every Python exercise after it is a function.** If a later exercise ever feels impossible, it's very often a piece of this lesson that's missing, so it's worth coming back to.
+
+As in the last lesson, every example shows exactly what Python prints when you run it, errors included.
+
+## The problem: the same sum, again and again
+
+Say you're writing code for a café's till. Every price needs 20% tax added. Here's a first try, for three items:
+
+```python
+coffee = 10 * 1.2
+cake = 50 * 1.2
+tea = 7.5 * 1.2
+print(coffee)
+print(cake)
+print(tea)
+```
+
+```text
+12.0
+60.0
+9.0
+```
+
+It works. But look at what's repeated: `* 1.2`, three times. In a real till it would be in dozens of places: the menu, the receipt, the daily report.
+
+Now the tax rate changes to 25%. You have to find **every** `* 1.2` in the program and change it. Miss one, and the receipt says one thing while the report says another. Nobody tells you which one you missed.
+
+What you want is to write the rule "add 20% tax" **once**, give it a name, and use that name everywhere. Then a change to the rule is a change in one place. That's what a function is.
 
 ## A function is a small machine
 
-Imagine a machine in a café: put in a price, and it gives you back the price with tax added. You don't need to know how it works inside. You just use it, as often as you like, with any price.
+Imagine a machine on the café counter: put in a price, and it gives you back the price with tax added. You don't need to know how it works inside. You just use it, as often as you like, with any price.
+
+```text
+         ┌────────────────────┐
+  10 ──▶ │   price_with_tax   │ ──▶ 12.0
+         └────────────────────┘
+       goes in               comes back
+```
 
 A **function** is that machine, in code. It's a named piece of code that:
 
@@ -231,9 +424,21 @@ A **function** is that machine, in code. It's a named piece of code that:
 - **does some work** with them,
 - and **gives an answer back**.
 
-You've already used functions without knowing it. `print(...)` is a function: you give it a value, and it shows it. `int(...)` is a function: you give it text like `"30"`, and it gives back the number 30. Those were written for you. Now you'll write your own.
+You've already used functions without knowing it:
 
-## Writing one
+- `print(...)` is a function. You give it a value, and it shows it on the screen.
+- `int(...)` is a function. You give it text like `"30"`, and it gives back the number `30`.
+- `type(...)` is a function. You give it a value, and it gives back that value's type.
+
+Each time, you wrote a name, then round brackets with a value inside. You never saw the code inside `int`, and you didn't need to. Someone else wrote those functions. Now you'll write your own.
+
+<details>
+<summary>Quick check: in `x = int("30")`, what goes in to the function, and what comes back?</summary>
+
+The text `"30"` goes in. The number `30` comes back, and is stored in `x`.
+</details>
+
+## Writing one: def
 
 Here's a complete function:
 
@@ -243,57 +448,234 @@ def price_with_tax(price):
     return total
 ```
 
-Line by line:
+The first line is called the **`def` line**. Taken apart:
+
+| Part | What it means |
+| --- | --- |
+| `def` | "I'm **def**ining a new function." |
+| `price_with_tax` | The function's name. Same rules as variable names: letters, numbers and underscores, no spaces. |
+| `(price)` | The function will be given one value, and inside the function that value will be called `price`. |
+| `:` | The colon means "the function's code comes next, indented underneath". It **must** be there. |
+
+Then the lines underneath:
 
 | Line | What it means |
 | --- | --- |
-| `def price_with_tax(price):` | "**Def**ine a new function called `price_with_tax`. When it's used, it will be given one value, and inside the function that value will be called `price`." The line **must** end with a colon `:`. |
 | `    total = price * 1.2` | Indented, so it's part of the function. Works out the price plus 20% and stores it as `total`. |
 | `    return total` | Indented too. Hands the value of `total` **back** to whoever used the function, and ends the function. |
 
-The name in brackets, `price`, is a **parameter**: a placeholder name for a value the function will be given later. It works like a variable that only exists inside the function.
+The indented lines are called the function's **body**. The name in brackets, `price`, is a **parameter**: a placeholder name for a value the function will be given later. More on both below.
+
+Forget the colon, and Python stops before running anything:
+
+```python
+def price_with_tax(price)
+    return price * 1.2
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1
+    def price_with_tax(price)
+                             ^
+SyntaxError: expected ':'
+```
+
+It's a **SyntaxError**, like the missing quote in the last lesson: Python couldn't read the code at all. The `^` points to the end of line 1, where the colon should be.
 
 ### Defining isn't running
 
-This is the part that surprises people. Writing a `def` **doesn't run anything**. It just builds the machine and gives it a name, ready for later. If your program were only the three lines above, nothing would happen at all.
+This is the part that surprises people. Here's a program that's **only** the function, with nothing else:
+
+```python
+def price_with_tax(price):
+    total = price * 1.2
+    return total
+```
+
+Run it, and the output is... empty. Nothing at all.
+
+Python still reads it from the top, as always. When it reaches a `def`, it reads the whole function and stores it under its name, ready for later. It **doesn't run** the body. A `def` builds the machine and puts it on the counter. Nobody has used it yet.
 
 <details>
-<summary>Quick check: what's the parameter in `def greeting(name):`?</summary>
+<summary>Quick check: what's the parameter in `def greeting(name):`? And what does running just that def line and its body print?</summary>
 
-`name`. It's the placeholder for whatever value the function is given when it's called.
+The parameter is `name`: the placeholder for whatever value the function is given when it's called. Running only the def prints nothing, because defining a function doesn't run it.
 </details>
 
 ## Calling it
 
-To use a function, you **call** it: write its name, followed by round brackets with the value inside.
+To use a function, you **call** it: write its name, followed by round brackets with a value inside. Here's the function, plus two lines that call it and use the answer. The line numbers are on the left, so we can follow the order:
 
-```python
-price_with_tax(10)
+```text
+1  def price_with_tax(price):
+2      total = price * 1.2
+3      return total
+4
+5  bill = price_with_tax(50)
+6  print(bill)
 ```
 
-When Python reaches that line, it:
-
-1. Jumps into the function.
-2. Sets `price` to `10`.
-3. Runs the indented lines: `total` becomes `12.0`.
-4. Hits `return total`, and jumps back with the answer, `12.0`.
-
-The value you put in the brackets when calling, here `10`, is called an **argument**. So: the **parameter** is the name in the `def` line, and the **argument** is the actual value you pass in.
-
-The call itself becomes the returned value, so you can use it anywhere you'd use a value:
-
-```python
-print(price_with_tax(10))          # 12.0
-bill = price_with_tax(50)          # bill is now 60.0
-both = price_with_tax(10) + price_with_tax(50)   # 72.0
+```text
+60.0
 ```
 
-Write the machine once, use it as often as you like, with any value.
+Follow Python through it. It's not quite top to bottom any more:
+
+| Step | Line | What happens | `price` | `total` | `bill` |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 to 3 | Reads the def. Stores the function under the name `price_with_tax`. Runs nothing inside it. | | | |
+| 2 | 5 | Sees `price_with_tax(50)`: a call. Jumps into the function, with `price` set to `50`. | 50 | | |
+| 3 | 2 | Works out 50 * 1.2, and stores 60.0 in `total`. | 50 | 60.0 | |
+| 4 | 3 | `return total`: jumps back to line 5, carrying the answer, 60.0. | | | |
+| 5 | 5 | The call has turned into 60.0, so line 5 is now `bill = 60.0`. | | | 60.0 |
+| 6 | 6 | Prints `bill`. | | | 60.0 |
+
+The key idea is step 5: **a call turns into the value the function returns.** So you can use a call anywhere you could use a value:
+
+```python
+print(price_with_tax(10))
+bill = price_with_tax(50)
+both = price_with_tax(10) + price_with_tax(50)
+print(both)
+```
+
+```text
+12.0
+72.0
+```
+
+On the third line, Python calls the function twice: once with 10 (giving 12.0) and once with 50 (giving 60.0). Then it adds 12.0 and 60.0. Each call is completely separate, and `price` gets a fresh value every time.
+
+That's how the till problem is solved. Write the machine once, use it as often as you like, with any value. When tax changes, change the one line inside the function, and every call uses the new rate.
 
 <details>
 <summary>Quick check: after `bill = price_with_tax(100)`, what's in `bill`?</summary>
 
-`120.0`. The function returns 100 * 1.2, and that's stored in `bill`.
+`120.0`. The function returns 100 * 1.2, the call turns into 120.0, and that's stored in `bill`.
+</details>
+
+### Forgetting the brackets
+
+The brackets are what **call** the function. Without them, you're talking about the machine itself, not using it:
+
+```python
+print(price_with_tax)
+```
+
+```text
+<function price_with_tax at 0x00000294961ED760>
+```
+
+That's Python saying "this is a function called price_with_tax, stored at this place in memory". The long number changes every time you run it. No error, but no answer either. If you ever see `<function ...>` where you expected a number, look for missing brackets.
+
+### Define it before you call it
+
+Python reads from the top. So the `def` has to come **before** the first call:
+
+```python
+print(price_with_tax(10))
+
+def price_with_tax(price):
+    return price * 1.2
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1, in <module>
+NameError: name 'price_with_tax' is not defined
+```
+
+On line 1, Python hasn't reached the `def` yet, so it doesn't know any function by that name. You met **NameError** in the last lesson: "I don't know that name". You get the same error from a typo, like `Price_with_tax(10)` or `price_with_text(10)`: names must match exactly, capitals included.
+
+That's why exercises always have the functions at the top and the `print` lines at the bottom.
+
+<details>
+<summary>Quick check: you see `<function greeting at 0x000001F3...>` where you expected "Hello, Ada!". What's missing?</summary>
+
+The brackets, and the argument inside them. `print(greeting)` shows the function itself. `print(greeting("Ada"))` calls it and shows what it gives back.
+</details>
+
+## Parameters and arguments
+
+Two words for the two ends of the machine:
+
+- A **parameter** is the name in the `def` line. Here, `price`. It's a placeholder: it has no value until the function is called.
+- An **argument** is the actual value you pass in when you call it. In `price_with_tax(10)`, the argument is `10`.
+
+When you call the function, Python sets the parameter to the argument, then runs the body. Each call can pass a different argument.
+
+### The argument can be a variable, with any name
+
+This is the bit that most often confuses people, so slowly:
+
+```python
+def price_with_tax(price):
+    return price * 1.2
+
+cost = 20
+print(price_with_tax(cost))
+```
+
+```text
+24.0
+```
+
+The variable outside is called `cost`. The parameter inside is called `price`. They **don't have to match**. Here's what happens on the last line:
+
+1. Python looks up `cost`: it's 20.
+2. It calls the function with the **value** 20.
+3. Inside, `price` is set to 20. The function never knows the value came from a variable called `cost`.
+
+Only the value travels into the function, never the name. The argument can be a number, a variable, or even a calculation: `price_with_tax(3 + 7)` works out 3 + 7 first, and the function receives 10.
+
+And the parameter only exists **inside** the function, while it runs. Outside, there's no `price`:
+
+```python
+def price_with_tax(price):
+    return price * 1.2
+
+print(price_with_tax(10))
+print(price)
+```
+
+```text
+12.0
+Traceback (most recent call last):
+  File "my_script.py", line 5, in <module>
+NameError: name 'price' is not defined
+```
+
+(Lesson 5 explains why that's a good thing.)
+
+### Text arguments need quotes
+
+Same rule as always: text is in quotes. Leave them off, and Python thinks you mean a variable:
+
+```python
+def greeting(name):
+    return "Hello, " + name + "!"
+
+person = "Sam"
+print(greeting(person))
+print(greeting("Ada"))
+print(greeting(Ada))
+```
+
+```text
+Hello, Sam!
+Hello, Ada!
+Traceback (most recent call last):
+  File "my_script.py", line 7, in <module>
+NameError: name 'Ada' is not defined
+```
+
+`greeting(person)` passes the value of the variable `person`, which is "Sam". `greeting("Ada")` passes the text "Ada". `greeting(Ada)`, with no quotes, asks for a variable called `Ada`, and there isn't one.
+
+<details>
+<summary>Quick check: with the greeting function above, you write `visitor = "Grace"` then `greeting(visitor)`. Inside the function, what is `name`?</summary>
+
+`"Grace"`. The value of `visitor` is passed in, and the parameter `name` is set to it. The variable's name, visitor, doesn't matter to the function.
 </details>
 
 ## More than one parameter
@@ -301,61 +683,347 @@ Write the machine once, use it as often as you like, with any value.
 A function can take several values. Separate them with commas, both in the `def` line and when calling:
 
 ```python
-def rectangle_area(width, height):
-    return width * height
+def total_cost(price, quantity):
+    return price * quantity
 
-rectangle_area(3, 4)    # width is 3, height is 4, gives back 12
+print(total_cost(3.5, 2))
 ```
 
-They're matched up **in order**: the first argument goes to the first parameter, the second to the second.
+```text
+7.0
+```
 
-Notice this function's body is a single line. You can return a calculation directly, without storing it in a variable first.
+They're matched up **in order**: the first argument goes to the first parameter, the second to the second. So in `total_cost(3.5, 2)`, `price` is 3.5 and `quantity` is 2.
+
+Notice this function's body is a single line. You can `return` a calculation directly, without storing it in a variable first. Python works out `price * quantity`, then returns the answer.
+
+Order matters whenever the two parameters do different jobs:
+
+```python
+def describe(name, age):
+    return f"{name} is {age}"
+
+print(describe("Ada", 36))
+print(describe(36, "Ada"))
+```
+
+```text
+Ada is 36
+36 is Ada
+```
+
+Python doesn't know which value "should" be the name. It just matches them up first to first, second to second.
+
+### Too few or too many arguments
+
+The number of arguments has to match the number of parameters. One too few:
+
+```python
+def total_cost(price, quantity):
+    return price * quantity
+
+print(total_cost(3.5))
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 4, in <module>
+TypeError: total_cost() missing 1 required positional argument: 'quantity'
+```
+
+Read it as: "you called total_cost, but didn't give it a value for `quantity`." ("Positional" just means matched by position: first to first.) One too many:
+
+```python
+def total_cost(price, quantity):
+    return price * quantity
+
+print(total_cost(3.5, 2, 4))
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 4, in <module>
+TypeError: total_cost() takes 2 positional arguments but 3 were given
+```
+
+Both errors point to the line with the **call**. Compare the call with the `def` line, and count.
+
+<details>
+<summary>Quick check: with `def area(width, height):`, what goes wrong with `area(5)`?</summary>
+
+Python stops with `TypeError: area() missing 1 required positional argument: 'height'`. Width gets 5, and there's nothing left for height.
+</details>
+
+## return: handing the answer back
+
+`return` does two jobs at once:
+
+1. It **hands a value back** to the line that called the function. The call turns into that value.
+2. It **ends the function**, immediately. Any lines after it in the function don't run.
+
+The second job surprises people:
+
+```python
+def double(n):
+    return n * 2
+    print("This line never runs")
+
+print(double(5))
+print(double(21))
+```
+
+```text
+10
+42
+```
+
+The `print` inside the function never runs, for either call. As soon as Python reaches `return`, it leaves the function with the answer. (You'll use this on purpose in the next lesson, to return different answers in different situations.)
+
+### Showing isn't giving back
+
+Here's a function that looks like it works, but doesn't hand anything back:
+
+```python
+def say_hi(name):
+    print("Hi " + name)
+
+x = say_hi("Ada")
+print(x)
+```
+
+```text
+Hi Ada
+None
+```
+
+The first line of output comes from the `print` **inside** the function: it shows the text on the screen. But there's no `return`, so the function gives nothing back, and `x` ends up holding `None` (more on None below). So `print` shows a value to **you**. `return` hands it to the **code**. Lesson 5 goes much deeper into this difference. For now, remember: the exercises' checks look at what your function **returns**, not at what it prints.
+
+<details>
+<summary>Quick check: what does `print(double(3) + 1)` show, with the double function above?</summary>
+
+`7`. `double(3)` returns 6, so the line becomes `print(6 + 1)`.
+</details>
 
 ## Indentation is part of the code
 
 In Python, the spaces at the start of a line aren't just for looks. They decide **what belongs to what**.
 
-Every line that's part of a function must be indented under its `def` line. The usual amount is **four spaces** (in Groundwork's editor, pressing **Tab** puts in four spaces for you). The function ends at the first line that isn't indented any more:
+Think of the `def` line as a heading, and the indented lines as the paragraph under it. Every line that's part of a function must be indented under its `def` line. The usual amount is **four spaces**. In Groundwork's editor, pressing **Tab** puts in four spaces for you. The function ends at the first line that isn't indented any more:
 
 ```python
 def add_tax(price):
-    total = price * 1.2     # inside the function
-    return total            # inside the function
+    total = price * 1.2     # indented: inside the function
+    return total            # indented: inside the function
 
 print(add_tax(10))          # NOT indented: outside, runs after the def
 ```
 
-Get the indentation wrong and Python either refuses to run, with an `IndentationError`, or, worse, runs a line at the wrong time. Many other languages use curly brackets `{ }` to group lines. Python uses indentation instead. You'll see the same idea again with `if` and loops.
+Many other languages use curly brackets to group lines. Python uses indentation instead. You'll see the same idea with `if` in the next lesson and loops in the one after: a line ending in a colon, then indented lines that belong to it.
 
-## `pass`: an empty placeholder
+### When indentation goes wrong
 
-Python doesn't allow a function with nothing inside it. So when you want an empty function, to fill in later, you write `pass`, which means "do nothing":
+Python checks the layout of your **whole** program before it runs any of it. If the indentation doesn't make sense, it stops with an **IndentationError** (or a SyntaxError), and **nothing runs**, not even the lines above the mistake. Compare that with the NameError in the last lesson, where the lines before the error did run.
+
+Here are the four you're most likely to see, with exactly what Groundwork shows.
+
+**1. Nothing indented under the def:**
+
+```python
+def price_with_tax(price):
+return price * 1.2
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2
+    return price * 1.2
+    ^^^^^^
+IndentationError: expected an indented block after function definition on line 1
+```
+
+"The def on line 1 promised a body, and line 2 isn't indented." Fix: indent line 2 by four spaces.
+
+**2. A line indented for no reason:**
+
+```python
+def price_with_tax(price):
+    total = price * 1.2
+      return total
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 3
+    return total
+IndentationError: unexpected indent
+```
+
+Line 3 has six spaces where line 2 has four. Lines in the same body must line up exactly. Fix: make line 3 start at the same place as line 2.
+
+**3. Lines that don't line up on the way back out:**
+
+```python
+def price_with_tax(price):
+        total = price * 1.2
+    return total
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 3
+    return total
+                ^
+IndentationError: unindent does not match any outer indentation level
+```
+
+Line 2 has eight spaces and line 3 has four, so Python can't tell which group line 3 belongs to. "Unindent" means "a line that moves back to the left". Fix: use four spaces for every line in the body.
+
+**4. A return that slipped outside the function:**
+
+```python
+print("Starting")
+
+def add_tax(price):
+    total = price * 1.2
+return total
+
+print(add_tax(10))
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 5
+SyntaxError: 'return' outside function
+```
+
+Line 5 isn't indented, so the function ended after line 4. A `return` only makes sense inside a function. Notice that "Starting" was **not** printed, even though line 1 is fine: Python found the problem before running anything. This lesson's second task is this exact bug.
+
+| Error says | What happened | Fix |
+| --- | --- | --- |
+| expected an indented block | A line ending in `:` has nothing indented under it | Indent the body, or write `pass` |
+| unexpected indent | A line is indented more than the ones around it | Line it up with its neighbours |
+| unindent does not match | A line moved left, but not to a level used before | Use exactly four spaces per level |
+| 'return' outside function | A `return` isn't indented under any `def` | Indent it into the function |
+
+In each case, the line number points at the line **after** or **at** the problem. Look at that line and the one just above it.
+
+<details>
+<summary>Quick check: your code has a print on line 1 and an IndentationError on line 9. What appears in the output?</summary>
+
+Only the error. Indentation and syntax errors are found before anything runs, so line 1's print never happens either.
+</details>
+
+## pass: an empty placeholder
+
+Python doesn't allow a `def` with nothing under it. You just saw the error: "expected an indented block". That's a problem when you want to write the `def` line now and the body later.
+
+**`pass`** solves it. It's a line that means "do nothing", so it can sit in the body and hold the place:
 
 ```python
 def greeting(name):
     pass
+
+print("The program still runs")
 ```
 
-Exercises often give you functions like this. Your job is to **replace `pass`** with real code.
+```text
+The program still runs
+```
 
-## `None`: the answer when there's no answer
+No error. The function exists, it just doesn't do anything yet.
 
-A function that never reaches a `return` line still gives something back: a special value called **`None`**, which is Python's word for "nothing".
+Exercises give you functions like this. Your job is to **replace `pass`** with real code. If you forget to delete it and add your lines underneath, no harm done: `pass` does nothing, and Python carries on to your lines. But it's tidier to delete it.
+
+<details>
+<summary>Quick check: why do exercise starters use `pass` instead of leaving the function empty?</summary>
+
+Because an empty function is an IndentationError, and then nothing in the starter would run. `pass` keeps the code valid until you write the real body.
+</details>
+
+## None: the answer when there's no answer
+
+What does a function with only `pass` give back when you call it? It never reaches a `return` line. So Python gives back a special value called **`None`**: Python's word for "nothing".
 
 ```python
 def greeting(name):
     pass
 
-print(greeting("Ada"))     # None
+result = greeting("Ada")
+print(result)
+print(type(result))
+print(result + 1)
 ```
 
-So if a check says your function "gave back None", it means your function never returned anything. Usually `return` is missing, or `pass` is still there.
+```text
+None
+<class 'NoneType'>
+Traceback (most recent call last):
+  File "my_script.py", line 7, in <module>
+TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'
+```
 
-## Why the exercises use functions
+Line by line:
 
-From now on, most Python exercises ask you to finish a function. Here's why. The hidden checks need to try your code **many times with different values**, including tricky ones, like an empty list or a number exactly on a boundary. A function makes that easy: the checks just call it again and again, each time with different arguments, and compare what it returns with the right answer.
+- `print(result)` shows `None`. Every call to a function that ends without a `return` gives back None.
+- `None` has its own type, **NoneType**. It isn't 0, and it isn't empty text. It's "no value at all".
+- So you can't do maths with it. Adding 1 to None is a TypeError, and the message mentions `'NoneType'`. When you see NoneType in an error, it means something is None that shouldn't be. Lesson 5 shows how to track that down.
 
-So when you see:
+So if a check says your function "gave back None", it means your function never returned anything. There are three usual causes:
+
+1. `pass` is still the only line in the body.
+2. You worked out the answer, but forgot the word `return` in front of it.
+3. You used `print(...)` where you needed `return ...`.
+
+<details>
+<summary>Quick check: `def area(w, h):` has one line, `w * h`, with no return. What does `area(3, 4)` give back?</summary>
+
+`None`. The function works out 12, then throws it away, because nothing returns it. It needs `return w * h`.
+</details>
+
+## How the checks test your functions
+
+From now on, almost every Python exercise asks you to finish a function. Here's why, and what the hidden checks actually do.
+
+### Why functions?
+
+A good check doesn't try your code once. It tries it **many times, with different values**, including tricky ones: an empty list, a number exactly on a boundary, a name it's never seen. If your code were just loose lines, the checks couldn't run it again with different values. A function makes it easy: the checks **call it** again and again, each time with different arguments, and compare what it returns with the right answer.
+
+A hidden check is just a few lines of Python. The one for `price_with_tax` in this lesson's task is roughly:
+
+```python
+r = price_with_tax(10)
+assert r == 12.0
+r50 = price_with_tax(50)
+assert r50 == 60.0
+```
+
+`assert` means "this must be true, or the check fails". So the check calls your function twice, with 10 and with 50, and looks at what comes **back**.
+
+### Why a fixed answer fails
+
+That's why you can't just make the example come out right. Suppose you write:
+
+```python
+def price_with_tax(price):
+    return 12.0
+```
+
+`print(price_with_tax(10))` shows 12.0. Looks done! But the check also calls it with 50:
+
+```text
+✗ price_with_tax adds 20%  price_with_tax(50) should give back 60.0, but it gave back 12.0.
+                           Work it out from the parameter, price, not from a fixed number.
+```
+
+The function has to **use its parameter**, so it works for any value. The examples in the comments are just examples.
+
+### What the print lines at the bottom are for
+
+Starters usually end with some `print` lines that call your functions. They're there **for you**, so you can see what your function returns when you press Run and check. The checks don't read them: they call your function themselves. You can change those lines, add more, or try other values. Just keep the function's name and its parameters exactly as the exercise gives them, because the checks call it by that name.
+
+### Reading a starter
+
+So when an exercise shows you:
 
 ```python
 def shipping_cost(order_total, is_international):
@@ -363,7 +1031,61 @@ def shipping_cost(order_total, is_international):
     return 0
 ```
 
-read it as: "Write code that works out the shipping cost for **any** order_total and is_international, and `return` the answer." The `print` lines at the bottom of the starter are just there so you can see what your function returns.
+read it as: "Write code that works out the shipping cost for **any** order_total and any is_international, and `return` the answer." The `return 0` is a placeholder, like `pass`, so the starter runs. Your real code replaces it, inside the function, indented under the `def`.
+
+## Writing a function from a blank line
+
+Put together, here's a routine for any "write a function" exercise. Let's use it on a new one: *"Write a function called `minutes_to_hours` that takes a number of minutes and gives back how many hours that is. `minutes_to_hours(90)` should give back 1.5."*
+
+**1. Write the def line.** Use the exact name from the instructions, a parameter for each value it's given, brackets, and a colon.
+
+```python
+def minutes_to_hours(minutes):
+```
+
+**2. Ask: what's the sum, using the parameter?** Hours are minutes divided by 60, so `minutes / 60`. Use the parameter's name, not the example number 90.
+
+**3. Return it, indented under the def.**
+
+```python
+def minutes_to_hours(minutes):
+    return minutes / 60
+```
+
+**4. Call it with the example, and a couple of others, and check the answers by hand.**
+
+```python
+print(minutes_to_hours(90))
+print(minutes_to_hours(30))
+print(minutes_to_hours(120))
+```
+
+```text
+1.5
+0.5
+2.0
+```
+
+90 minutes is an hour and a half: right. 30 is half an hour: right. 120 is two hours: right.
+
+**5. Press Run and check, and read every message.** Each failing check says what it expected and what it got. That's your clue for the next change.
+
+If something goes wrong, run down this list:
+
+| You see | Likely cause |
+| --- | --- |
+| "gave back None" | `pass` still there, `return` missing, or `print` instead of `return` |
+| The right answer for the example, but a check fails for another value | A fixed number instead of the parameter |
+| `NameError: name '...' is not defined` | A typo in a name, or text without quotes |
+| `missing 1 required positional argument` | The def line has fewer parameters than the call passes |
+| `IndentationError` | The body isn't lined up four spaces under the def |
+| `<function ...>` in the output | A call without brackets |
+
+<details>
+<summary>Quick check: an exercise says "`double(4)` should give back 8". Someone writes `return 8`. Why will the checks fail?</summary>
+
+The checks will also call it with other numbers, say `double(5)`, and expect 10. A function that always returns 8 only works for 4. It should be `return n * 2`, using the parameter.
+</details>
 
 <ConsultantNote>
 Real programs are made of hundreds of functions calling each other. Good function names make code readable: `calculate_tax(order)` tells you what's happening without reading inside it. When you read unfamiliar code, start with the function names, what goes in, and what comes back. Then dig into only the ones you need.
@@ -375,11 +1097,16 @@ Real programs are made of hundreds of functions calling each other. Good functio
 | --- | --- |
 | **Function** | A named piece of code that takes values in and gives an answer back |
 | **`def`** | Defines a function. Runs nothing by itself. |
+| **Body** | The indented lines under a def: the function's code |
 | **Parameter** | A placeholder name in the def line, like `price` |
-| **Calling** | Using a function: its name and brackets, like `price_with_tax(10)` |
-| **Argument** | The actual value passed in when calling, like `10` |
+| **Calling** | Using a function: its name and brackets, like `price_with_tax(10)`. The call turns into the returned value. |
+| **Argument** | The actual value passed in when calling, like `10` or the value of a variable |
 | **`return`** | Hands a value back to the caller, and ends the function |
 | **Indentation** | Spaces at the start of a line. In Python, they decide what belongs inside what. |
-| **IndentationError** | Python's error when indentation doesn't make sense |
+| **IndentationError** | Python's error when indentation doesn't make sense. Nothing runs. |
+| **SyntaxError** | Python's error when it can't read the code at all, like a missing colon. Nothing runs. |
+| **NameError** | Python doesn't know that name: a typo, missing quotes, or a call before the def |
 | **`pass`** | "Do nothing", used as a placeholder in an empty function |
-| **`None`** | Python's value for "nothing". What a function without return gives back. |
+| **`None`** | Python's value for "nothing". What a function without return gives back. Its type is NoneType. |
+| **`assert`** | In a check: "this must be true". If it isn't, the check fails with a message. |
+| **Hidden checks** | Code that calls your function with many values and compares what it returns |

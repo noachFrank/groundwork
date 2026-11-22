@@ -3,22 +3,25 @@ id: reading-unfamiliar-code
 title: Reading code you didn't write
 order: 13
 topic: reading-code
-minutes: 60
-summary: How to find your way around a project you've never seen, and how to review code, whether a person or an AI wrote it, for the bugs that matter.
+minutes: 95
+summary: How to find your way around a project you've never seen, using Groundwork's own code as practice, and how to review code, whether a person or an AI wrote it, for the bugs that matter.
 connectivity: offline
 prerequisites:
   - id: javascript-in-node
     need: essential
-    why: The code you'll review is a Node server route using async and await.
+    why: The code you'll review is a Node server route using async and await, and you'll trace the API you fetched there.
   - id: remotes-and-pull-requests
     need: essential
     why: You'll review a pull request, and code review was introduced there.
   - id: javascript-basics
     need: essential
     why: The bug is the = versus === trap from that lesson.
-revision: 2
+  - id: javascript-arrays
+    need: essential
+    why: One review example uses ?. and ??, and the task uses objects and functions.
+revision: 3
 teaches: [codebase-map, entry-point, trace-a-feature, search-project, server-route, req-res, request-body, destructuring, linter, review-checklist, trust-the-server, reviewing-ai-code]
-uses: [pull-request, code-review, readme, package-json, npm-scripts, project-setup-checklist, frontend, backend, request-response, async-function, await-keyword, js-object, js-dot-access, triple-equals, equals-vs-assign, boundary-bug, and-or-not, none-trap, type-coercion, api-intro, secret, ai-hallucination, tutor-not-ghostwriter, json, folder]
+uses: [typescript-intro, pull-request, code-review, readme, package-json, npm-scripts, project-setup-checklist, frontend, backend, request-response, async-function, await-keyword, js-object, js-dot-access, js-function, const-let, triple-equals, equals-vs-assign, boundary-bug, and-or-not, none-trap, js-null-undefined, type-coercion, api-intro, secret, ai-hallucination, tutor-not-ghostwriter, json, folder, batch-file, nodejs, fetch-fn, stack-trace, cannot-read-undefined, optional-chaining, nullish-coalescing, server-program, port, localhost, terminal, powershell, practice-folder, pipe, redirect, shell-variable, case-sensitive]
 predict:
   id: p1
   type: mcq
@@ -31,20 +34,51 @@ predict:
   answer: 1
   why: Nobody reads a whole codebase. You build a map, from what it is and where it starts, then follow one real path through it. The rest you look up only when you need it.
 tasks:
+  - id: map-groundwork
+    type: terminal
+    title: Map a real codebase, Groundwork itself
+    instructions: |
+      You'll use: mapping a codebase, finding the entry point, searching a project with `Select-String`, and tracing a feature, all from this lesson.
+
+      Groundwork is a real Node project, and its full code is on your computer, in the folder you unzipped. You'll find where it starts, then follow the practice API's `/orders` address, the one your script fetched in *JavaScript outside the browser*, to the code that answers it.
+
+      Nothing here changes Groundwork's files. Every command only reads them, and saves what it finds in your practice folder.
+    steps:
+      - text: "Open PowerShell, go to your practice folder, and make a folder for this lesson. Then store the path of Groundwork's folder in a variable called `$g`, so you don't have to type it again. (Groundwork fills in the path to its own folder for you.) Then list what's there."
+        command: cd $HOME\Groundwork-Practice; mkdir code-reading; cd code-reading; $g = "{{appDir}}"; Get-ChildItem $g
+      - text: "Step 1 of the map: the README. Read the part called \"Project layout\". `-Context 0,9` means \"show the matching line, and the 9 lines after it\"."
+        command: Select-String -Path $g\README.md -SimpleMatch "Project layout" -Context 0,9
+      - text: "Step 2: the package list. Show the top of package.json and save it. Look for the `\"start\"` script: it names the file Node runs first."
+        command: Get-Content $g\package.json -TotalCount 12 > start-script.txt; Get-Content start-script.txt
+      - text: "Step 3: confirm the entry point. You start Groundwork by double-clicking start.bat. Search it for the file it hands to Node."
+        command: Select-String -Path $g\start.bat -SimpleMatch "launch.mjs"
+      - text: "Step 4: trace a feature. Search every `.ts` file in the server folder for the address `'/orders'`, and save what's found. You should see two lines in `server\\labs\\index.ts`: one `app.get` and one `app.post`. Your line numbers may differ."
+        command: Get-ChildItem $g\server -Recurse -Filter *.ts | Select-String -SimpleMatch "'/orders'" > orders-route.txt; Get-Content orders-route.txt
+      - text: Look at the start of the route that answers your script's request, plus the three lines after it.
+        command: Select-String -Path $g\server\labs\index.ts -SimpleMatch "app.get('/orders'" -Context 0,3
+      - text: "Last step of the trace: where do the orders come from? Search the same file for the list itself. You'll recognize Ada, Grace and the keyboard from your script's output."
+        command: Select-String -Path $g\server\labs\index.ts -SimpleMatch "const orders = [" -Context 0,4
+    checks:
+      - path: code-reading/start-script.txt
+        contains: launch.mjs
+        hint: Run the `Get-Content $g\package.json -TotalCount 12 > start-script.txt` step. If it says it can't find the path, run the first step again in the same window, so `$g` is set.
+      - path: code-reading/orders-route.txt
+        contains: index.ts
+        hint: Run the step that starts with `Get-ChildItem $g\server -Recurse`, in the same window as the first step, so `$g` is set.
   - id: discount-bug
     type: flaw
     title: Review a pull request
     language: javascript
     instructions: |
-      You'll use: reading a server route and destructuring, from this lesson, and the `=` versus `===` trap from *JavaScript for Python people*.
+      You'll use: reading a server route, `req.body` and destructuring, from this lesson, and the `=` versus `===` trap from *JavaScript for Python people*.
 
       A developer opens a pull request: "Add a WELCOME10 code for 10% off a customer's first order." It passed a quick manual test with the code WELCOME10. You're reviewing it. One line means **every** customer gets 10% off, whatever code they type. Which one?
     code: |
       app.post("/api/checkout", async (req, res) => {
-        const { customerId, code, total } = req.body;
+        const { customerId, total } = req.body;
         let discount = 0;
 
-        if (code = "WELCOME10") {
+        if (req.body.code = "WELCOME10") {
           discount = total * 0.1;
         }
 
@@ -53,18 +87,89 @@ tasks:
       });
     flawLines: [5]
     lineNotes:
-      "1": Defining a checkout endpoint that waits on async work is normal.
-      "2": Reading values from the request body is normal. Though should the server trust a total sent by the browser? Note that for later, but it's not the bug asked about.
+      "1": Defining a checkout route that waits on async work is normal.
+      "2": Reading values from the request body with destructuring is normal. Though should the server trust a total sent by the browser? Note that for later, but it's not the bug asked about.
       "3": Starting the discount at 0 is right.
       "6": 10% of the total is the right amount, when the discount applies.
       "9": Saving the order after the discount is right.
-      "10": Returning the order is fine.
+      "10": Sending back the order's id and the amount charged is fine.
     explanation: |
-      `code = "WELCOME10"` uses **one** equals sign, so it **assigns** "WELCOME10" to code instead of comparing. The value of an assignment is the assigned text, which counts as true, so the discount applies to every order. The manual test passed because the tester typed the right code.
+      `req.body.code = "WELCOME10"` uses **one** equals sign, so it **puts** "WELCOME10" into the code instead of comparing. The value of an assignment is the text that was assigned, which counts as true, so the discount applies to every order. Run with the code "NOPE" and a total of 100, it charges 90. The manual test passed because the tester typed the right code.
 
-      The fix is `if (code === "WELCOME10")`. Tools called **linters** flag this pattern automatically, which is one reason good projects use them.
+      The fix is `if (req.body.code === "WELCOME10")`. A **linter** flags this line automatically: "Expected a conditional expression and instead saw an assignment". That's one reason good projects run one.
 
       And line 2's note is a real second issue: the server takes `total` from the browser, which a user could change. Prices should be worked out on the server. Good reviewers notice both: the bug asked about, and the risk nobody mentioned.
+  - id: safe-checkout
+    type: javascript
+    title: A checkout that doesn't trust the browser
+    instructions: |
+      You'll use: `req.body` and destructuring, and "never trust the browser", from this lesson, plus `===` and objects from *JavaScript for Python people*.
+
+      Here's a checkout function shaped like a route: it gets `req`, and `req.body` is what the browser sent. Someone has edited their request so that two mice, which cost 20, arrive with `total: 1`. Write `checkout` so it works the price out from the server's own `prices`, and ignores the total the browser sent.
+
+      It returns an object instead of calling `res.json`, so the checks can look at it. In a real route, you'd send the same object with `res.json(...)`.
+    starter: |
+      // The server's own price list. Nobody outside the server can change it.
+      const prices = { keyboard: 50, mouse: 10, monitor: 200 };
+
+      // req.body is what the browser sent, already turned from JSON into an object.
+      // It has: item, quantity, code, and a total the browser worked out.
+      function checkout(req) {
+        // 1. Pull item, quantity and code out of req.body in one line, with destructuring:
+        //      const { ..., ..., ... } = req.body;
+        // 2. Work out the total from the server's prices: prices[item] * quantity
+        //    (prices[item] looks up the key held in item, like a Python dictionary).
+        //    Don't use req.body.total at all.
+        // 3. If code is exactly "WELCOME10" (use ===), take 10% off.
+        // 4. Return an object like { item: "mouse", charged: 18 }.
+      }
+
+      // An edited request: 2 mice should cost 20, but the browser sent total: 1.
+      const req = { body: { item: "mouse", quantity: 2, code: "WELCOME10", total: 1 } };
+      console.log(checkout(req));
+    tests:
+      - name: returns an object with item and charged
+        code: |
+          const r = checkout({ body: { item: "monitor", quantity: 1, code: "", total: 200 } });
+          assert(r && typeof r === "object", "checkout should return an object like { item: \"monitor\", charged: 200 }, but it returned " + JSON.stringify(r) + ". Check the last line of your function starts with return.");
+          assert(r.item === "monitor", "Expected item to be \"monitor\", got " + JSON.stringify(r.item) + ".");
+      - name: ignores the total the browser sent
+        code: |
+          const r = checkout({ body: { item: "mouse", quantity: 2, code: "", total: 1 } });
+          assert(r && Math.abs(r.charged - 20) < 0.001, "2 mice at 10 each is 20, but you charged " + (r && r.charged) + ". Work the total out from prices[item] * quantity, not from req.body.total.");
+      - name: WELCOME10 takes 10% off
+        code: |
+          const r = checkout({ body: { item: "mouse", quantity: 2, code: "WELCOME10", total: 1 } });
+          assert(r && Math.abs(r.charged - 18) < 0.001, "2 mice cost 20, and 10% off makes 18, but you charged " + (r && r.charged) + ".");
+      - name: other codes get no discount
+        code: |
+          const r = checkout({ body: { item: "monitor", quantity: 1, code: "NOPE", total: 200 } });
+          assert(r && Math.abs(r.charged - 200) < 0.001, "With the code NOPE there's no discount, so a monitor costs 200, but you charged " + (r && r.charged) + ". Compare with ===, not =.");
+    solution: |
+      const prices = { keyboard: 50, mouse: 10, monitor: 200 };
+
+      function checkout(req) {
+        const { item, quantity, code } = req.body;
+        let charged = prices[item] * quantity;
+        if (code === "WELCOME10") {
+          charged = charged - charged * 0.1;
+        }
+        return { item: item, charged: charged };
+      }
+
+      const req = { body: { item: "mouse", quantity: 2, code: "WELCOME10", total: 1 } };
+      console.log(checkout(req));
+    wrong: |
+      const prices = { keyboard: 50, mouse: 10, monitor: 200 };
+
+      function checkout(req) {
+        const { item, code, total } = req.body;
+        let charged = total;
+        if (code === "WELCOME10") {
+          charged = charged - charged * 0.1;
+        }
+        return { item: item, charged: charged };
+      }
   - id: new-codebase
     type: case
     title: "Your first week on a client's codebase"
@@ -128,19 +233,98 @@ recall:
     type: self
     prompt: When you review code, what kinds of problems do you look for, beyond "does it work for the example"?
     modelAnswer: Edge cases like empty lists, missing values and boundaries. Security, like trusting data from the browser, missing permission checks, and secrets in code. Errors that aren't handled. Whether it does what the request actually asked. And whether it's readable, with names that say what things do.
+  - id: r4
+    type: mcq
+    prompt: 'After `const { customerId, code } = req.body;`, what is `code`?'
+    options:
+      - The text "code"
+      - The same as req.body.code
+      - A copy of the whole req.body
+      - Always undefined
+    answer: 1
+    why: Destructuring makes a variable for each name in the braces, holding the value stored under that key. If the key is missing, the variable is undefined.
+  - id: r5
+    type: mcq
+    prompt: 'In a route like `app.post("/api/checkout", async (req, res) => { ... })`, what are req and res?'
+    options:
+      - Two settings files
+      - The request that arrived, and the response the route sends back
+      - The frontend and the backend
+      - Two packages
+    answer: 1
+    why: The server calls your function for each request to that address, and hands it the request to read and the response to fill in.
+  - id: r6
+    type: mcq
+    prompt: What is `req.body`?
+    options:
+      - The data the browser sent with the request, already turned from JSON into an object
+      - The HTML of the page
+      - The server's database
+      - The response being sent back
+    answer: 0
+    why: When the browser sends data, like a form, it travels as JSON in the request's body. The server turns it into an object you can read with dots.
+  - id: r7
+    type: mcq
+    prompt: 'You want to find which code answers the address `/api/bookings` in a 300-file project. What do you do?'
+    options:
+      - Open files at random
+      - Search every file for "/api/bookings", with your editor's search or Select-String
+      - Read the README again
+      - Ask the client
+    answer: 1
+    why: Addresses, visible text and error messages are great search terms. The route that answers the address has to mention it.
+  - id: r8
+    type: mcq
+    prompt: 'An AI "fixes" `Cannot read properties of undefined (reading ''price'')` by changing `prices[item].price` to `prices[item]?.price ?? 0`. The crash is gone. What''s the problem?'
+    options:
+      - None, it's fixed
+      - Unknown items now cost 0 instead of being rejected, so the error is hidden, not fixed
+      - ?. isn't real JavaScript
+      - It's slower
+    answer: 1
+    why: The crash was telling you an unknown item arrived. Turning the check off means those items are now free. The real fix rejects unknown items with a clear error.
+  - id: r9
+    type: self
+    prompt: What does a linter do, and why would a project run one on every change?
+    modelAnswer: A linter reads code without running it and flags common mistakes, like = inside an if, unused variables or misspelled names, with the line number and a rule name. Running it on every change catches those bugs automatically, before a person or the customers ever see them.
+  - id: r10
+    type: mcq
+    prompt: How do you trace a feature, like "Save booking", through a codebase?
+    options:
+      - Read the files in alphabetical order
+      - Start from what you can see on the page, find the request it sends, find the route that answers it, then follow it to where the data is saved
+      - Start with the database and guess
+      - Read only the tests
+    answer: 1
+    why: Following one real action from end to end shows how the frontend, the backend and the data are wired together.
 cards:
   - id: map-codebase
     front: How do you start on an unfamiliar codebase?
     back: README → package.json or requirements.txt → get it running → find the entry point → trace one real feature from start to finish. Look the rest up as needed.
   - id: search
     front: What's the quickest way to find where something happens in a codebase?
-    back: Search the whole project for a word you can see, like a button's label, an error message or a URL. Editors like VS Code search every file at once.
+    back: "Search the whole project for something you can see, like a button's label, an error message or an address. In VS Code, Ctrl+Shift+F. In PowerShell, `Get-ChildItem -Recurse | Select-String -SimpleMatch \"text\"`."
   - id: review-list
     front: What does a good code review check?
     back: Does it do what was asked? Edge cases, error handling, security (trusting input, permissions, secrets), and readability.
   - id: trust-input
     front: Why shouldn't a server trust a price sent by the browser?
     back: Users can change anything their browser sends. Prices, permissions and totals must be worked out or checked on the server.
+  - id: entry-point
+    front: How do you find a project's entry point?
+    back: "Look at how it's started: package.json's \"start\" script (like `node scripts/launch.mjs`), a .bat file, or the command in the README. The file it runs is where the program begins."
+  - id: route-req-res
+    front: 'What does `app.post("/api/checkout", async (req, res) => { ... })` mean?'
+    back: "A route: when a POST request arrives for /api/checkout, run this function. `req` is the request (its data is in `req.body`). `res` is the response, sent with `res.json(...)`."
+  - id: destructuring
+    front: "What does `const { a, b } = obj;` mean?"
+    back: "The same as `const a = obj.a; const b = obj.b;`. One variable per name, holding the value under that key, or undefined if it's missing."
+  - id: linter
+    front: What's a linter?
+    back: "A tool that reads code without running it and flags common mistakes, with a line number and a rule name. ESLint, for JavaScript, flags `if (x = 5)` as \"Expected a conditional expression and instead saw an assignment\"."
+  - id: ai-review
+    front: What's the warning sign when reviewing an AI's fix?
+    back: A fix that makes an error disappear by turning a check off, like `?? 0`, a catch that ignores errors, or a deleted test. Ask what the error was telling you.
 testOut:
   - id: t1
     type: mcq
@@ -167,62 +351,317 @@ docs:
     url: https://google.github.io/eng-practices/review/reviewer/
   - title: "VS Code: Search across files"
     url: https://code.visualstudio.com/docs/editing/codebasics#_search-across-files
+  - title: "MDN: Destructuring"
+    url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Destructuring
+  - title: "ESLint: no-cond-assign"
+    url: https://eslint.org/docs/latest/rules/no-cond-assign
 videos: []
 ---
 
 ## In this lesson
 
-- How to find your way around a project you've never seen, without reading all of it.
-- How to read a typical piece of backend code: a **route** that answers a request.
-- A checklist for reviewing code, whether a teammate or an AI wrote it.
-- The bugs from this whole module, gathered together as things to look for.
+- How to **map** a project you've never seen, without reading all of it: the README, the package list, and the **entry point** where it starts.
+- How to **search** a whole project for the code behind something you can see, and **trace** one feature from end to end. You'll practice on a real codebase you already have: Groundwork.
+- How to read a typical piece of backend code: a **route**, with its **`req`**, **`res`** and **`req.body`**, and the **destructuring** shortcut it often uses.
+- A checklist for **reviewing** code, the tools called **linters** that help, why a server must **never trust the browser**, and what to watch for in **AI-written** code.
 
 ## Most code you read won't be yours
 
-As a consultant, you'll spend far more time reading other people's code than writing your own: client projects, old systems, packages, and more and more often, AI-written code. Reading code well is the core skill. This lesson is about doing it efficiently.
+As a consultant, you'll spend far more time reading other people's code than writing your own: client projects, old systems, packages, and more and more often, AI-written code. Reading code well is the core skill.
 
-## Finding your way around
+The trouble is size. A small web app has a few hundred files. A big one has tens of thousands. Nobody reads that from top to bottom, and you don't need to. You need to know **where things are**, and to follow the **one path** you care about. This lesson is about doing that efficiently.
 
-Nobody reads a whole codebase. Build a map, then follow one path:
+You already have a real codebase on your computer: **Groundwork itself**. It's the folder you unzipped, usually `C:\Groundwork\groundwork-main`, with every line of its code inside. The examples below use it, and in the first task you'll explore it yourself.
+
+## Mapping a codebase
+
+### The problem
+
+Open an unfamiliar project and you see dozens of folders and files with names that mean nothing yet. Start reading the first file you see, and you'll read a lot of code without knowing what it's for or what uses it.
+
+### The idea: build a map first
+
+Before walking around a new city, you look at a map: which areas there are, where the station is, how they connect. **Mapping a codebase** means the same: a quick tour of the outside before reading the inside. Four steps, in this order:
 
 1. **The README.** What is it, and how do you run it? Even a bad README tells you something.
-2. **The package list**: `package.json`, `requirements.txt` or similar. It shows the language, the main packages and tools. The `scripts` section tells you how it starts.
-3. **Get it running** on your machine, using the setup checklist from the npm lesson. Code you can run is far easier to understand than code you can only read.
-4. **Find the entry point**, the file where the program starts (often named in package.json's scripts), and look at the folder structure. Typical folders are `src/` (source code), `routes/` or `api/` (backend request handlers), `components/` (pieces of the frontend), `models/` (descriptions of the data) and `tests/`.
-5. **Trace one real feature** from start to finish. For example: the booking form on the page → the request it sends → the backend code that receives it → where the data is saved. Once you've followed one path all the way through, you understand how the whole app is wired.
+2. **The package list**: `package.json` for JavaScript, `requirements.txt` for Python. It shows the language, the main packages, and in package.json's `scripts`, how it starts.
+3. **Get it running** on your machine, using the setup checklist from the npm lesson. Code you can run and poke at is far easier to understand than code you can only read.
+4. **Look at the folder structure**, and find the **entry point**, below.
 
-## Search is your superpower
+### Groundwork's map
 
-To find where something happens, **search the whole project** for something you can see:
+Listing Groundwork's folder shows something like this (dates and sizes left out):
 
-- Text on the screen: a button label or an error message.
-- An address from the browser's address bar.
-- A name from an error log.
+```text
+.runtime          scripts           start.bat
+content           server            update.bat
+node_modules      shared            package.json
+src               tests             README.md
+```
 
-In VS Code, a popular free code editor, **Ctrl+Shift+F** searches every file at once. Search beats reading every time.
+Groundwork's README has a section called "Project layout" that explains them. This is the real text:
+
+```text
+start.bat, update.bat     double-click entry points (CRLF, kept that way by .gitattributes)
+scripts/                  first-run setup (get-node.ps1, launch.mjs, lib.mjs), update, checks, e2e
+server/                   API, database and migrations, labs, "Check my work", connectivity
+shared/                   code used by both sides: types, plan generator, scheduler, validation
+src/                      the web app: pages, lesson flow, exercises, visualizations
+content/                  curriculum.yaml, the lesson modules, and practice datasets
+tests/                    automated tests
+```
+
+You don't need every word. Already you know: `server` is the backend, `src` is the frontend you're looking at now, `content` holds the lessons (this page is a file in there), and `tests` checks it all works. That's the map.
+
+Many projects use similar folder names, so they're worth knowing:
+
+| Folder | Usually holds |
+| --- | --- |
+| `src/` | **Source** code: the code people write, as opposed to files made from it |
+| `server/`, `api/`, `routes/` | Backend code that answers requests |
+| `components/`, `pages/` | Pieces of the frontend |
+| `models/` | Descriptions of the data, like what fields an order has |
+| `tests/` | Code that checks the rest of the code |
+| `node_modules/`, `.venv/` | Installed packages. Never read these to understand the project. |
+
+<details>
+<summary>Quick check: a project has folders called node_modules, src and tests. Which one do you not bother reading?</summary>
+
+node_modules. It's thousands of files of other people's packages, installed by npm. The project's own code is in src, and tests shows how it's meant to behave.
+</details>
+
+## Entry points
+
+### The problem
+
+Even with a map, a program is a web of functions calling functions. Start in the middle, with some helper function, and you can't tell who calls it, when, or why.
+
+### The idea: start where the program starts
+
+Every program begins running in one particular file: its **entry point**. From there, it loads other files and calls other functions. If you start reading at the entry point, you meet things in the same order the computer does.
+
+How do you find it? Look at **how the program is started**:
+
+- A Node project's **`package.json`** usually says, in its `"start"` script.
+- A **`.bat`** file or a command in the README names the file to run.
+- A Python script is usually run as `python something.py`, so that file is the entry point.
+
+Here's the top of Groundwork's package.json. Look at the `"scripts"` section:
+
+```text
+{
+  "name": "groundwork",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A free personal learning app, running on one computer, that takes a near-complete beginner toward working as a software consultant.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node scripts/launch.mjs",
+    "dev": "node scripts/dev.mjs",
+```
+
+`"start": "node scripts/launch.mjs"` says: to start Groundwork, Node runs the file `scripts/launch.mjs`. That's the entry point. (`.mjs` is just a JavaScript file in the newer module style.)
+
+But you don't start Groundwork with npm. You double-click `start.bat`. So check that too. Searching start.bat for `launch.mjs` finds this line:
+
+```text
+C:\Groundwork\groundwork-main\start.bat:21:".runtime\node\node.exe" "scripts\launch.mjs"
+```
+
+Same file: Groundwork's own copy of Node, running `scripts\launch.mjs`. Two clues that agree are a good sign you've found the real start. From there, launch.mjs starts the server, whose code is in `server/index.ts`, which sets up everything else.
+
+<details>
+<summary>Quick check: a project's package.json says `"start": "node src/app.js"`. Where would you begin reading?</summary>
+
+`src/app.js`. That's the file Node runs first when the project starts, so it's the entry point.
+</details>
+
+## Searching a project
+
+### The problem
+
+Even knowing where things start, you usually want something specific: "where's the code for the Save button?", "what answers this address?", "where does this error message come from?". Following every call from the entry point would take hours.
+
+### The idea: search for something you can see
+
+The code behind anything you can see has to **mention** it somewhere. So search **every file at once** for:
+
+- **Text on the screen**: a button label, a heading, an error message like "Something went wrong".
+- **An address**, from the browser's address bar or from an API call, like `/orders`.
+- **A name** from an error message or a stack trace.
+
+Search beats reading every time. In **VS Code**, a popular free code editor you'll meet later, **Ctrl+Shift+F** searches every file in a project at once. You can do the same in PowerShell, with no extra tools, using **`Select-String`**: PowerShell's "find this text in files".
+
+Here's the search you'll run in the task. It looks for `'/orders'` in every `.ts` file in Groundwork's server folder:
+
+```powershell
+Get-ChildItem $g\server -Recurse -Filter *.ts | Select-String -SimpleMatch "'/orders'"
+```
+
+| Part | Meaning |
+| --- | --- |
+| `Get-ChildItem $g\server` | List the server folder. `$g` is a variable holding Groundwork's folder. |
+| `-Recurse` | Include everything inside its folders too. |
+| `-Filter *.ts` | Only files whose names end in `.ts`. (`.ts` is TypeScript, JavaScript with type labels, from *JavaScript for Python people*.) |
+| `\|` | Hand that list of files to the next command. |
+| `Select-String` | Look inside each file for matching lines. |
+| `-SimpleMatch "'/orders'"` | The text to find, taken literally. Without `-SimpleMatch`, some symbols have special meanings. |
+
+The real output:
+
+```text
+C:\Groundwork\groundwork-main\server\labs\index.ts:184:    app.get('/orders', (c) => {
+C:\Groundwork\groundwork-main\server\labs\index.ts:197:    app.post('/orders', async (c) => {
+```
+
+Each line is **file : line number : the matching line**. So in a few hundred files, the address `/orders` appears in exactly one file, on lines 184 and 197. (If Groundwork has been updated, your line numbers may differ a little.)
+
+When a search finds nothing:
+
+- **Search for less.** Text on screen is sometimes built from pieces in the code, like `` `Total: ${total}` ``, so "Total: 247" never appears in any file, but "Total:" does.
+- **Case.** Select-String ignores capitals by default, so "orders" finds "Orders" too. Some editors don't, unless you tell them to.
+- **Check where you're searching.** Searching `node_modules` too finds thousands of matches in packages. Searching the wrong folder finds nothing.
+
+<details>
+<summary>Quick check: a page shows the error "Couldn't save your booking". What would you search the project for?</summary>
+
+"Couldn't save your booking", or a shorter piece like "save your booking". Whatever code shows that message has to contain the text.
+</details>
+
+## Tracing a feature
+
+### The problem
+
+You've found one file. But a feature, like "Save booking", is never in one file. It starts with a button on the page, travels as a request to the backend, and ends up saved somewhere. Bugs often live **between** the pieces.
+
+### The idea: follow one action all the way through
+
+**Tracing a feature** means picking one real action and following it, step by step, from what the user sees to where the data ends up. Once you've followed one path all the way through, you understand how the whole app is wired, because the other features are wired the same way.
+
+You can trace the `/orders` feature from the last lesson right now:
+
+1. **Where it starts**: your script did `fetch("http://localhost:4314/orders")`. That's a request for the address `/orders`.
+2. **What answers it**: search for `'/orders'`. Found: `server\labs\index.ts`, line 184, `app.get('/orders', ...)`.
+3. **What that code does**: look at it, and the lines after it:
+
+   ```text
+   app.get('/orders', (c) => {
+     const customer = c.req.query('customer');
+     const status = c.req.query('status');
+     return c.json(
+   ```
+
+   It answers `/orders` and sends back JSON (`c.json`). The `customer` and `status` lines let you ask for only some orders, which you'll use in Stage 2. You don't need every detail to see the shape.
+4. **Where the data lives**: search the same file for the list of orders:
+
+   ```text
+   const orders = [
+     { id: 101, customer: 'Ada', item: 'Keyboard', total: 49, status: 'shipped' },
+     { id: 102, customer: 'Grace', item: 'Monitor', total: 189, status: 'processing' },
+     { id: 103, customer: 'Ada', item: 'USB cable', total: 9, status: 'delivered' },
+   ];
+   ```
+
+   There they are: the three orders your script added up to 247. In this case the data is a list in the server's code. In a client's app, this last step usually ends at a database.
+
+The whole trace: **your script → fetch → `/orders` → the route in server\labs\index.ts → the orders list → back as JSON → your script**. You found it by searching for one address, without reading the rest of Groundwork's code.
+
+<details>
+<summary>Quick check: a client's "Book now" button saves bookings with the wrong date. Name the steps you'd trace.</summary>
+
+The button and the page code that sends the request, the request itself (what date it sends), the route on the backend that receives it, and where it saves the booking. The wrong date could come from any step, so you check the data at each one.
+</details>
 
 ## Reading a backend route
 
-Much backend JavaScript looks like this. It's the code in the task:
+### The problem a route solves
+
+A backend server answers many different requests: one address lists orders, another saves one, another logs you in. The server needs to know **which code** answers **which address**.
+
+### The idea
+
+A **route** is a rule: "when a request arrives for this address, run this function". A backend is mostly a list of routes. You've just seen one of Groundwork's. Here's the one in the pull request you'll review, in the style of **Express**, the most popular Node server package:
 
 ```javascript
 app.post("/api/checkout", async (req, res) => {
-  const { customerId, code, total } = req.body;
+  const { customerId, total } = req.body;
   // ... work things out, save the order ...
   res.json({ orderId: order.id, charged: total - discount });
 });
 ```
 
-You can read it with what you know:
+Take the first line apart:
 
-- `app.post("/api/checkout", ...)` sets up a **route**: "when a request arrives for the address `/api/checkout`, run this function". (`post` is a kind of request used for sending data. Stage 2 covers the kinds.) `app` is the server, built with a popular package.
-- `async (req, res) => { ... }` is an async arrow function. It's given two objects: **`req`**, the **request** that arrived, and **`res`**, the **response** it will send back.
-- **`req.body`** is the data the browser sent with the request, already turned from JSON into a JavaScript object.
-- `res.json({...})` sends back a response, as JSON.
+| Part | Meaning |
+| --- | --- |
+| `app` | The server, made with the Express package earlier in the file. |
+| `.post` | Answer requests of the kind called POST, used for **sending** data, like submitting a form. `.get` answers GET requests, used for **reading**, like your fetch. Stage 2 covers the kinds. |
+| `"/api/checkout"` | Which address this route answers. |
+| `async (req, res) => { ... }` | The function to run each time such a request arrives. An async arrow function, so it can `await` the database. |
 
-### Destructuring
+So it reads: "When a POST request arrives for `/api/checkout`, run this function." You never call the function yourself. The server calls it, once for every matching request.
 
-The second line uses a shortcut called **destructuring**:
+Groundwork's route used a different package, called Hono, so it looked slightly different: `app.get('/orders', (c) => { ... })`. Same idea: a kind of request, an address, and the function that answers it. Different packages, same shape. That's worth knowing when you meet a new one.
+
+<details>
+<summary>Quick check: what does `app.get("/api/bookings", ...)` set up?</summary>
+
+A route: whenever a GET request arrives for the address /api/bookings, the server runs that function to answer it.
+</details>
+
+## req and res
+
+The server hands the route's function two objects:
+
+- **`req`**, the **request** that arrived: which address, what kind, and any data sent with it.
+- **`res`**, the **response** the function will send back. You fill it in, then send it.
+
+Think of a letter arriving at an office: `req` is the letter that came in, and `res` is the reply you're writing. The function's job is to read one and write the other.
+
+The most common things you'll see:
+
+| Code | Means |
+| --- | --- |
+| `req.body` | The data sent with the request (next section) |
+| `res.json({ ... })` | Send this object back, as JSON. It turns into text on the way, the opposite of `response.json()` in your fetch script. |
+| `res.status(404)` | Set the status code of the reply, like "not found" |
+
+Every request must get exactly one reply. A route that forgets `res.json(...)`, or only sends it on some paths through an `if`, leaves the browser waiting until it gives up. That's a common review find.
+
+In Hono, Groundwork's package, both are rolled into one object called `c` (for "context"): `c.req` is the request, and `c.json(...)` sends the reply. Same idea, different names.
+
+<details>
+<summary>Quick check: in a route, which object do you read the incoming data from, and which do you use to send the answer?</summary>
+
+Read from `req` (the request), usually `req.body`. Send with `res`, usually `res.json(...)`.
+</details>
+
+## req.body: what the browser sent
+
+When a page sends data, like a checkout form, it travels in the request's **body**, usually as JSON text. Say the checkout page sends:
+
+```text
+{"customerId": 7, "code": "WELCOME10", "total": 200}
+```
+
+By the time the route runs, the server has turned that JSON text into a JavaScript object, and put it in **`req.body`**. So `req.body.code` is `"WELCOME10"` and `req.body.total` is `200`.
+
+The flow: **form on the page → JSON in the request body → server turns it into an object → `req.body` → your route**.
+
+If the page didn't send something, it's simply missing: `req.body.discount` is `undefined`, just like reading a missing key from any object. Code that assumes a field is always there is a classic source of "Cannot read properties of undefined" errors.
+
+<details>
+<summary>Quick check: a page sends `{"name": "Ada"}`. What's `req.body.email` in the route?</summary>
+
+`undefined`. The page didn't send an email, so there's no such key.
+</details>
+
+## Destructuring
+
+Routes usually start by pulling several values out of `req.body`. The second line uses a shortcut for that, called **destructuring**:
 
 ```javascript
 const { customerId, code, total } = req.body;
@@ -236,31 +675,224 @@ const code = req.body.code;
 const total = req.body.total;
 ```
 
-It pulls several values out of an object into variables of the same names, in one line. You'll see it everywhere.
+The braces on the **left** of the `=` list the keys you want. JavaScript makes a variable for each one, with the same name, holding the value stored under that key. Here it is running:
+
+```javascript
+const req = { body: { customerId: 7, code: "WELCOME10", total: 200 } };
+const { customerId, code, total } = req.body;
+console.log(customerId, code, total);
+const { discount } = req.body;
+console.log(discount);
+```
+
+```text
+7 WELCOME10 200
+undefined
+```
+
+The last two lines show the catch: asking for a key that isn't there doesn't fail. You just get `undefined`, silently. So when you review code, check that every name in the braces is spelled exactly like the key the browser sends. `{ customerID }` with a capital D would quietly be undefined.
+
+Don't confuse it with an object being **made**: braces on the **right** of `=`, like `{ customerId: 7 }`, build an object. Braces on the **left**, after `const`, take one apart.
 
 <details>
 <summary>Quick check: after `const { name, age } = person;`, what's in `name`?</summary>
 
-The same as `person.name`.
+The same as `person.name`. And if person has no name key, `name` is undefined.
 </details>
 
 ## Reviewing code
 
-Whether a teammate or an AI wrote it, ask:
+### The problem
+
+Code that works for the one example its author tried can still be badly wrong. The author tested what they had in mind. A **reviewer** asks about everything else. Most bugs that reach customers would have been caught by someone asking the right question.
+
+### The checklist
+
+Whether a teammate or an AI wrote it, go through it with these questions:
 
 | Question | What you're looking for |
 | --- | --- |
 | Does it do what was **asked**? | Not just what the one example tested |
 | What about the **edges**? | Empty lists, missing values, exactly-on-the-boundary numbers, odd characters like apostrophes |
-| What happens when it **fails**? | Errors swallowed? Network calls that might never answer? |
+| What happens when it **fails**? | Errors swallowed? A reply that's never sent? Network calls that might never answer? |
 | Is it **safe**? | Trusting data from the browser, missing permission checks, secrets in code |
 | Can someone **read** it? | Names that say what things do, and no surprises |
 
-### Never trust the browser
+### The checklist on a real example
 
-One safety point deserves its own heading. Anything that comes from the browser, like `req.body`, can be changed by the person using it, with the browser's developer tools or a tool like curl. So a server should never take a **price** or a **total** from the browser and simply believe it. It should work prices out itself, from its own data. Notice this in the task: it's a second problem, beyond the one the question asks about.
+Here's the pull request from the task. Read it with the checklist before you look at the answer below it:
 
-### The bugs from this module
+```javascript
+app.post("/api/checkout", async (req, res) => {
+  const { customerId, total } = req.body;
+  let discount = 0;
+
+  if (req.body.code = "WELCOME10") {
+    discount = total * 0.1;
+  }
+
+  const order = await saveOrder(customerId, total - discount);
+  res.json({ orderId: order.id, charged: total - discount });
+});
+```
+
+**Does it do what was asked?** "10% off with WELCOME10". So try it with a **wrong** code too. Here's the same logic run twice: once with the code "NOPE" and a total of 100, once with "WELCOME10" and a total of 50:
+
+```text
+Customer 7 charged 90
+Customer 8 charged 45
+```
+
+The second line is right. The first isn't: "NOPE" got 10% off too. The `if` on line 5 has **one** equals sign, so it **puts** "WELCOME10" into the code instead of comparing. The result of that is the text "WELCOME10", which counts as true, so the `if` always runs. With `===`, the same two requests give:
+
+```text
+Customer 7 charged 100
+Customer 8 charged 45
+```
+
+Now only the right code gets the discount.
+
+The author's test passed because they typed the right code. Testing with a **wrong** code, an edge, is what exposes it.
+
+**Is it safe?** Line 2 takes `total` from `req.body`. That's the second problem, below.
+
+<details>
+<summary>Quick check: why didn't the author's manual test catch the = bug?</summary>
+
+They only tried the correct code, WELCOME10, which should get the discount anyway. The bug only shows with a wrong code, which nobody tried.
+</details>
+
+## Linters
+
+### The problem
+
+Some mistakes, like `=` inside an `if`, are easy to make, easy to miss when reading, and always suspicious. Checking for them by eye on every change is tedious, and people get tired.
+
+### The idea
+
+A **linter** is a tool that reads code **without running it** and flags patterns that are usually mistakes. For JavaScript, the most common one is **ESLint**. Projects install it with npm and run it on every change, often automatically before a pull request can be merged.
+
+Here's ESLint's real output for the checkout code above:
+
+```text
+C:\Users\sam\review\checkout.js
+  5:7  error  Expected a conditional expression and instead saw an assignment  no-cond-assign
+  5:7  error  Unexpected constant condition                                    no-constant-condition
+
+✖ 2 problems (2 errors, 0 warnings)
+```
+
+Read each line left to right:
+
+| Part | Meaning |
+| --- | --- |
+| `5:7` | Line 5, character 7: the `if`'s condition. |
+| `error` | How serious the project considers it. |
+| `Expected a conditional expression and instead saw an assignment` | "Inside an `if` I expected a comparison, and found `=`." Exactly our bug. |
+| `Unexpected constant condition` | "This condition is always the same", so the `if` always runs, or never does. |
+| `no-cond-assign` | The rule's name. Search for it to read why the rule exists. |
+
+With `===` instead, ESLint prints nothing: no news is good news.
+
+Linters catch other review-checklist items too: variables that are never used (often a sign of a typo elsewhere), names used before they exist, and code that can never run. They can't tell you whether the code does what the client **asked**. That's still your job.
+
+There was a second near-miss hiding here. If the code had been destructured with `const { code } = req.body;` and then `if (code = "WELCOME10")`, Node wouldn't have discounted anything. It would have crashed every checkout with `TypeError: Assignment to constant variable.`, because `const` variables can't be changed. Annoying, but at least loud. That's one reason people prefer `const`.
+
+<details>
+<summary>Quick check: a linter says nothing about a pull request. Is it safe to merge?</summary>
+
+Not on that alone. A linter only catches known suspicious patterns. It can't check that the code does what was asked, handles the edges, or trusts the right data. You still review it.
+</details>
+
+## Never trust the browser
+
+### The problem
+
+The checkout route takes `total` from `req.body` and charges it. That's what the browser sent. But who controls the browser? The person using it.
+
+### The picture underneath
+
+The page runs on the **customer's** computer. Its JavaScript, and the requests it sends, are under their control. With the browser's developer tools, or a tool like curl, anyone can send the server any request they like, with any body. The server can't tell an edited request from a real one: it just receives some JSON.
+
+Here's a route that trusts the total, given the honest request, then the same request with the total edited to 1:
+
+```javascript
+function checkout(req) {
+  const { customerId, total } = req.body;
+  return { customerId: customerId, charged: total };
+}
+```
+
+```text
+{ customerId: 7, charged: 200 }
+{ customerId: 7, charged: 1 }
+```
+
+A 200 monitor, for 1. Nothing crashed, nothing logged an error. The server did exactly what it was told.
+
+### The rule
+
+Anything that comes from the browser is a **claim**, not a fact. The server must **work out or check** anything that matters itself, from its own data:
+
+- **Prices and totals**: look up the price of the item on the server, and multiply.
+- **Who's asking**: check the logged-in user on the server, not a `userId` the page sends. (Stage 2 covers logins.)
+- **Permissions**: an `isAdmin: true` in a request body means nothing.
+
+The browser should send **what** the customer wants (item, quantity, code). The server decides **how much** it costs. The second task asks you to write exactly that.
+
+<details>
+<summary>Quick check: the checkout page also checks the discount code before sending. Does the server still need to check it?</summary>
+
+Yes. Anyone can skip the page's check by sending the request directly. Checks in the browser are for convenience. Checks on the server are the ones that count.
+</details>
+
+## Reviewing AI-written code
+
+### The problem
+
+AI tools write code quickly, and the code usually looks neat, well named and confident. That's what makes it easy to trust too much. It can contain the same bugs as anyone's, plus some of its own: functions or packages that don't exist, and "fixes" that make an error message go away without fixing anything.
+
+### What that looks like
+
+Here's a small function, and the error it gives when an unknown item arrives:
+
+```javascript
+const prices = { keyboard: { price: 50 }, mouse: { price: 10 } };
+
+function priceOf(item) {
+  return prices[item].price;
+}
+```
+
+```text
+TypeError: Cannot read properties of undefined (reading 'price')
+    at priceOf (C:\Users\sam\review\ai1.js:4:23)
+```
+
+`priceOf("Mouse")`, with a capital M, isn't in the list, so `prices[item]` is undefined, and reading `.price` from undefined fails. Ask an AI to "fix this error", and a very common answer is:
+
+```javascript
+  return prices[item]?.price ?? 0;
+```
+
+Run it: `priceOf("mouse")` gives `10` and `priceOf("Mouse")` gives `0`. The crash is gone. But now any item the server doesn't know about is **free**. The error was telling you something real: an unknown item arrived. The "fix" switched that warning off. A real fix rejects unknown items with a clear message, and maybe looks at why "Mouse" arrived with a capital letter.
+
+### How to review it
+
+Review AI code like a stranger's, because it is:
+
+- **Read every line.** If you can't explain a line, ask the AI what it does, then check the answer against the code.
+- **Test the edges** yourself: empty input, missing values, wrong case, the boundary.
+- **Be suspicious of fixes that remove a check**: `?? 0` or `?? ""` added to silence an error, a `try` that catches errors and ignores them, a test deleted or skipped, a security setting turned off. You've seen this pattern several times in this course.
+- **Check that names are real.** AI sometimes calls functions or packages that don't exist, in the same confident tone. A quick search of the project, or the package's docs, settles it.
+
+<details>
+<summary>Quick check: an AI's fix makes the tests pass by deleting the test that failed. What do you say in the review?</summary>
+
+That it hides the problem instead of fixing it. The test was failing for a reason. Put it back, find out why it failed, and fix the code.
+</details>
+
+## The bugs from this module
 
 You've met these one at a time. Together, they're a checklist of things that slip past a quick test and get caught by a careful reader:
 
@@ -269,13 +901,10 @@ You've met these one at a time. Together, they're a checklist of things that sli
 - A missing `return`, giving None or undefined
 - Text instead of numbers ("4.50" + "2.00")
 - `=` instead of `===`
+- A missing `await`, giving a promise instead of the answer
 - A line indented one level too far, or not far enough
-
-Tools called **linters** read code automatically and flag common mistakes like `=` inside an `if`. Good projects run one on every change.
-
-<Callout title="Reviewing AI-written code">
-AI code often looks polished, which makes it easy to trust. Review it like a stranger's: read every line, test the edge cases, and be extra suspicious of anything that "fixes" an error by turning a check off. That's a pattern you've now seen several times.
-</Callout>
+- Trusting data from the browser
+- A "fix" that turns a check off
 
 ## You've finished Stage 1
 
@@ -290,10 +919,14 @@ A careful code review is one of the most valuable things a consultant offers. A 
 | Word | Meaning |
 | --- | --- |
 | **Codebase** | All the code of one project |
-| **Entry point** | The file where a program starts |
+| **Mapping a codebase** | README, package list, get it running, then the folder structure |
+| **Entry point** | The file where a program starts, often named in package.json's `"start"` script |
+| **`Select-String`** | PowerShell's "find this text in files". Shows file, line number and line. |
 | **Tracing a feature** | Following one action from the page all the way to where data is saved |
 | **Route** | Backend code that answers requests for one address, like `/api/checkout` |
 | **`req` / `res`** | The request that arrived, and the response being sent back |
-| **`req.body`** | The data the browser sent |
-| **Destructuring** | `const { a, b } = obj`: pulling values out of an object into variables |
-| **Linter** | A tool that automatically flags common mistakes in code |
+| **`req.body`** | The data the browser sent, turned from JSON into an object |
+| **`res.json(...)`** | Sends an object back as the reply, as JSON |
+| **Destructuring** | `const { a, b } = obj`: pulling values out of an object into variables of the same names |
+| **Linter** | A tool that reads code without running it and flags common mistakes, like ESLint |
+| **Never trust the browser** | Anything the browser sends can be edited, so the server works out prices and permissions itself |

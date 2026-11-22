@@ -3,22 +3,22 @@ id: packages
 title: Packages, npm, pip and lockfiles
 order: 8
 topic: how-computers-run-software
-minutes: 60
-summary: Why almost no project is written from scratch, how package managers fetch other people's code, what lockfiles are for, and the risks of trusting strangers' code.
+minutes: 85
+summary: Why almost no project is written from scratch, how package managers fetch other people's code, what package.json, node_modules and lockfiles are for, and the risks of trusting strangers' code. You'll explore the packages inside Groundwork itself.
 connectivity: offline
 prerequisites:
   - id: config-files
     need: essential
-    why: package.json is a JSON file, and you need to read it.
+    why: package.json is a JSON file, and you'll read it with ConvertFrom-Json and dots.
   - id: kinds-of-programs
     need: essential
-    why: npm comes with Node.js, introduced there.
+    why: npm comes with Node.js, introduced there, along with running it as npm.cmd.
   - id: env-and-path
     need: helpful
     why: The impostor package in the task steals environment variables.
-revision: 2
+revision: 3
 teaches: [package, dependency, transitive-dependency, package-manager, npm, registry, package-json, dependencies-vs-dev, npm-install, node-modules, semver, caret-range, lockfile, npm-ci, pip, requirements-txt, typosquatting, npm-audit]
-uses: [package-intro, json, json-object, nesting, nodejs, javascript-lang, python-lang, code, environment-variable, secret, api-key, ai-hallucination, folder, file]
+uses: [package-intro, json, json-object, json-array, nesting, convertfrom-json, ps-variable, dot-access, nodejs, javascript-lang, python-lang, interpreter, code, environment-variable, secret, api-key, ai-hallucination, folder, file, path, dot-paths, terminal, powershell, command, pipe, redirect, call-operator, npm-cmd-workaround, execution-policy, practice-folder]
 predict:
   id: p1
   type: mcq
@@ -31,6 +31,44 @@ predict:
   answer: 2
   why: Packages depend on other packages, which depend on others. Installing Groundwork downloads a few hundred. Every one of them is code written by someone else that runs on your computer.
 tasks:
+  - id: inside-groundwork
+    type: terminal
+    title: Look inside Groundwork's own packages
+    instructions: |
+      Groundwork is a JavaScript project, so it has everything this lesson describes: a package.json, a node_modules folder and a lockfile. You'll read them from your practice folder. Nothing here changes Groundwork: every step only reads.
+
+      The Copy buttons fill in the path to Groundwork's main folder, where its package.json lives, and to the Node that came with it.
+
+      Do every step in the same PowerShell window: the variable you make early on is used later.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir packages-lesson; cd packages-lesson
+      - text: "Read Groundwork's package.json into a variable, just as you read shop.json in the last lesson. Nothing prints: the result is in `$pkg`."
+        command: $pkg = Get-Content "{{appDir}}\package.json" -Raw | ConvertFrom-Json
+      - text: "Show the packages Groundwork needs to **run**: its dependencies. Each line is a package name and the range of versions Groundwork accepts. Save the list and show it. You'll spot react, which builds the pages you're reading."
+        command: $pkg.dependencies | Out-File groundwork-deps.txt; Get-Content groundwork-deps.txt
+      - text: "Now the packages only needed while **working on** Groundwork: its devDependencies. Tools for building and testing, like vite and vitest."
+        command: $pkg.devDependencies
+      - text: "Ask for react's entry on its own. You get a **range**, starting with `^`: what Groundwork would accept, not what's installed."
+        command: $pkg.dependencies.react
+      - text: "Now find what's **actually** installed, in the lockfile. `Select-String` searches a file for some text and prints the lines that match, with their line numbers. `-Context 0,1` also prints the 1 line after each match. The line after react's entry is its exact version. Save it and show it."
+        command: 'Select-String -Path "{{appDir}}\package-lock.json" -Pattern ''"node_modules/react": '' -Context 0,1 | Out-File react-locked.txt; Get-Content react-locked.txt'
+      - text: "Count every package the lockfile records. `Select-String` finds every line naming a package folder, and `.Count` counts them. Groundwork's package.json names about 40 packages. The lockfile records over 300."
+        command: (Select-String -Path "{{appDir}}\package-lock.json" -Pattern '"node_modules/').Count
+      - text: "Look inside node_modules at the react package. It's just a folder of JavaScript files, with its own package.json. That's all a package is."
+        command: Get-ChildItem "{{appDir}}\node_modules\react"
+      - text: "Ask npm why a package called **scheduler** is installed. Groundwork never asked for it. `npm.cmd explain` answers, and `--prefix` tells npm which project to look at. Read the answer from the top: scheduler is there because react-dom needs it. That's a transitive dependency. Save it and show it."
+        command: '& "{{nodeDir}}\npm.cmd" explain scheduler --prefix "{{appDir}}" | Out-File why-scheduler.txt; Get-Content why-scheduler.txt'
+    checks:
+      - path: packages-lesson/groundwork-deps.txt
+        contains: react
+        hint: "Run the `$pkg = Get-Content ...package.json -Raw | ConvertFrom-Json` step first, then `$pkg.dependencies | Out-File groundwork-deps.txt`, in the same window. Use the Copy buttons so Groundwork's path is filled in."
+      - path: packages-lesson/react-locked.txt
+        contains: version
+        hint: "This is created by the `Select-String -Path ...package-lock.json ...` step. Use the Copy button: the quotes inside it matter."
+      - path: packages-lesson/why-scheduler.txt
+        contains: react-dom
+        hint: "This is created by the `& \"...\\npm.cmd\" explain scheduler ...` step. Copy the whole line, including the `&` at the start."
   - id: typosquat
     type: flaw
     title: Spot the impostor package
@@ -125,6 +163,82 @@ recall:
     type: self
     prompt: What would you check before adding a package you haven't used before?
     modelAnswer: That the name is exactly right, who publishes it, how many people download it, when it was last updated, and whether it's well known or recommended in official docs. A brand-new package with a name close to a popular one is a red flag.
+  - id: r5
+    type: mcq
+    prompt: 'Your project uses chalk, and chalk uses a package called ansi-styles. What is ansi-styles to your project?'
+    options:
+      - Nothing, it isn't installed
+      - A transitive dependency. It's installed and runs as part of your project, though you never asked for it by name
+      - A devDependency
+      - A lockfile
+    answer: 1
+    why: '`npm explain ansi-styles` would show the chain: your project needs chalk, and chalk needs ansi-styles.'
+  - id: r6
+    type: mcq
+    prompt: 'Which versions does `"^4.1.2"` accept?'
+    options:
+      - Only 4.1.2
+      - 4.1.2 or any newer 4.x, like 4.1.3 or 4.9.0, but not 5.0.0
+      - Any version at all
+      - Anything below 4.1.2
+    answer: 1
+    why: The caret allows newer minor and patch versions, but not a new major version, which may change how things work.
+  - id: r7
+    type: mcq
+    prompt: 'In a version number like `19.3.1`, which part goes up when something works differently and your code might need changes?'
+    options: [The first (19), The second (3), The third (1), None of them]
+    answer: 0
+    why: major.minor.patch. Major is the first number. Patch (the last) is bug fixes, and minor (the middle) is new features that don't break anything.
+  - id: r8
+    type: mcq
+    prompt: What's the difference between dependencies and devDependencies in package.json?
+    options:
+      - There is none
+      - dependencies are needed to run the project. devDependencies are only needed while working on it, like build and test tools
+      - devDependencies are newer
+      - dependencies are for Python
+    answer: 1
+    why: A website's visitors need its dependencies. Only the developers need the devDependencies.
+  - id: r9
+    type: mcq
+    prompt: Where does npm download packages from?
+    options:
+      - Other people's laptops
+      - A registry, the npm registry at npmjs.com, a huge online library of packages
+      - Inside Node itself
+      - GitHub only
+    answer: 1
+    why: Anyone can publish to the registry, which is why checking a package's name and track record matters.
+  - id: r10
+    type: mcq
+    prompt: '`npm ci` fails with "can only install packages when your package.json and package-lock.json ... are in sync". What happened?'
+    options:
+      - The internet is down
+      - Someone changed package.json without updating the lockfile. Running npm install updates it
+      - npm ci is broken
+      - The lockfile must be deleted
+    answer: 1
+    why: npm ci refuses to guess. It installs exactly the lockfile, so the lockfile must match package.json.
+  - id: r11
+    type: mcq
+    prompt: What does `npm audit` do?
+    options:
+      - Counts your lines of code
+      - Checks your installed packages against a list of known security problems
+      - Deletes old packages
+      - Checks your spelling
+    answer: 1
+    why: It reports any installed package version with a known vulnerability, and often which update fixes it.
+  - id: r12
+    type: mcq
+    prompt: What is a package manager?
+    options:
+      - A person who looks after packages
+      - A program, like npm or pip, that finds, downloads and updates the packages a project needs, including their dependencies
+      - A folder of packages
+      - A website
+    answer: 1
+    why: You say what the project needs. The package manager works out everything else and fetches it.
 cards:
   - id: package
     front: What is a package?
@@ -134,10 +248,25 @@ cards:
     back: package.json lists what the project needs and which versions are acceptable. package-lock.json records the exact versions actually installed.
   - id: ci-vs-install
     front: "`npm install` or `npm ci`?"
-    back: "`npm install` may update the lockfile. `npm ci` installs exactly what the lockfile says, so it's best for servers and fresh setups."
+    back: "`npm install` may update the lockfile. `npm ci` installs exactly what the lockfile says, and refuses if it doesn't match package.json, so it's best for servers and fresh setups."
   - id: typosquat
     front: What is typosquatting?
     back: Publishing a harmful package with a name one typo away from a popular one, like crossenv instead of cross-env.
+  - id: transitive
+    front: What is a transitive dependency, and how do you find out why one is installed?
+    back: A dependency of a dependency, installed automatically. `npm explain <name>` shows the chain that pulled it in.
+  - id: semver-caret
+    front: What do 19.3.1 and ^19.3.1 mean?
+    back: major.minor.patch. ^19.3.1 accepts 19.3.1 or any newer 19.x, but not 20.0.0.
+  - id: node-modules
+    front: What is node_modules, and should it be shared?
+    back: The folder in a project where npm puts every installed package. Never shared or committed, because npm can rebuild it from package.json and the lockfile.
+  - id: pip-req
+    front: What are pip and requirements.txt?
+    back: pip is Python's package manager, downloading from PyPI. requirements.txt lists a project's packages, one per line like requests==2.34.2, often made with pip freeze.
+  - id: dev-deps
+    front: dependencies or devDependencies?
+    back: dependencies are needed to run the project. devDependencies only while working on it, like build and test tools.
 testOut:
   - id: t1
     type: mcq
@@ -160,10 +289,14 @@ testOut:
     answer: 1
     why: The caret allows newer minor and patch versions, but not a new major version (3.0.0), which may change how things work.
 docs:
+  - title: "npm Docs: package.json"
+    url: https://docs.npmjs.com/cli/configuring-npm/package-json
   - title: "npm Docs: package-lock.json"
     url: https://docs.npmjs.com/cli/configuring-npm/package-lock-json
   - title: "npm Docs: npm ci"
     url: https://docs.npmjs.com/cli/commands/npm-ci
+  - title: "npm Docs: About semantic versioning"
+    url: https://docs.npmjs.com/about-semantic-versioning
   - title: "Python: Installing packages"
     url: https://packaging.python.org/en/latest/tutorials/installing-packages/
 videos: []
@@ -172,25 +305,88 @@ videos: []
 ## In this lesson
 
 - What a **package** is, and why almost no project is written from scratch.
-- What **npm** is, and how it fits with Node.js.
-- How to read a project's `package.json`, line by line.
-- What version numbers like `^19.2.1` mean.
-- What a **lockfile** is, and why "it works on my machine" happens without one.
+- What **dependencies** are, and why installing 15 packages can mean downloading hundreds.
+- What a **package manager** and a **registry** are, and how **npm** fits with Node.js.
+- How to read a project's `package.json`, line by line, and the difference between dependencies and devDependencies.
+- What `npm install` does, and what ends up in **`node_modules`**.
+- What version numbers like `^19.3.1` mean.
+- What a **lockfile** is, why "it works on my machine" happens without one, and what `npm ci` does.
+- Python's version of all this: **pip** and **requirements.txt**.
 - The risks of running code written by strangers, and how to reduce them.
+
+In the task, you'll find every one of these inside Groundwork's own folder.
 
 ## Nobody starts from scratch
 
+### The problem
+
 Suppose you're building a website for a shop, and it needs to show dates nicely, send emails, and talk to a payment company. You could write all of that yourself. It would take months, and it would have bugs that other people already found and fixed years ago.
+
+### Packages
 
 Instead, programmers reuse code that other people have written and published. In *When AI is confidently wrong* you met the idea of a **package**: a bundle of code someone has published so others can reuse it. Now for the details.
 
-A package usually does one job well: handling dates, sending email, drawing charts, building web pages. When your project uses a package, that package is a **dependency** of your project: your project depends on it to work.
+A package usually does one job well: handling dates, sending email, drawing charts, building web pages. And it's less mysterious than it sounds. On disk, a package is just a folder of code files, plus its own `package.json` describing it. Here's the react package inside Groundwork, which you'll look at in the task:
+
+```text
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        11/11/2026  12:22 PM                cjs
+-a----        11/11/2026  12:21 PM            412 compiler-runtime.js
+-a----        11/11/2026  12:21 PM            186 index.js
+-a----        11/11/2026  12:21 PM            218 jsx-dev-runtime.js
+-a----        11/11/2026  12:21 PM            244 jsx-dev-runtime.react-server.js
+-a----        11/11/2026  12:21 PM            210 jsx-runtime.js
+-a----        11/11/2026  12:21 PM            236 jsx-runtime.react-server.js
+-a----        11/11/2026  12:21 PM           1088 LICENSE
+-a----        11/11/2026  12:22 PM           1242 package.json
+-a----        11/11/2026  12:22 PM            212 react.react-server.js
+-a----        11/11/2026  12:21 PM           1158 README.md
+```
+
+`.js` files of JavaScript, a `package.json`, a README explaining it, and a LICENSE saying how others may use it.
+
+### Dependencies
+
+When your project uses a package, that package is a **dependency** of your project: your project depends on it to work. Take it away and the project breaks. Groundwork depends on react to draw its pages, for example.
+
+<details>
+<summary>Quick check: Groundwork uses a package to draw its pages. If that package's folder were deleted, what would happen?</summary>
+
+Groundwork would break. It depends on that package: its code asks for it, and it isn't there any more.
+</details>
 
 ### Dependencies have dependencies
 
 Packages are written by programmers too, so they use other packages. Those use others, and so on. These hidden, second-hand dependencies are called **transitive dependencies**.
 
-So a project that lists 15 packages it needs might actually install several hundred. Groundwork lists about 30, and installing it downloads a few hundred. Every one of them is code written by someone else, running on your computer.
+Here's a real example from a tiny practice project that asked for exactly one package, `chalk`, which colors text in a terminal. `npm ls --all` draws the tree of what got installed:
+
+```text
+shop-site@1.0.0
++-- chalk@4.1.2
+| +-- ansi-styles@4.3.0
+| | `-- color-convert@2.0.1
+| |   `-- color-name@1.1.4
+| `-- supports-color@7.2.0
+|   `-- has-flag@4.0.0
+```
+
+Read it like the folder trees from the first lesson. The project asked for chalk. Chalk needs ansi-styles and supports-color. Those need color-convert and has-flag. And color-convert needs color-name. **One** package asked for, **six** installed.
+
+Scale that up. Groundwork's package.json names about 40 packages, and installing it puts over 300 on your computer. Every one of them is code written by someone else, running on your computer.
+
+To find out why a package you never asked for is there, `npm explain` traces the chain backwards. In the task, you'll ask about one called scheduler inside Groundwork:
+
+```text
+scheduler@0.28.0
+node_modules/scheduler
+  scheduler@"^0.28.0" from react-dom@19.3.1
+  node_modules/react-dom
+    react-dom@"^19.3.1" from the root project
+```
+
+Read it from the top: scheduler version 0.28.0 is installed **because** react-dom asked for it, and react-dom is there **because** "the root project", Groundwork itself, asked for it. (npm prints a few more lines after this, showing other packages that also lean on react-dom.)
 
 <details>
 <summary>Quick check: your project uses package A, and package A uses package B. Is B a dependency of your project?</summary>
@@ -198,22 +394,44 @@ So a project that lists 15 packages it needs might actually install several hund
 Yes, a transitive (indirect) one. It gets installed and runs as part of your project, even though you never asked for it by name.
 </details>
 
-## Package managers
+## Package managers and registries
 
-Finding, downloading and updating hundreds of packages by hand would be impossible. A **package manager** is a program that does it for you: you tell it what your project needs, and it fetches all of it, dependencies of dependencies included.
+### Package managers
 
-Packages are published to a **registry**: a huge online library of packages that the package manager downloads from.
+Finding, downloading and updating hundreds of packages by hand would be impossible. Which versions? Which of their dependencies? Where do they go?
+
+A **package manager** is a program that does it for you. You tell it what your project needs, and it works out everything else, dependencies of dependencies included, downloads it all, and puts it in the right place.
+
+### Registries
+
+Where does it download from? Packages are published to a **registry**: a huge online library of packages. Anyone can create an account and publish to it, which is both its great strength and, as you'll see at the end, its weakness.
+
+Each package has a page on the registry's website, showing what it does, who publishes it, how many people download it each week, and when it was last updated. That's where you check a package before trusting it.
 
 | Language | Package manager | Registry | The project's list of packages |
 | --- | --- | --- | --- |
 | JavaScript | **npm** | the npm registry (npmjs.com) | `package.json` |
-| Python | **pip** | PyPI, the Python Package Index | `requirements.txt` or `pyproject.toml` |
+| Python | **pip** | PyPI, the Python Package Index (pypi.org) | `requirements.txt` or `pyproject.toml` |
 
-**npm** (Node Package Manager) comes with Node.js. The copy of Node that came with Groundwork includes npm too, and you'll use it in the next lesson. Remember from the *Code, languages* lesson that in PowerShell you type `npm.cmd` instead of `npm`, to avoid the script block.
+```text
+package.json  →  npm  →  downloads from the npm registry  →  node_modules
+```
+
+### npm
+
+**npm** (Node Package Manager) comes with Node.js. The copy of Node that came with Groundwork includes npm too: you listed its three versions in *Code, languages, and the programs that run them*. Remember that in PowerShell you type **`npm.cmd`** instead of `npm`, to avoid the script block. In the task you'll run it by its full path, with `&`, because its folder isn't on your PATH.
+
+npm only needs the internet when it downloads. Once packages are in a project, npm can answer questions about them offline, which is what you'll do in the task.
+
+<details>
+<summary>Quick check: what's the difference between npm and the npm registry?</summary>
+
+npm is the program on your computer that installs packages. The registry is the online library it downloads them from.
+</details>
 
 ## package.json, line by line
 
-Every JavaScript project has a file called `package.json` in its main folder. You now know that it's JSON: an object of named values. Here's a typical one:
+Every JavaScript project has a file called `package.json` in its main folder. You now know that it's JSON: an object of named values, some of them nested objects. Here's a typical one:
 
 ```json
 {
@@ -239,11 +457,27 @@ Every JavaScript project has a file called `package.json` in its main folder. Yo
 | `version` | The project's own version number |
 | `scripts` | Short names for commands, like `dev` and `build`. That's the whole of the next lesson. |
 | `dependencies` | Packages the project needs to **run** |
-| `devDependencies` | Packages only needed while **working on** the project, such as tools that build or test it. Visitors to the website never need these. |
+| `devDependencies` | Packages only needed while **working on** the project |
 
 Inside `dependencies` and `devDependencies`, each line is a package name and the versions of it that are acceptable. `"react": "^19.0.0"` means "this project needs the package called react, version 19 or a newer 19-something".
 
 (React and Vite are two hugely popular packages for building websites. You don't need to know what they do yet. They're just good examples.)
+
+Since package.json is JSON, PowerShell can read it the way you read shop.json. In the task:
+
+```powershell
+$pkg = Get-Content "C:\Groundwork\package.json" -Raw | ConvertFrom-Json
+$pkg.dependencies.react     # ^19.3.1
+```
+
+### dependencies and devDependencies
+
+Why split the list in two? Because a project has two audiences.
+
+- **dependencies** are needed whenever the project runs. If the project is a website, its visitors' browsers need these. React is one: without it, there's no page.
+- **devDependencies** are tools for the people **building** the project: something that bundles the files, something that runs the tests, something that checks the code. Visitors never need them.
+
+Keeping them apart means a live server can skip the devDependencies and install less, which is faster and leaves less code to trust. Groundwork lists `vite` and `vitest` (a testing tool) as devDependencies, for example.
 
 <details>
 <summary>Quick check: in the package.json above, which package is only needed while working on the project?</summary>
@@ -253,45 +487,167 @@ Vite. It's listed under `devDependencies`.
 
 ## What happens when you install
 
-When Groundwork's `start.bat` set itself up the first time, npm:
+### npm install
 
-1. Read `package.json` to see what Groundwork needs.
-2. Read `package-lock.json` (coming up shortly) to get the exact versions.
-3. Downloaded every package, plus every package *those* need, from the npm registry.
-4. Put them all in a folder called **`node_modules`**, inside the project's folder.
+The command to install a project's packages is **`npm install`**. Here's what it prints when a tiny practice project adds `chalk`:
 
-That's why the first start needed the internet, and later starts don't: everything is already in `node_modules`. Node knows to look in that folder when the code asks for a package.
+```text
+added 6 packages, and audited 8 packages in 2s
 
-The command to do this yourself is **`npm install`**. It reads package.json and fills node_modules.
+2 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+```
+
+- **added 6 packages**: chalk plus the five it depends on.
+- **audited**: npm checked them for known security problems (more on that at the end). "found 0 vulnerabilities" is the good answer.
+- **looking for funding**: some package authors ask for donations. It's not an error. You can ignore it.
+
+Behind that short message, npm:
+
+1. Read `package.json` to see what the project needs.
+2. Worked out every dependency of those packages, and theirs, and so on.
+3. Downloaded each one from the registry.
+4. Put them all in a folder called `node_modules`, inside the project's folder.
+5. Wrote down exactly what it installed, in `package-lock.json` (coming up shortly).
+
+`npm install chalk`, with a name, adds a new package: it installs it and adds it to package.json for you. Plain `npm install` installs everything package.json already lists.
+
+### node_modules
+
+**`node_modules`** is the folder where npm puts every installed package, each in its own folder. In the practice project, after installing chalk:
+
+```text
+ansi-styles
+chalk
+color-convert
+color-name
+has-flag
+ms
+supports-color
+```
+
+All the packages from the tree, side by side, plus `ms`, which the project had installed earlier. (They sit side by side, not nested, so a package two projects' dependencies share is only stored once.) Groundwork's node_modules has nearly 200 folders like these.
+
+When the code asks for a package by name, Node looks in node_modules for a folder with that name. That's the whole connection:
+
+```text
+code asks for "react"  →  Node looks in node_modules\react  →  runs the code it finds there
+```
+
+Because npm can always rebuild node_modules from package.json and the lockfile, nobody shares it or saves it with the code. It's often hundreds of megabytes. If it ever gets into a strange state, deleting it and installing again is a normal fix.
+
+That's also why Groundwork's first start needed the internet, and later starts don't: everything is already in its node_modules.
+
+<details>
+<summary>Quick check: you delete a project's node_modules folder by accident. Is the project ruined?</summary>
+
+No. Run the install again and npm rebuilds it from package.json and the lockfile. That's exactly why it's never shared.
+</details>
 
 ## Version numbers
 
-Most packages use **semantic versioning**: three numbers, `major.minor.patch`, like `19.2.1`.
+### Semantic versioning
+
+Packages change over time, and each release gets a version number. Most packages use **semantic versioning**: three numbers, `major.minor.patch`, like `19.3.1`. Each number tells you what kind of change happened:
 
 | Part | Goes up when… | Safe to update? |
 | --- | --- | --- |
-| **Patch** (19.2.**1**) | Bugs are fixed | Almost always |
-| **Minor** (19.**2**.0) | New features are added, nothing old is broken | Usually |
+| **Patch** (19.3.**1**) | Bugs are fixed | Almost always |
+| **Minor** (19.**3**.0) | New features are added, nothing old is broken | Usually |
 | **Major** (**19**.0.0) | Something works differently now | Maybe not: your code may need changes |
+
+When a number goes up, the ones after it go back to 0. After 19.3.1, a new feature makes 19.4.0, and a breaking change makes 20.0.0.
+
+### Ranges and the caret
 
 In `package.json`, versions are often written as a **range**, saying which versions are acceptable:
 
 | Written as | Means |
 | --- | --- |
-| `"19.2.1"` | Exactly 19.2.1 |
-| `"^19.2.1"` | 19.2.1 or any newer **19**.x. Not 20. |
-| `"~19.2.1"` | 19.2.1 or any newer **19.2**.x |
+| `"19.3.1"` | Exactly 19.3.1 |
+| `"^19.3.1"` | 19.3.1 or any newer **19**.x. Not 20. |
+| `"~19.3.1"` | 19.3.1 or any newer **19.3**.x |
 
-The caret `^` is the most common. It's flexible, which is useful, but it means two installs a few months apart can get **different** versions, if new ones came out in between.
+The caret `^` is the most common, and it's what npm writes when you install a package. Let's test `^4.1.2`, from the chalk example:
+
+| Version | Accepted by `^4.1.2`? |
+| --- | --- |
+| 4.1.2 | Yes, the starting point |
+| 4.1.3 | Yes, a newer patch |
+| 4.9.0 | Yes, a newer minor |
+| 4.1.1 | No, older than the start |
+| 5.0.0 | No, a new major |
+
+That's a real situation: chalk's newest version is 6.0.1, but a project with `^4.1.2` stays on version 4, because 5 and 6 changed how chalk works.
+
+The caret is flexible, which is useful: you get bug fixes without asking. But it means two installs a few months apart can get **different** versions, if new ones came out in between.
+
+<details>
+<summary>Quick check: package.json says `"^2.3.0"`. Versions 2.3.0, 2.8.1 and 3.0.0 exist. Which does a fresh install pick?</summary>
+
+2.8.1: the newest version that's still 2.x. 3.0.0 is a new major version, which `^2.3.0` doesn't accept.
+</details>
 
 ## Lockfiles
 
-A **lockfile** fixes that. `package-lock.json`, which npm writes, records the **exact** version of every package that was installed, including all the hidden transitive ones.
+### The problem
+
+Two developers run `npm install` on the same project, months apart. With caret ranges, each gets whatever the newest matching versions were **on that day**, for every package and every transitive dependency. One laptop works, the other doesn't. That's "it works on my machine", and the second task is a case of it.
+
+### package-lock.json
+
+A **lockfile** fixes that. `package-lock.json`, which npm writes every time it installs, records the **exact** version of every package that was installed, including all the hidden transitive ones.
 
 - `package.json` says what you'd **accept**: "react, any 19.x".
-- `package-lock.json` says exactly what you **got**: "react 19.2.1, and these 214 other packages at these exact versions".
+- `package-lock.json` says exactly what you **got**: "react 19.3.1, and these 300 other packages at these exact versions".
 
-**`npm ci`** installs exactly what the lockfile says, nothing newer. It's what servers and fresh setups should use, and it's what `start.bat` used for Groundwork. **`npm install`** may update the lockfile when versions have moved on.
+Here's react's entry in Groundwork's lockfile:
+
+```json
+"node_modules/react": {
+  "version": "19.3.1",
+  "resolved": "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+  "integrity": "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==",
+  "license": "MIT",
+  ...
+}
+```
+
+| Line | Meaning |
+| --- | --- |
+| `"node_modules/react"` | Where it goes: the react folder in node_modules |
+| `version` | The exact version installed. Not a range. |
+| `resolved` | The exact address it was downloaded from, on the registry |
+| `integrity` | A fingerprint of the download. If the file ever changes, even by one byte, npm notices and refuses it. |
+
+You never edit a lockfile by hand. npm writes it. Your job is to keep it with the code, so everyone uses it.
+
+### npm ci
+
+**`npm ci`** installs exactly what the lockfile says, nothing newer. It deletes any existing node_modules first, so you get a clean copy every time. It's what servers and fresh setups should use, and it's what `start.bat` used to set up Groundwork.
+
+The two commands compared:
+
+| | `npm install` | `npm ci` |
+| --- | --- | --- |
+| Reads | package.json, and the lockfile if there is one | The lockfile |
+| Can it change the lockfile? | Yes, when versions have moved on or you add a package | Never |
+| If package.json and the lockfile disagree | Updates the lockfile to match | Stops with an error |
+| Use it when | Adding or updating packages | Setting up an existing project exactly as recorded |
+
+That error is deliberate. Here's what `npm ci` says when someone added a package to package.json but never updated the lockfile:
+
+```text
+npm error code EUSAGE
+npm error
+npm error `npm ci` can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync. Please update your lock file with `npm install` before continuing.
+npm error
+npm error Missing: is-number@7.0.0 from lock file
+```
+
+It tells you exactly what's wrong (`Missing: is-number@7.0.0 from lock file`) and exactly what to do (`npm install`). npm ci would rather stop than guess.
 
 | File or folder | Share it with the code? |
 | --- | --- |
@@ -299,28 +655,94 @@ A **lockfile** fixes that. `package-lock.json`, which npm writes, records the **
 | `package-lock.json` | Yes, so everyone gets identical installs |
 | `node_modules` | **No.** It's huge, and anyone can rebuild it from the two files above. |
 
-Python's version of this: `pip install` installs packages, and `pip freeze > requirements.txt` writes the exact installed versions to a file.
-
 <details>
 <summary>Quick check: why can two people with the same package.json end up with different versions of a package?</summary>
 
-Because ranges like `^3.1.0` allow newer versions. Without a lockfile, each install picks the newest version that fits the range at that moment.
+Because ranges like `^3.1.0` allow newer versions. Without a lockfile, each install picks the newest version that fits the range at that moment. With a lockfile and `npm ci`, both get exactly the recorded versions.
+</details>
+
+## Python's version: pip and requirements.txt
+
+Python has the same ideas with different names. You'll install Python and use these yourself in *Installing Python by hand*. For now, recognize them.
+
+### pip
+
+**pip** is Python's package manager. It downloads from PyPI, the Python Package Index:
+
+```text
+pip install requests
+```
+
+That installs `requests`, a popular package for fetching web pages from Python code, plus the packages it depends on.
+
+### requirements.txt
+
+Python projects traditionally list their packages in a plain text file called **`requirements.txt`**, one package per line. Here's a real one, for a project that installed only `requests`:
+
+```text
+certifi==2026.11.20
+charset-normalizer==3.5.2
+idna==3.20
+requests==2.34.2
+urllib3==2.8.0
+```
+
+- Each line is a package name, `==`, and an exact version. `==` means "exactly this version".
+- One package asked for, five listed: requests brought four dependencies of its own.
+
+That file was made with `pip freeze > requirements.txt`, which writes down every installed package at its exact version, like a lockfile. Someone else then runs `pip install -r requirements.txt` (`-r` means "read the list from this file") to install exactly the same.
+
+| | JavaScript | Python |
+| --- | --- | --- |
+| Package manager | npm | pip |
+| Registry | npm registry | PyPI |
+| List of packages | package.json (+ package-lock.json) | requirements.txt |
+| Install the list | `npm ci` or `npm install` | `pip install -r requirements.txt` |
+
+<details>
+<summary>Quick check: a Python project comes with requirements.txt. What command installs its packages?</summary>
+
+`pip install -r requirements.txt`. It reads each line of the file and installs that package at that version.
 </details>
 
 ## Trusting strangers' code
 
-Every package runs with the same access as your own code. It can read your files and your environment variables, which often hold secrets, and it can send things over the internet. Most packages are written in good faith, but attackers do publish harmful ones, and occasionally break into real ones.
+### The risk
 
-One trick is **typosquatting**: publishing a harmful package with a name one typo away from a popular one, and waiting for someone to mistype. You'll find a real example in the task.
+Every package runs with the same access as your own code. It can read your files and your environment variables, which often hold secrets, and it can send things over the internet. And remember: one package asked for can mean dozens installed, by people you've never heard of.
+
+Most packages are written in good faith, but attackers do publish harmful ones, and occasionally break into real ones.
+
+### Typosquatting
+
+One trick is **typosquatting**: publishing a harmful package with a name one typo away from a popular one, and waiting for someone to mistype. `npm install crossenv` instead of `npm install cross-env` is one missing dash. The registry accepts any name that's free, so both exist. You'll find this real example in the task.
 
 AI tools add a new twist. As you saw in *When AI is confidently wrong*, they sometimes suggest package names that don't exist. Attackers notice which names AI tends to invent, and publish harmful packages under exactly those names.
 
-Sensible habits:
+### npm audit
+
+Separately from deliberate attacks, honest packages have security bugs too, called **vulnerabilities**, which get discovered and fixed over time. Old versions keep the bugs.
+
+**`npm audit`** checks every installed package version against a public list of known vulnerabilities. npm runs it automatically after each install (that's the "audited 8 packages" line), and you can run it any time. The answer you hope for:
+
+```text
+found 0 vulnerabilities
+```
+
+If it finds some, it lists each package, how serious the problem is, and usually which update fixes it. It needs the internet, because the list lives online.
+
+### Sensible habits
 
 - **Check the exact name**, letter by letter.
 - **Look at its track record** on npmjs.com: weekly downloads, who publishes it, when it was last updated.
-- **Prefer fewer, well-known packages.** Every package is something you're trusting.
-- **Run `npm audit`** now and then. It checks your installed packages against a list of known security problems.
+- **Prefer fewer, well-known packages.** Every package, and every package it brings with it, is something you're trusting.
+- **Run `npm audit`** now and then, and update packages it flags.
+
+<details>
+<summary>Quick check: an AI suggests `npm install react-date-helpers-pro` for your project. What do you do before running it?</summary>
+
+Look it up on npmjs.com. Check that it exists, who publishes it, how many weekly downloads it has, and when it was last updated. A brand-new package with few downloads and a plausible name is exactly what a squatter would publish.
+</details>
 
 <ConsultantNote>
 Auditing a client's dependencies is real, billable work: how many packages there are, how out of date, any known vulnerabilities, any abandoned ones. Old, unmaintained dependencies are behind a huge number of real security breaches.
@@ -330,18 +752,23 @@ Auditing a client's dependencies is real, billable work: how many packages there
 
 | Word | Meaning |
 | --- | --- |
-| **Package** | Code someone published for others to reuse |
+| **Package** | Code someone published for others to reuse: a folder of code files with its own package.json |
 | **Dependency** | A package your project needs |
 | **Transitive dependency** | A dependency of a dependency, installed automatically |
 | **Package manager** | A program that downloads and updates packages: npm, pip |
-| **Registry** | The online library packages are downloaded from |
-| **npm** | Node's package manager. Comes with Node. |
+| **Registry** | The online library packages are downloaded from: npmjs.com, PyPI |
+| **npm** | Node's package manager. Comes with Node. Typed `npm.cmd` in PowerShell. |
 | **package.json** | A JavaScript project's settings: name, scripts, and dependencies |
 | **devDependencies** | Packages only needed while working on a project |
-| **node_modules** | The folder npm installs packages into |
+| **`npm install`** | Installs the packages package.json lists, or adds a new one |
+| **node_modules** | The folder npm installs packages into. Never shared. |
+| **`npm explain`** | Shows why a package is installed: the chain that pulled it in |
 | **Semantic versioning** | `major.minor.patch` version numbers |
 | **`^` range** | "This version or any newer one with the same major number" |
 | **Lockfile** | `package-lock.json`: the exact version of every installed package |
-| **`npm ci`** | Installs exactly what the lockfile says |
-| **pip / requirements.txt** | Python's package manager, and its usual list of packages |
+| **`npm ci`** | Installs exactly what the lockfile says. Refuses if it doesn't match package.json. |
+| **pip** | Python's package manager |
+| **requirements.txt** | The usual list of a Python project's packages, like `requests==2.34.2` |
 | **Typosquatting** | Publishing a harmful package under a name one typo from a popular one |
+| **Vulnerability** | A known security bug in a version of a package |
+| **`npm audit`** | Checks installed packages against a list of known vulnerabilities |

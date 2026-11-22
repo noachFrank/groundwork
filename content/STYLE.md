@@ -11,6 +11,7 @@ This is checked by the build:
 - Every idea has an entry in [concepts.yaml](concepts.yaml): an id, a plain name, and a one-line definition.
 - Each lesson's frontmatter lists `teaches:` (ideas it explains properly) and `uses:` (ideas it relies on).
 - `npm run check-content` fails if a lesson uses an idea that no earlier lesson in course order teaches.
+- While writing, `npm run check-text` (optionally `-- <folder>`) runs just the beginner rule and the text compile in seconds. Run the full `check-content`, which also runs every exercise, before calling a lesson done.
 
 When you write or change a lesson:
 
@@ -52,6 +53,24 @@ Every lesson that provides a concept this lesson `uses` should normally be an es
 - **Callouts:** `<Callout kind="warn" title="…">` for traps, `<Callout title="…">` for asides, `<ConsultantNote>` for why it matters at work.
 - **Glossary links:** `<Term id="json">JSON</Term>` shows a definition from concepts.yaml, with a link to where it's taught. Use it when a lesson leans on an earlier idea the reader may have forgotten.
 - **Length:** around 1,500 to 3,000 words is normal. Longer is fine when it's clear. Never cut an explanation to save space.
+
+## Depth: teach it, don't just mention it
+
+The first round of feedback (November 2026) rated lessons 2/5 and 3/5 even though every term was in `teaches` and had a definition. The ideas ticked as unclear had all been **mentioned, not taught**: a bullet or two sentences near the end, a line in a task step, or only a `ConsultantNote`. Listing an idea in `teaches` is a promise to teach it properly. These rules keep that promise:
+
+- **Every idea in `teaches` gets its own section** (a heading of its own, or a clearly separate part of one), placed where it's first needed. Not a bullet, not a sentence, not only the Words table. If a lesson can't give an idea that much space, it doesn't teach it: move it to a later lesson, or mention it in passing and leave it out of `teaches`.
+- **Start with the problem it solves.** "Two projects need different versions of a package, and there's one shared folder" comes before "a virtual environment is…". An idea with no reason behind it doesn't stick.
+- **Build the picture underneath first.** A dev server makes no sense until you know a website is files the browser downloads. Before teaching an idea, ask what the reader must already picture for it to mean anything, and teach that first, even in a few paragraphs.
+- **Show what's really on screen.** Real command output, a real file's contents, a real error message, copied from actually running it, not made up. Then explain it line by line. Re-run it when versions change.
+- **Take commands apart.** For any command with more than one part (`python -m venv .venv`, `node --env-file=.env app.js`), a small table: each part, and what it means.
+- **Say how the pieces connect.** Who reads this file? What runs this command? What happens first? (A `.env` file does nothing until a tool loads it. Lessons that skip the "what reads it" step leave readers stuck.) A small flow, like `file → tool → variable → code`, often does it.
+- **Use what the reader already has.** Groundwork itself is the best example: its black window is a server and backend, this page is a frontend, it was built with Vite. Earlier tasks' files are good examples too.
+- **Name the failure.** For steps and rules, show the exact error you get when you skip or break them ("'vite' is not recognized…"), and which step it points back to.
+- **Let the task prove the idea.** A task that only types commands teaches typing. Add a step where the reader *sees* the idea work, ideally by contrast: the same `import` failing with the computer's Python and working with the project's; the same command printing `undefined` without the `.env` file and the value with it.
+- **One quick check per idea**, aimed at the most likely misunderstanding, not at recall of the definition.
+- **Recall and cards cover every idea in `teaches`**, not only the first few.
+
+Before finishing a lesson, read it as the beginner: for each `teaches` idea, could they explain it to a friend, and say why it exists, using only this page? If not, it needs more.
 
 ## Exercises
 

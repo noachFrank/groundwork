@@ -3,8 +3,8 @@ id: paging-and-rate-limits
 title: "Big answers and speed limits: pagination and rate limits"
 order: 5
 topic: software-talking
-minutes: 55
-summary: Why APIs hand out long lists a page at a time and how to collect every page, plus what rate limits are, how to read the headers that tell you where you stand, and how to wait politely when you hit one.
+minutes: 85
+summary: Why APIs hand out long lists a page at a time and how to collect every page, with page numbers, cursors and next links, plus Python's while loop. Then what rate limits and quotas are, how to read the headers that tell you where you stand, and how to wait politely when you hit one. You'll walk the pages and hit a real limit by hand first.
 connectivity: offline
 prerequisites:
   - id: api-errors
@@ -16,9 +16,12 @@ prerequisites:
   - id: python-lists-loops
     need: helpful
     why: The new while loop is compared with for loops.
-revision: 1
+  - id: api-auth
+    need: helpful
+    why: Rate limits are counted per API key or token.
+revision: 2
 teaches: [pagination, page-vs-cursor, next-link, while-loop, infinite-loop, rate-limit, status-429, retry-after, ratelimit-headers, backoff-intro, quota]
-uses: [api, query-string, requests-params, requests-get, status-code-attr, response-json-py, http-header, retryable-errors, status-5xx, api-docs, for-loop, list, append, dictionary, dict-key-access, in-operator, none-value, if-statement, comparison-operators, arithmetic, type-conversion, function, return-statement, running-total, ctrl-c, run-and-check, api-key, secret]
+uses: [api, query-string, requests-params, requests-get, status-code-attr, response-json-py, http-header, retryable-errors, status-5xx, api-docs, for-loop, list, append, dictionary, dict-key-access, in-operator, none-value, if-statement, comparison-operators, arithmetic, type-conversion, function, return-statement, running-total, ctrl-c, run-and-check, api-key, secret, curl, curl-output-file, redirect, practice-folder, powershell, json-object, json-array]
 predict:
   id: p1
   type: mcq
@@ -31,6 +34,56 @@ predict:
   answer: 1
   why: Sending 2,000 items at once would be slow and wasteful, so APIs page their answers. Code that reads only the first page and stops is one of the most common integration bugs. Everything looks fine until a list grows past one page.
 tasks:
+  - id: paging-by-hand
+    type: terminal
+    title: Walk the pages and hit the limit, by hand
+    instructions: |
+      Before writing loops, you'll do by hand what the loop will do: fetch page 1, follow its next link, and see what the last page (and a page past the end) looks like. Then you'll send requests until the API says 429, and watch the rate limit headers count down on the way.
+
+      You'll use curl's `-s`, `-i`, `-o` and `-H` (from *Designing REST APIs*), and `>` to save output to a file. Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir paging-lesson; cd paging-lesson
+      - text: "Get the first page of products, 5 per page. Find `total`, `total_pages` and `next` at the end of the answer."
+        command: >-
+          curl.exe -s -o page-1.json "http://localhost:4314/products?per_page=5"; Get-Content page-1.json
+      - text: "Follow the next link by hand: it said `/products?page=2&per_page=5`, so put that after the server's address. The items carry on where page 1 stopped (id 6), and next now points at page 3."
+        command: >-
+          curl.exe -s -o page-2.json "http://localhost:4314/products?page=2&per_page=5"; Get-Content page-2.json
+      - text: "Jump to the last page, page 5. Only 3 items, and `next` is `null`: there's nothing more. That `null` is how your loop will know to stop."
+        command: >-
+          curl.exe -s -o page-5.json "http://localhost:4314/products?page=5&per_page=5"; Get-Content page-5.json
+      - text: "Ask for a page past the end. No error, just an empty `items` list. Code that waits for an error before stopping would never stop."
+        command: >-
+          curl.exe -s -o page-9.json "http://localhost:4314/products?page=9&per_page=5"; Get-Content page-9.json
+      - text: "Now the rate limit. `/limited` allows 5 requests a minute per `X-Client-Id`. This one curl command sends **six** requests (the address is given six times), and `>` saves everything into one file. Read down it: `x-ratelimit-remaining` counts 4, 3, 2, 1, 0, then the sixth answer is `429 Too Many Requests` with a `retry-after` header. (Run it twice within a minute and all six are 429: the window hasn't reset yet.)"
+        command: >-
+          curl.exe -s -i -H "X-Client-Id: paging-lesson" http://localhost:4314/limited http://localhost:4314/limited http://localhost:4314/limited http://localhost:4314/limited http://localhost:4314/limited http://localhost:4314/limited > limited.txt; Get-Content limited.txt
+      - text: "Send one request with a **different** client id. It's allowed, with 4 remaining: each caller has its own allowance."
+        command: >-
+          curl.exe -s -i -o other-client.txt -H "X-Client-Id: someone-else" http://localhost:4314/limited; Get-Content other-client.txt
+    checks:
+      - path: paging-lesson/page-1.json
+        contains: '"next":"/products?page=2&per_page=5"'
+        hint: Run the first curl step, with the address in double quotes.
+      - path: paging-lesson/page-2.json
+        contains: '"page":2'
+        hint: Run the page 2 step, with the address in double quotes so the & works.
+      - path: paging-lesson/page-5.json
+        contains: '"next":null'
+        hint: Run the page 5 step.
+      - path: paging-lesson/page-9.json
+        contains: '"items":[]'
+        hint: Run the page 9 step.
+      - path: paging-lesson/limited.txt
+        contains: 429 Too Many Requests
+        hint: Run the six-request step, with the address six times and > limited.txt at the end.
+      - path: paging-lesson/limited.txt
+        contains: "retry-after:"
+        hint: Use -i in the six-request step, so the headers are saved.
+      - path: paging-lesson/other-client.txt
+        contains: 200 OK
+        hint: Run the last step with X-Client-Id set to someone-else. If it says 429, wait a minute and run it again.
   - id: pages-and-limits
     type: python
     title: Collect every page, then find the speed limit
@@ -219,6 +272,62 @@ recall:
     type: self
     prompt: When does a while loop make more sense than a for loop? Give an example from this lesson.
     modelAnswer: When you don't know in advance how many times it needs to run, only when to stop. Following pages until there's no next page is an example, and so is calling an API until it answers 429. A for loop is for going through something you already have, like a list.
+  - id: r5
+    type: mcq
+    prompt: Your code reads a list page by page with ?page=1, ?page=2, and two new items are added at the start in between. What can go wrong, and what avoids it?
+    options:
+      - Items shift between pages, so some are seen twice or missed. Cursors ("continue after this item") avoid it
+      - Nothing, page numbers always work
+      - The API crashes
+      - The new items are lost forever
+    answer: 0
+    why: Page 2 now starts two items earlier, so the last two items of page 1 appear again. A cursor names the last item you saw, so it carries on from the right place.
+  - id: r6
+    type: mcq
+    prompt: In the practice API's answers, how does your code know it has reached the last page?
+    options:
+      - '"next" is null (None in Python)'
+      - The status code is 404
+      - The items list has exactly 5 items
+      - It can't know
+    answer: 0
+    why: The next link is the address of the next page, and it's null when there isn't one. A page past the end isn't an error either, just an empty list.
+  - id: r7
+    type: mcq
+    prompt: 'A response has `x-ratelimit-limit: 100`, `x-ratelimit-remaining: 3` and `x-ratelimit-reset: 20`. What does it tell you?'
+    options:
+      - You may send 100 requests per window, you have 3 left, and the window resets in 20 seconds
+      - You have made 3 requests
+      - You must wait 100 seconds
+      - The server has 3 seconds left
+    answer: 0
+    why: Reading these on every response lets a careful script slow down before it ever hits a 429.
+  - id: r8
+    type: mcq
+    prompt: A loop starts with url set to the first page, runs while url is not None, fetches the page and keeps its items, but never changes url. What happens?
+    options:
+      - It's an infinite loop. url never becomes None, so it fetches page 1 forever
+      - It works fine
+      - It only fetches the last page
+      - It skips page 1
+    answer: 0
+    why: A while loop only stops when its condition becomes false. Something inside must move url on to the next page, or to None.
+  - id: r9
+    type: mcq
+    prompt: A script retries after a 503 with no Retry-After header. Using doubling backoff starting at 1 second, how long does it wait before the 4th retry?
+    options: ['8 seconds', '4 seconds', '1 second', '16 seconds']
+    answer: 0
+    why: 1, 2, 4, 8. That's 2 ** attempt for attempts 0, 1, 2 and 3.
+  - id: r10
+    type: mcq
+    prompt: An API's plan allows 10,000 requests a month. What is that limit called, and what happens past it?
+    options:
+      - A quota. Usually errors (often 429) until the month resets, or extra charges, depending on the plan
+      - A rate limit per second
+      - A timeout
+      - A page size
+    answer: 0
+    why: Rate limits cap requests per minute or second. A quota caps the total per day or month, and it's usually tied to what you pay.
 cards:
   - id: paging
     front: Page numbers vs. cursors?
@@ -232,6 +341,18 @@ cards:
   - id: backoff
     front: What's backoff?
     back: After each failure, wait longer before retrying, often doubling (1, 2, 4, 8 seconds) up to a limit, so a struggling server gets breathing room.
+  - id: next-link
+    front: What's a next link, and how does a loop use it?
+    back: The address of the next page, given in each answer (null on the last page). The loop fetches a page, keeps its items, then moves on to the next link, until it's null.
+  - id: infinite
+    front: What's an infinite loop, and how do you stop one?
+    back: A while loop whose condition never becomes false, because nothing inside changes it. Ctrl+C stops it in the terminal. Before running a while loop, ask "what makes this false?"
+  - id: rate-limit
+    front: What's a rate limit, and what status means you hit it?
+    back: A cap on how many requests one caller may send per window of time, like 5 per minute. Going over gets 429 Too Many Requests, often with Retry-After.
+  - id: quota
+    front: Rate limit vs. quota?
+    back: "Rate limit: per second or minute, to stop bursts. Quota: a total per day or month, usually tied to the plan you pay for."
 testOut:
   - id: t1
     type: mcq
@@ -263,21 +384,28 @@ videos: []
 
 Two limits every real API has, and every integration has to handle:
 
-- **Pagination**: long lists come a page at a time. You'll learn page numbers, cursors and **next links**, and how to collect everything.
-- Python's **`while` loop**, which repeats until a condition becomes false.
-- **Rate limits**: how many requests you may send in a given time, the **429** status, the headers that report where you stand, and **Retry-After**.
+- **Pagination**: long lists come a page at a time. You'll learn **page numbers**, **cursors** and **next links**, and how to collect everything.
+- Python's **`while` loop**, which repeats until a condition becomes false, and the **infinite loop** that happens when it never does.
+- **Rate limits**: how many requests you may send in a given time, the **429** status, the **headers** that report where you stand, and **Retry-After**.
 - **Backoff**: waiting longer after each failure.
 - **Quotas**: limits per day or month, often tied to what you pay.
 
+In the first task you'll walk the pages and hit a real rate limit by hand with curl. In the second, you'll write the loops that do it for you.
+
 ## Pagination: a page at a time
 
-A shop might have 2,000 products. Sending them all in one answer would be slow to build, slow to send and slow to read, and most callers only want the first few. So APIs **paginate**: they send one page and tell you how to get the next.
+### The problem
 
-Groundwork's practice API does it like this:
+A shop might have 2,000 products. Sending them all in one answer would be slow to build, slow to send and slow to read. And most callers only want the first few, like a screen showing the newest ten. So APIs **paginate**: they send one **page** of the list, and tell you how to get the next.
+
+Here's the real first page from Groundwork's practice API, which has 23 products:
 
 ```text
-GET /products?page=1&per_page=5
+PS> curl.exe -s "http://localhost:4314/products?per_page=5"
+{"items":[{"id":1,"name":"Desk lamp","price":2},{"id":2,"name":"Notebook","price":9},{"id":3,"name":"Fountain pen","price":16},{"id":4,"name":"Stapler","price":23},{"id":5,"name":"Sticky notes","price":30}],"page":1,"per_page":5,"total":23,"total_pages":5,"next":"/products?page=2&per_page=5"}
 ```
+
+Laid out to read:
 
 ```json
 {
@@ -290,41 +418,169 @@ GET /products?page=1&per_page=5
 }
 ```
 
-- `items` holds this page's products.
-- `total` and `total_pages` say how many there are altogether.
-- **`next`** is the address of the next page, or `null` (Python's `None`) on the last one.
+| Field | Means |
+| --- | --- |
+| `items` | This page's products. Only 5 of the 23 |
+| `page` | Which page this is |
+| `per_page` | How many items per page. You chose it with `?per_page=5` |
+| `total`, `total_pages` | How many there are altogether, and how many pages that makes |
+| `next` | The address of the next page |
 
-A ready-made **next link** like that is the friendliest design: you just follow it, without working out page numbers yourself.
+The danger is plain: code that reads `items` and stops has 5 products, and no error to say it's missing 18. Everything looks fine, until the day a list grows past one page.
 
-### Page numbers or cursors
+<details>
+<summary>Quick check: `GET /customers` returns 50 customers, and `per_page` is 50. Is that all of them?</summary>
 
-There are two common styles:
+You can't tell from the count. Exactly a full page is a warning sign. Check the answer's next link (or total, or total pages) before assuming you have everything.
+</details>
 
-- **Page numbers** (`?page=3&per_page=50`) are simple, and you can jump to any page. But if items are added or removed while you're reading, things shift between pages, and you can miss or repeat one.
-- **Cursors** (`?after=prod_8f2a&limit=50`) mean "continue after this item". The answer gives you the cursor for the next call. They stay correct while the list changes, which is why big APIs like Stripe and Slack use them.
+## Next links
 
-Either way, the loop is the same: fetch, keep the items, move on, until there's nothing more.
+### Following the trail
+
+The friendliest design is a ready-made **next link**: the answer tells you exactly which address to ask for next. You don't have to work out page numbers yourself. You just follow it.
+
+Page 1's `next` was `/products?page=2&per_page=5`. That's a path, so you put the server's address in front, and ask for it:
+
+```text
+PS> curl.exe -s "http://localhost:4314/products?page=2&per_page=5"
+{"items":[{"id":6,"name":"Paper clips",...}, ...],"page":2,...,"next":"/products?page=3&per_page=5"}
+```
+
+The items carry on from id 6, and `next` now points at page 3. And so on, until the last page:
+
+```text
+PS> curl.exe -s "http://localhost:4314/products?page=5&per_page=5"
+{"items":[{"id":21,"name":"Binder","price":22},{"id":22,"name":"Hole punch","price":29},{"id":23,"name":"Calculator","price":6}],"page":5,"per_page":5,"total":23,"total_pages":5,"next":null}
+```
+
+Only 3 items, and **`"next":null`**. `null` is JSON's word for "nothing", and Python turns it into `None`. That's the signal to stop.
+
+### Off the end
+
+What if you ask for a page past the end?
+
+```text
+PS> curl.exe -s "http://localhost:4314/products?page=9&per_page=5"
+{"items":[],"page":9,"per_page":5,"total":23,"total_pages":5,"next":null}
+```
+
+No error, no 404. Just an empty list. Many APIs behave like this, so don't write code that waits for an error to know it's finished. Stop when `next` is null.
+
+<details>
+<summary>Quick check: why is following `next` better than adding 1 to the page number yourself?</summary>
+
+The API knows when there's no more, and says so with null. It also works unchanged if the API uses cursors or changes how its addresses look, because you never build the address yourself.
+</details>
+
+## Page numbers or cursors
+
+There are two common styles of pagination, and you'll meet both.
+
+### Page numbers
+
+**Page numbers** (`?page=3&per_page=50`) are what the practice API uses. They're simple, and you can jump straight to any page. But they have a weakness when the list changes while you're reading it.
+
+Say a list is sorted newest first, and you've read page 1 (items 1 to 5). Before you ask for page 2, two new items arrive at the top. Everything shifts down by two. Page 2 now starts with what used to be items 4 and 5, which you've already seen. You read them twice. (If items are removed instead, you skip some.)
+
+### Cursors
+
+**Cursors** fix that. Instead of "give me page 2", you say "continue **after this item**". The answer gives you a cursor (usually an id, or a scrambled string) for the next call.
+
+Stripe's API, which many payment systems use, works like this (illustrative, not from the practice API):
+
+```text
+GET /v1/customers?limit=3
+→ {"data": [{"id": "cus_A"}, {"id": "cus_B"}, {"id": "cus_C"}], "has_more": true}
+
+GET /v1/customers?limit=3&starting_after=cus_C
+→ {"data": [{"id": "cus_D"}, ...], "has_more": false}
+```
+
+`starting_after=cus_C` means "the ones after customer C, wherever C is now". New customers added at the top don't shift anything. That's why big APIs like Stripe and Slack use cursors. The trade-off: you can't jump straight to page 40.
+
+Either way, the loop is the same: fetch, keep the items, move on, until there's nothing more. Here, "nothing more" is `has_more` being false instead of `next` being null. The API's documentation tells you which style it uses.
+
+<details>
+<summary>Quick check: a script reads 10,000 orders page by page while new orders keep arriving. Page numbers or cursors?</summary>
+
+Cursors. With page numbers, new orders shift the pages while you read, so you'd see some orders twice or miss some. A cursor carries on after the last order you actually saw.
+</details>
 
 ## The while loop
 
-A `for` loop goes through something you already have, like a list. Here you don't know how many pages there are until you've read them. For that, Python has **`while`**: it repeats its block **as long as a condition is true**, checking before each round:
+### The problem
+
+A `for` loop goes through something you already have, like a list: "for each order in this list". But here you don't have the list. You don't even know how many pages there are until you've read them. What you know is **when to stop**: when there's no next page.
+
+For that, Python has **`while`**: it repeats its block **as long as a condition is true**, checking the condition before each round.
+
+### The smallest example
 
 ```python
+count = 1
+while count <= 3:
+    print("Round", count)
+    count = count + 1
+print("Done")
+```
+
+```text
+Round 1
+Round 2
+Round 3
+Done
+```
+
+Step by step:
+
+1. `count` is 1. Is `count <= 3`? Yes, so run the block: print, then count becomes 2.
+2. Is `2 <= 3`? Yes: print, count becomes 3.
+3. Is `3 <= 3`? Yes: print, count becomes 4.
+4. Is `4 <= 3`? No. Skip the block, and carry on after it: `Done`.
+
+The block is indented, like an `if` or a `for`. The condition is checked **before** each round, so if it's false at the start, the block never runs at all.
+
+### Collecting every page
+
+Now the real thing:
+
+```python
+names = []
 url = BASE + "/products?per_page=5"
 while url is not None:
+    print("Fetching", url)
     page = requests.get(url).json()
-    # … keep this page's items …
+    for item in page["items"]:
+        names.append(item["name"])
     if page["next"] is None:
         url = None
     else:
         url = BASE + page["next"]
+print(len(names), "products")
 ```
 
-Read it as "while there's a page to fetch: fetch it, keep its items, then work out the next address". On the last page, `url` becomes `None`, the condition is false, and the loop ends.
+Real output, from Groundwork's Python editor:
 
-<Callout kind="warn" title="Make sure it can end">
-A `while` loop only stops when its condition becomes false. If nothing inside the loop ever changes that, it runs forever. This is an **infinite loop**. In the terminal, **Ctrl+C** stops it. In Groundwork's editor, Python that runs too long is stopped for you. Before running a `while` loop, ask: "what makes this condition false?"
-</Callout>
+```text
+Fetching http://localhost:4314/products?per_page=5
+Fetching http://localhost:4314/products?page=2&per_page=5
+Fetching http://localhost:4314/products?page=3&per_page=5
+Fetching http://localhost:4314/products?page=4&per_page=5
+Fetching http://localhost:4314/products?page=5&per_page=5
+23 products
+```
+
+Line by line:
+
+- `url = BASE + "/products?per_page=5"`: start with the first page's address.
+- `while url is not None:`: keep going as long as there's an address to fetch.
+- `page = requests.get(url).json()`: fetch it, and read the JSON.
+- The `for` loop keeps this page's names. (A `for` inside a `while` is fine: `for` goes through the page you have, `while` goes through pages you don't have yet.)
+- The `if`: on the last page `next` is None, so set `url` to None. Otherwise, the next address is the server plus the next link.
+- Back to the top: is `url` still not None? On the last round it isn't, so the loop ends.
+
+It made exactly 5 requests, one per page, and stopped by itself.
 
 <details>
 <summary>Quick check: in the loop above, what makes it stop?</summary>
@@ -332,36 +588,156 @@ A `while` loop only stops when its condition becomes false. If nothing inside th
 On the last page, `next` is `None`, so `url` is set to `None`, and `while url is not None` becomes false.
 </details>
 
+## Infinite loops
+
+A `while` loop only stops when its condition becomes false. If nothing inside the loop ever changes that, it runs forever. This is an **infinite loop**.
+
+Here's the easiest way to write one. Leave out the `if` that moves `url` on:
+
+```python
+url = BASE + "/products?per_page=5"
+while url is not None:
+    page = requests.get(url).json()
+    for item in page["items"]:
+        names.append(item["name"])
+    # forgot to change url!
+```
+
+`url` never changes, so `url is not None` is always true. It fetches page 1, again and again, adding the same 5 names each time, forever, while hammering the API (and probably hitting its rate limit).
+
+What you'd see:
+
+- **In the terminal**, the program never finishes, and the prompt never comes back. Press **Ctrl+C** to stop it, as in *Getting comfortable in the terminal*.
+- **In Groundwork's editor**, Python that runs too long is stopped for you, with this message: `Your code ran for more than 15 seconds, so it was stopped. Check for a loop that never ends.`
+
+<Callout kind="warn" title="Make sure it can end">
+Before running any `while` loop, ask: "what inside the loop makes this condition false?" If you can't point at the line, it's an infinite loop.
+</Callout>
+
+<details>
+<summary>Quick check: `count = 1`, then `while count <= 3: print(count)`. What happens?</summary>
+
+It prints 1 forever. Nothing changes count, so `count <= 3` stays true. It needs `count = count + 1` inside the loop.
+</details>
+
 ## Rate limits
 
-A **rate limit** caps how many requests one caller may send in a window of time, like "100 requests per minute per API key". It protects the service from overload and from one runaway script, and it shares capacity fairly. Exceed it, and you get:
+### The problem
+
+An API is shared by all its callers. One runaway script sending thousands of requests a second could slow it down for everyone, or knock it over. So APIs put a **rate limit** on each caller: a cap on how many requests it may send in a **window** of time, like "100 requests per minute per API key".
+
+Rate limits protect the service from overload and abuse, and share its capacity fairly. Paid plans often get higher limits.
+
+### Who counts as "a caller"
+
+The API has to know which requests come from the same caller, so it counts them by something in the request: usually the API key or token (from *Proving who's calling*), sometimes the IP address. The practice API's `/limited` counts by a header, `X-Client-Id`, so you can play several callers. It allows **5 requests per 60 seconds** per client id.
+
+### What going over looks like
+
+In the task, one curl command sends six requests in a row. The first five are fine. The sixth gets this real answer:
 
 ```text
 HTTP/1.1 429 Too Many Requests
-Retry-After: 42
+content-type: application/json
+retry-after: 60
+x-ratelimit-limit: 5
+x-ratelimit-remaining: 0
+x-ratelimit-reset: 60
+...
+{"error":"Too many requests. The limit is 5 per 60 seconds. Try again in 60 seconds."}
 ```
 
-**429 Too Many Requests** is the "slow down" status. **Retry-After** says how many seconds to wait.
+**429 Too Many Requests** is the "slow down" status. It's a 4xx, but unlike other 4xx codes, the request itself is fine: it's the **timing** that's wrong. So waiting, then sending the same request again, is exactly right.
 
-Most APIs also tell you where you stand on **every** response, before you hit the limit:
+And a different client id, straight after, gets a normal `200 OK` with 4 remaining. Each caller has its own allowance.
+
+<details>
+<summary>Quick check: you get 429. Should you change something in the request before retrying?</summary>
+
+No. The request is fine, you just sent too many too fast. Wait (as long as Retry-After says), then send the same request again.
+</details>
+
+## Retry-After
+
+The `retry-after: 60` header in that answer is the server telling you **exactly how many seconds to wait** before trying again. Here, 60.
+
+It's the most useful header in this lesson, because it removes the guessing. Respect it: wait that long, then retry. Retrying sooner just gets another 429, and some APIs block callers that keep ignoring it.
+
+You've seen it on a 503 too, in *When APIs say no*: an overloaded server can ask for the same patience.
+
+In Python, you read it like any header, and turn it into a number, because headers are always text:
+
+```python
+wait = int(response.headers["Retry-After"])
+```
+
+(Some APIs send a date and time instead of a number of seconds. The documentation will say. The practice API, like most, sends seconds.)
+
+## Rate limit headers: where you stand
+
+Waiting after a 429 works, but it's better not to hit the limit at all. So most APIs tell you where you stand on **every** response, not just the 429. Here are the real headers from the first five requests in the task, one line per request:
+
+| Request | `x-ratelimit-limit` | `x-ratelimit-remaining` | `x-ratelimit-reset` |
+| --- | --- | --- | --- |
+| 1 | 5 | 4 | 60 |
+| 2 | 5 | 3 | 60 |
+| 3 | 5 | 2 | 60 |
+| 4 | 5 | 1 | 60 |
+| 5 | 5 | 0 | 60 |
+| 6 | **429** | 0 | 60 |
 
 | Header | Means |
 | --- | --- |
-| `X-RateLimit-Limit: 100` | Requests allowed per window |
-| `X-RateLimit-Remaining: 12` | Requests left in this window |
-| `X-RateLimit-Reset: 30` | Seconds until the window resets (some APIs give a clock time instead) |
+| `X-RateLimit-Limit` | Requests allowed per window |
+| `X-RateLimit-Remaining` | Requests left in this window |
+| `X-RateLimit-Reset` | Seconds until the window resets and the count starts again (some APIs give a clock time instead) |
 
-The exact names vary, so check the API's documentation. The practice API's `/limited` address allows 5 requests per minute per `X-Client-Id`. In the task you'll call it until it says 429, then read Retry-After from `response.headers`.
+A careful script reads `Remaining`, and when it gets low, slows down or pauses until the reset, so it never sees a 429 at all.
+
+The exact names vary between APIs (`RateLimit-Remaining`, `X-Rate-Limit-Remaining`...), so check the documentation. In Python, `response.headers["X-RateLimit-Remaining"]` reads one, and capitals don't matter.
+
+<details>
+<summary>Quick check: `x-ratelimit-remaining: 0` and `x-ratelimit-reset: 20`. What should a careful script do before its next request?</summary>
+
+Wait about 20 seconds, until the window resets. Sending now would get a 429.
+</details>
 
 ## Waiting politely: backoff
 
-When you get a 429, or a temporary 5xx error, the worst thing to do is retry immediately. Lots of clients doing that at once keep the server overloaded. Instead:
+### The problem
+
+Not every error comes with a Retry-After. A 503 or a timeout might just say "not now". How long should you wait?
+
+Waiting a fixed second and retrying sounds reasonable. But picture a thousand clients, all hitting a struggling server, all retrying every second. The server never gets a moment to recover, and everyone stays stuck.
+
+### The answer
+
+**Backoff** means waiting **longer** after each failed attempt. A common pattern doubles the wait each time:
+
+| Attempt | Wait before retrying |
+| --- | --- |
+| 0 (first retry) | 1 second |
+| 1 | 2 seconds |
+| 2 | 4 seconds |
+| 3 | 8 seconds |
+| 4 | 16 seconds |
+| ... | doubling, up to a maximum like 60 |
+
+In Python, `2 ** attempt` means 2 to the power of `attempt`: `2 ** 0` is 1, `2 ** 3` is 8. So the wait is `2 ** attempt`, capped at a maximum.
+
+The full routine, combining everything:
 
 1. If there's a **Retry-After**, wait exactly that long.
-2. If not, **back off**: wait longer after each failed attempt. A common pattern doubles the wait: 1 second, then 2, 4, 8… up to a maximum, like a minute. In Python, `2 ** attempt` means 2 to the power of `attempt`: `2 ** 0` is 1, `2 ** 3` is 8.
-3. Give up after a few attempts, and report it.
+2. If not, **back off**: wait `2 ** attempt` seconds, but never more than a maximum.
+3. **Give up** after a few attempts, and report it.
 
-That's **backoff**. Stage 4 adds a twist: a little randomness, so a thousand clients don't all retry at the same instant.
+You'll write step 1 and 2 as `wait_seconds()` in the Python task. Stage 4 adds a twist: a little randomness in each wait, so a thousand clients don't all retry at the same instant.
+
+<details>
+<summary>Quick check: why double the wait, rather than always waiting 1 second?</summary>
+
+So a struggling server gets more and more breathing room. Fixed short retries from many clients keep it overloaded. Doubling backs off quickly, and still retries soon if the problem was brief.
+</details>
 
 ## Staying under the limit in the first place
 
@@ -369,10 +745,28 @@ Waiting handles a 429, but good design avoids most of them:
 
 - **Batch**: many APIs accept many items per request. 100 products per call instead of 1 is 100 times fewer requests.
 - **Send only what changed**, rather than everything every time.
-- **Cache** answers that don't change often.
-- **Spread work out** instead of sending bursts.
+- **Cache** answers that don't change often, as in *Faster HTTP: versions and caching*.
+- **Spread work out** instead of sending bursts, using the rate limit headers as a guide.
 
-Separate from per-minute rate limits, many APIs also have a **quota**: a total per day or month, often tied to the plan you pay for. Going over can mean errors until the month resets, or a surprise bill. Paid AI APIs work this way, which matters in Stage 3.
+## Quotas
+
+Separate from per-minute rate limits, many APIs also have a **quota**: a **total** allowance per day or month, usually tied to the plan you pay for. For example (illustrative):
+
+| Plan | Rate limit | Monthly quota |
+| --- | --- | --- |
+| Free | 10 requests per minute | 1,000 requests |
+| Standard | 100 per minute | 100,000 |
+| Business | 1,000 per minute | 5,000,000 |
+
+The difference matters. A rate limit stops **bursts**: wait a minute and you're fine. A quota stops **totals**: go over, and you get errors (often 429, with a message about the quota) until the month resets, or a bill for the extra, depending on the plan. A script that runs fine all month can suddenly stop on the 26th.
+
+Paid AI APIs work this way, which matters in Stage 3.
+
+<details>
+<summary>Quick check: a script gets 429 at 3pm on the 28th, and waiting an hour doesn't help. Rate limit or quota?</summary>
+
+Probably the monthly quota. A rate limit would have reset within a minute or so. Check the error body and the account's usage page.
+</details>
 
 <ConsultantNote>
 Rate limits and quotas belong in every integration estimate. "How many requests will this need per day, and what does the API allow on the client's plan?" is a five-minute calculation that can change a design completely. It's far better to find out in a planning meeting than in production on launch day.
@@ -383,13 +777,13 @@ Rate limits and quotas belong in every integration estimate. "How many requests 
 | Word | Meaning |
 | --- | --- |
 | **Pagination** | Sending a long list one page at a time |
-| **Page numbers vs. cursors** | ?page=3 / "continue after this item" |
-| **Next link** | The address of the next page, given in the answer |
-| **`while` loop** | Repeats its block for as long as a condition is true |
+| **Page numbers vs. cursors** | ?page=3 / "continue after this item", which stays correct while the list changes |
+| **Next link** | The address of the next page, given in the answer, or null on the last page |
+| **`while` loop** | Repeats its block for as long as a condition is true, checked before each round |
 | **Infinite loop** | A loop whose condition never becomes false. Ctrl+C stops it |
-| **Rate limit** | A cap on requests per window of time |
-| **429 Too Many Requests** | "Slow down" |
+| **Rate limit** | A cap on requests per caller per window of time |
+| **429 Too Many Requests** | "Slow down": the request is fine, the timing isn't |
 | **Retry-After** | How many seconds to wait before retrying |
-| **X-RateLimit-… headers** | The limit, what's left, and when it resets |
+| **X-RateLimit-… headers** | The limit, what's left, and when it resets, on every response |
 | **Backoff** | Waiting longer after each failure, often doubling, up to a limit |
-| **Quota** | A total allowance per day or month |
+| **Quota** | A total allowance per day or month, often tied to the plan |

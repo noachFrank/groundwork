@@ -3,8 +3,8 @@ id: install-python
 title: Installing Python by hand
 order: 10
 topic: how-computers-run-software
-minutes: 55
-summary: Install a real programming language yourself, avoid the two traps that catch most people, and set up a virtual environment the way professionals do.
+minutes: 70
+summary: Install a real programming language yourself, avoid the two traps that catch most people, and set up a virtual environment the way professionals do. You'll see for yourself how it keeps one project's packages away from everything else.
 connectivity: needs-internet
 prerequisites:
   - id: env-and-path
@@ -12,13 +12,13 @@ prerequisites:
     why: The number one install problem is PATH, explained there.
   - id: packages
     need: essential
-    why: Explains pip, packages and requirements.txt.
+    why: Explains pip, packages, dependencies and requirements.txt.
   - id: npm-run-dev
     need: helpful
     why: The usual project setup steps, which Python projects follow too.
-revision: 2
+revision: 3
 teaches: [python-installer, add-to-path-box, store-alias, py-launcher, virtual-env, python-m, pip-freeze]
-uses: [path-variable, not-recognized, new-terminal-fix, pip, requirements-txt, package, dependency, execution-policy, redirect, node-modules, python-lang, script, terminal, powershell, practice-folder, lockfile]
+uses: [path-variable, not-recognized, new-terminal-fix, pip, requirements-txt, package, dependency, transitive-dependency, semver, execution-policy, redirect, node-modules, python-lang, script, terminal, powershell, practice-folder, lockfile, env-inheritance]
 predict:
   id: p1
   type: mcq
@@ -49,11 +49,17 @@ tasks:
         command: python --version > python-version.txt; Get-Content python-version.txt
       - text: Write a Python script and run it with the real Python.
         command: Set-Content hello.py 'print("Hello from real Python")'; python hello.py > from-python.txt
-      - text: Make a **virtual environment**, a private folder of packages just for this project, called `.venv`.
+      - text: "Make a **virtual environment**, a private Python and package folder just for this project, called `.venv`. It takes a few seconds and prints nothing when it works."
         command: python -m venv .venv
-      - text: "Install a package into it. `requests` is a very popular package for fetching web pages from Python code. This uses the project's own Python, inside `.venv`, so the package goes there and nowhere else."
+      - text: "Look inside it. You'll see a `Scripts` folder, a `Lib` folder and a `pyvenv.cfg` file. The Learn section explains each one."
+        command: Get-ChildItem .venv; Get-ChildItem .venv\Scripts
+      - text: "Install a package into it. `requests` is a very popular package for fetching web pages from Python code. Because this uses the Python **inside `.venv`**, the package goes into `.venv` and nowhere else. You'll see pip download requests, plus a few other packages it depends on. If it ends with \"[notice] A new release of pip is available\", that's just a suggestion, not an error. You can ignore it."
         command: .\.venv\Scripts\python.exe -m pip install requests
-      - text: Record what's installed, the usual way Python projects list their packages.
+      - text: "Now the proof. Ask the **computer's** Python to load requests. `-c` means \"run this bit of Python\", and `import requests` means \"load the requests package\". It fails with `ModuleNotFoundError: No module named 'requests'`, because requests was installed into `.venv`, not for the whole computer. That failure is the point. (If it works, you installed requests for the whole computer some time before. That's fine, carry on.)"
+        command: python -c "import requests"
+      - text: Ask the **project's** Python, inside `.venv`, the same thing. This time it works, and prints the version, because that's where requests was installed. Save it.
+        command: .\.venv\Scripts\python.exe -c "import requests; print('requests', requests.__version__)" > venv-check.txt; Get-Content venv-check.txt
+      - text: "Record what's installed in `.venv`, the usual way Python projects list their packages. Count the lines: there's more than one, because requests brought its own dependencies."
         command: .\.venv\Scripts\python.exe -m pip freeze > requirements.txt; Get-Content requirements.txt
     checks:
       - path: python-lesson/python-version.txt
@@ -64,6 +70,9 @@ tasks:
         hint: This is created by the `Set-Content hello.py ...; python hello.py > from-python.txt` step.
       - path: python-lesson/.venv/pyvenv.cfg
         hint: This is created by `python -m venv .venv`, inside the python-lesson folder.
+      - path: python-lesson/venv-check.txt
+        contains: requests
+        hint: Install requests into the virtual environment first, then run the step that starts with `.\.venv\Scripts\python.exe -c`.
       - path: python-lesson/requirements.txt
         contains: requests
         hint: Install requests into the virtual environment, then run the `pip freeze` step.
@@ -79,7 +88,7 @@ recall:
     prompt: What is a virtual environment?
     options:
       - A virtual computer
-      - A private folder of packages for one project, so projects don't interfere with each other
+      - A private folder with its own Python and packages for one project, so projects don't interfere with each other
       - Python running in the cloud
       - A type of package
     answer: 1
@@ -93,16 +102,39 @@ recall:
     type: self
     prompt: Python installed fine, but `python` still opens the Microsoft Store. What's going on, and what would you try?
     modelAnswer: Windows' app execution alias for python is being found before the real Python, or the real Python isn't in PATH. Open a new terminal first. If it still happens, rerun the installer and tick Add python.exe to PATH, or turn off the python aliases under Settings, Apps, Advanced app settings, App execution aliases. The `py` launcher usually works too.
+  - id: r5
+    type: mcq
+    prompt: 'You ran `.\.venv\Scripts\python.exe -m pip install requests`. Then `python -c "import requests"` says "No module named requests". Why?'
+    options:
+      - The install failed
+      - Plain `python` is the computer's Python, and requests was installed only into the project's .venv
+      - requests only works on Mac
+      - You need to restart the computer
+    answer: 1
+    why: That's the virtual environment doing its job. Only the Python inside .venv can see the packages installed there.
+  - id: r6
+    type: mcq
+    prompt: 'Why do instructions often say `python -m pip install ...` rather than just `pip install ...`?'
+    options:
+      - It's faster
+      - It guarantees the package goes to that exact Python, which matters when a computer has more than one
+      - Plain pip doesn't exist
+      - -m means "more packages"
+    answer: 1
+    why: '`python -m pip` runs pip as part of that particular Python, so packages land where that Python will look for them.'
 cards:
   - id: install-traps
     front: What are the two classic traps when installing Python on Windows?
     back: Forgetting to tick "Add python.exe to PATH", and Windows' Microsoft Store alias for python. Plus using a terminal that was open before the install.
   - id: venv
     front: How do you make and use a virtual environment?
-    back: "`python -m venv .venv` makes one. Run its Python with `.venv\\Scripts\\python.exe`, or activate it first, then `pip install` puts packages there."
+    back: "`python -m venv .venv` makes one. Run its Python with `.venv\\Scripts\\python.exe`, or activate it first. Then `python -m pip install` puts packages there and nowhere else."
   - id: pip-freeze
     front: What does `pip freeze > requirements.txt` do?
-    back: Saves the exact list of installed packages and versions, so others can install the same with `pip install -r requirements.txt`.
+    back: Saves the exact list of installed packages and versions, including dependencies of dependencies, so others can install the same with `pip install -r requirements.txt`.
+  - id: python-m
+    front: What does `python -m something` mean?
+    back: "Run the tool called `something` (a module) using this particular Python. `python -m venv` makes environments. `python -m pip` installs packages for exactly this Python."
 testOut:
   - id: t1
     type: mcq
@@ -125,6 +157,8 @@ docs:
     url: https://docs.python.org/3/using/windows.html
   - title: "Python: venv, creating virtual environments"
     url: https://docs.python.org/3/library/venv.html
+  - title: "Python Packaging: Install packages in a virtual environment using pip and venv"
+    url: https://packaging.python.org/en/latest/guides/installing-using-pip-and-virtual-environments/
 videos: []
 ---
 
@@ -132,7 +166,9 @@ videos: []
 
 - Install a real programming language, Python, yourself.
 - Avoid the two traps that catch almost everyone on Windows.
-- Make a **virtual environment**, the way professionals keep each project's packages separate.
+- Read commands that start with **`python -m`**.
+- Make a **virtual environment**, the way professionals keep each project's packages separate, and see for yourself that it works.
+- Record a project's packages with **`pip freeze`**, so someone else can install exactly the same ones.
 
 This lesson needs the internet for the download. After that, Python works offline.
 
@@ -168,53 +204,182 @@ Python on Windows also installs **`py`**, a launcher that finds whichever versio
 Close that terminal and open a new one, so it picks up the new PATH.
 </details>
 
-## Running a module with -m
+## Reading `python -m`
 
-You'll see `python -m` a lot. Python comes with many built-in tools, called **modules**. `-m` means "run this built-in module". So:
+You'll see commands that start with `python -m` all the time. Here's one, split into its parts:
 
-- `python -m venv .venv` runs the `venv` tool, which makes virtual environments.
-- `python -m pip install requests` runs pip, the package manager, through this exact Python.
+```text
+python   -m   venv   .venv
+```
 
-Using `python -m pip` instead of plain `pip` guarantees the package is installed for the Python you meant, which matters when a computer has more than one.
+| Part | Meaning |
+| --- | --- |
+| `python` | Start Python. |
+| `-m` | "Instead of running a script file, run a **module**." |
+| `venv` | Which module: the one called `venv`. |
+| `.venv` | Passed on to the venv tool: the name of the folder to create. |
+
+A **module** is a piece of Python code with a name. Python comes with hundreds of them already installed, and some are complete tools you can run. `venv` is one: it makes virtual environments. Packages you install with pip can add more modules, and pip itself is one.
+
+So `python -m venv .venv` means: "Python, run your venv tool, and tell it to make a folder called .venv."
+
+### Why `python -m pip` and not just `pip`?
+
+Typing plain `pip install requests` also works, often. But here's the problem it can cause.
+
+Many computers end up with more than one Python: maybe an old one that came with another program, and the new one you installed. Each Python has its own packages. Plain `pip` is found through PATH, like any command, so it belongs to whichever Python's folder comes first in PATH. That might not be the Python you then run your script with. You install a package, run your script, and get "No module named requests", even though pip said it installed fine.
+
+`python -m pip` avoids that. It says "**this** Python, run your own pip", so the package always goes to the Python you named. And when the Python you name is the one inside a project's `.venv`, the package goes into that project. That's why you'll write it like this in the task:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install requests
+```
+
+Read it left to right: "The Python inside this project's .venv, run your pip, and install requests."
+
+<details>
+<summary>Quick check: what does `python -m pip --version` do?</summary>
+
+It runs the pip that belongs to that `python`, and asks it for its version. pip's answer also says which Python it belongs to, which is a handy way to check.
+</details>
 
 ## Virtual environments
 
-Imagine two projects on one laptop: one needs version 1 of a package, and the other needs version 2. If packages were installed for the whole computer, they'd fight, and one project would break.
+### The problem
 
-A **virtual environment** solves this. It's a folder, usually called `.venv`, inside a project, with its own private copy of Python and its own private set of packages. Install a package into one project's `.venv`, and other projects never see it.
+When you install a package with plain Python, it goes into one shared folder for the **whole computer**. Every Python project on the computer sees the same packages.
+
+That works until two projects disagree. Say an old project needs requests version 2.20, and a new one needs 2.32. There's only one shared folder, so only one version can be there. Install one, and the other project might break. And when you hand a project to someone else, you can't easily tell which of the many packages on your computer it actually needs.
+
+### The solution
+
+A **virtual environment** gives each project its own private Python setup: a folder, usually called `.venv`, inside the project. It holds:
+
+- A **copy of the Python program** for this project. (Strictly, a small stand-in that points at the real Python, but it behaves like a copy.)
+- Its **own empty packages folder**. Anything installed with this Python goes here, and only here.
+
+Projects can't see each other's `.venv`, so each can have whatever versions it likes.
+
+It's a bit like each project having its own toolbox, instead of everyone sharing one toolbox in the hallway. (It's like `node_modules` in JavaScript projects, too, which also keeps each project's packages in its own folder.)
+
+### What's inside `.venv`
+
+After `python -m venv .venv`, the folder looks like this:
+
+```text
+.venv\
+  Scripts\
+    python.exe         ← this project's Python
+    pip.exe            ← this project's pip
+    Activate.ps1       ← used to "activate" it (below)
+  Lib\
+    site-packages\     ← this project's packages go here
+  Include\             ← used by a few unusual packages. Ignore it.
+  .gitignore           ← tells Git to leave .venv out (more in the Git module)
+  pyvenv.cfg           ← a small settings file: which real Python it came from
+```
+
+The `Scripts` folder has a few more files than shown, like `pip3.exe` and `activate.bat`: other ways in to the same Python and pip. You never edit any of this by hand. Python and pip manage it.
+
+### Using it
+
+The simplest, surest way is to run the Python **inside** the environment, by its path:
 
 ```powershell
-python -m venv .venv                                # make it
+python -m venv .venv                                # make it, once per project
 .\.venv\Scripts\python.exe -m pip install requests  # install a package into it
 .\.venv\Scripts\python.exe my-script.py             # run a script with it
 ```
 
-The path `.\.venv\Scripts\python.exe` means "the Python inside this project's .venv folder". Using it directly is the simplest way to be sure you're working inside the virtual environment.
+`.\.venv\Scripts\python.exe` is just a relative path: "from this folder, go into .venv, then Scripts, and run python.exe there". Whatever you do with that Python, it uses that project's packages.
 
-You'll often see instructions say to **activate** the environment first, with `.venv\Scripts\Activate.ps1`. Activating just puts the `.venv` folder at the front of PATH for that terminal. It's a `.ps1` file, though, so the execution policy may block it. Running `.venv\Scripts\python.exe` directly does the same job without activating.
+In the task you'll prove it. After installing requests into `.venv`:
 
-## Recording what's installed
+- The computer's Python, plain `python`, says `No module named 'requests'`. It can't see inside `.venv`.
+- The project's Python, `.\.venv\Scripts\python.exe`, loads requests happily.
 
-`pip freeze` lists every package installed in the environment, with exact versions. Redirect it into a file and you've got the traditional `requirements.txt`:
+Same computer, same folder, different Python, different packages. That's a virtual environment working.
+
+### Activating
+
+Many instructions say to **activate** the environment first:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Once activated, the terminal's prompt starts with the environment's name, so you can see it's on:
+
+```text
+(.venv) PS C:\Users\sam\Groundwork-Practice\python-lesson>
+```
+
+Now plain `python` and plain `pip` mean the ones inside `.venv`, until you close the window or type `deactivate`. How? Activating just puts `.venv\Scripts` at the **front of PATH** for this terminal. You know from the PATH lesson that Windows runs the first match it finds, so now the first `python.exe` it finds is the one in `.venv`.
+
+Two catches. Activation only lasts for that one terminal window. And `Activate.ps1` is a PowerShell script, so Windows' script safety setting (the execution policy, from *Kinds of programs*) may block it. Running `.\.venv\Scripts\python.exe` directly does the same job without activating, which is why this course does it that way.
+
+<details>
+<summary>Quick check: you activated a virtual environment, then opened a second PowerShell window and typed `python`. Which Python runs there?</summary>
+
+The computer's Python, not the project's. Activating only changed PATH in the first window. Each window has its own copy of the environment variables.
+</details>
+
+## Recording what's installed: pip freeze
+
+When you share a project, you don't share its `.venv` folder: it's big, and it only works on your computer. Instead, you share a **list** of the packages, and everyone builds their own `.venv` from it.
+
+**`pip freeze`** makes that list. It prints every package installed in this environment, each with its exact version. After installing requests, you'll see something like:
+
+```text
+certifi==2026.11.20
+charset-normalizer==3.5.2
+idna==3.20
+requests==2.34.2
+urllib3==2.8.0
+```
+
+Three things to notice:
+
+- **One line per package**, in the form `name==version`. The `==` means "exactly this version": not newer, not older.
+- **There are five, not one.** You only asked for requests, but requests depends on four other packages, so pip installed those too. These are its transitive dependencies, from *Packages*. pip freeze lists everything, so nothing is missed.
+- **"Freeze"** because it captures the exact versions at this moment, frozen, so others get exactly the same.
+
+On its own, pip freeze just prints the list. Use `>` to redirect it into a file, and you've got the traditional **`requirements.txt`**:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip freeze > requirements.txt
 ```
 
-Anyone else can then recreate the same set of packages with `pip install -r requirements.txt`.
+Then the round trip works like this:
+
+1. **You** run pip freeze into requirements.txt and share it with the code.
+2. **Someone else** downloads the project, makes their own environment with `python -m venv .venv`, then installs everything on the list:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+`-r` means "read the list of packages from this file". They end up with the same packages, at the same versions, as you.
+
+<details>
+<summary>Quick check: you install one package, `flask`, then run pip freeze. It prints seven lines. Is something wrong?</summary>
+
+No. Flask depends on other packages, and pip installed those too. pip freeze lists every package in the environment, including the ones that came along as dependencies.
+</details>
 
 ### Python and JavaScript, side by side
 
-| Python | JavaScript |
-| --- | --- |
-| `pip` | `npm` |
-| `.venv` folder | `node_modules` folder |
-| `requirements.txt` | `package.json` and its lockfile |
+| Python | JavaScript | What it is |
+| --- | --- | --- |
+| `pip` | `npm` | The package manager |
+| `.venv` folder | `node_modules` folder | Where this project's packages are installed. Never shared. |
+| `requirements.txt` | `package.json` and its lockfile | The list of packages. Shared with the code. |
+| `pip install -r requirements.txt` | `npm ci` | Install everything on the list |
 
-As with node_modules, the `.venv` folder is never shared along with the code: it's big, and it can be rebuilt. The `requirements.txt` file is shared.
+As with node_modules, the `.venv` folder is never shared along with the code: it's big, and it can be rebuilt. The `requirements.txt` file is shared. You'll see how Git is told to leave `.venv` out in the Git module.
 
 <ConsultantNote>
-Clear setup instructions are a gift. When you hand a project to a client, include exactly which version of Python or Node to install, which boxes to tick, and the commands to run, in order. Most "it doesn't work" calls after a handover come from a missing setup step.
+Clear setup instructions are a gift. When you hand a project to a client, include exactly which version of Python or Node to install, which boxes to tick, and the commands to run, in order, including making the virtual environment and `pip install -r requirements.txt`. Most "it doesn't work" calls after a handover come from a missing setup step.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -224,7 +389,9 @@ Clear setup instructions are a gift. When you hand a project to a client, includ
 | **"Add python.exe to PATH"** | The installer checkbox that lets you type `python`. Tick it. |
 | **App execution alias** | Windows' fake `python` command that opens the Microsoft Store |
 | **`py`** | Python's launcher on Windows, which finds installed versions |
-| **Module** | A built-in Python tool, run with `python -m name` |
-| **Virtual environment** | A project's private folder of Python packages, usually `.venv` |
-| **Activate** | Put a virtual environment first in PATH for one terminal |
-| **`pip freeze`** | Lists installed packages with exact versions |
+| **Module** | A piece of Python code with a name. Some are tools you run with `python -m name`. |
+| **`python -m pip`** | Runs pip for exactly that Python, so packages land in the right place |
+| **Virtual environment** | A project's own private Python and packages, in a folder usually called `.venv` |
+| **Activate** | Put a virtual environment's `Scripts` folder first in PATH, for one terminal |
+| **`pip freeze`** | Lists every installed package with its exact version, as `name==version` |
+| **`pip install -r requirements.txt`** | Installs every package listed in the file |

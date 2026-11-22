@@ -3,8 +3,8 @@ id: milestone-live-app
 title: "Milestone: connect two services with live updates"
 order: 5
 topic: software-talking
-minutes: 75
-summary: The Stage 2 milestone. Run two small services of your own, an orders service and a live order board, finish the code that connects them, and watch new orders appear in your browser by themselves. Then explain how it all fits together.
+minutes: 110
+summary: The Stage 2 milestone. Run two small services of your own, an orders service and a live order board, finish the code that connects them, and watch new orders appear in your browser by themselves. Then break it on purpose, check it end to end, and explain how it all fits together.
 connectivity: offline
 prerequisites:
   - id: webhooks
@@ -16,12 +16,15 @@ prerequisites:
   - id: javascript-in-node
     need: essential
     why: The code you'll finish uses fetch and await.
+  - id: processes-and-ports
+    need: helpful
+    why: Each service is its own process, on its own port.
   - id: api-gateways
     need: helpful
     why: Finishes the module, and comes up in the explanation task.
-revision: 1
+revision: 2
 teaches: [two-service-app, fetch-options, js-try-catch, url-search-params, event-source, sse-format, end-to-end-check]
-uses: [service, node-http-server, webhook, event-payload, respond-fast, server-sent-events, websocket, polling, open-connections-cost, http-method, http-header, content-type, status-201-204, json, json-object, port, localhost, listen-address, nodejs, node-require, fs-module, fetch-fn, async-function, await-keyword, promise, console-log, arrow-function, js-function, const-let, js-object, template-literal, curl, curl-output-file, terminal, powershell, practice-folder, path-variable, notepad-from-terminal, text-editor, ctrl-c, message-queue, pub-sub, api-gateway, architecture-diagram, readme, reviewing-ai-code, tutor-not-ghostwriter]
+uses: [service, program-vs-process, node-http-server, webhook, event-payload, respond-fast, server-sent-events, websocket, polling, open-connections-cost, http-method, http-header, content-type, status-201-204, json, json-object, port, localhost, listen-address, nodejs, node-require, fs-module, fetch-fn, async-function, await-keyword, promise, console-log, arrow-function, js-function, const-let, js-object, template-literal, try-except, curl, curl-output-file, terminal, powershell, practice-folder, path-variable, notepad-from-terminal, text-editor, ctrl-c, message-queue, pub-sub, api-gateway, architecture-diagram, readme, reviewing-ai-code, tutor-not-ghostwriter]
 predict:
   id: p1
   type: mcq
@@ -36,33 +39,47 @@ predict:
 tasks:
   - id: build-it
     type: terminal
-    title: Build and run the live order board
+    title: Build, run, break and fix the live order board
     instructions: |
-      You'll get two starter files, finish one function in the orders service, run both services, and place orders. You'll need **three** PowerShell windows and a browser.
+      You'll get two starter files, finish one function in the orders service, run both services, and place orders. Then you'll watch the raw stream the browser receives, stop the board on purpose to see what fails and what doesn't, and bring it back.
 
-      Try writing `notifyBoard` yourself first, using the Learn section. If you get stuck, ask your AI tutor for a hint, not the answer. The finished version is in the Learn section too.
+      You'll need **three** PowerShell windows and a browser. Each step says which window it's for. Arrange them so you can see the browser while you type in window 3, because the moment an order appears on its own is the point of the exercise.
 
-      Groundwork must be running, because the starter files come from its practice API. Nothing here needs the internet.
+      Try writing `notifyBoard` yourself first, using the Learn section ("Your part: notifyBoard"). If you get stuck, ask your AI tutor for a hint, not the answer. The finished version is in the Learn section too.
+
+      Groundwork must be running, because the starter files come from its practice API. Nothing here needs the internet. If anything doesn't behave as a step says, the Learn section's "End-to-end check" table says where to look.
     steps:
-      - text: "**Window 1.** Go to your practice folder and make a folder for the milestone."
+      - text: "**Window 1.** Open PowerShell. Go to your practice folder and make a folder for the milestone."
         command: cd $HOME\Groundwork-Practice; mkdir milestone; cd milestone
       - text: Put Groundwork's Node on PATH for this window.
         command: $env:PATH = "{{nodeDir}};" + $env:PATH
-      - text: Download the two starter files, then list the folder to check they're there.
+      - text: "Download the two starter files from the practice API, then list the folder. You should see `board.js` and `orders.js`."
         command: curl.exe -s -o orders.js http://localhost:4314/starter/orders.js; curl.exe -s -o board.js http://localhost:4314/starter/board.js; Get-ChildItem
-      - text: Open the orders service in Notepad. Find the TODO in `notifyBoard`, write the code, then **save and close** Notepad.
+      - text: "Open the orders service in Notepad. Find `async function notifyBoard(order) {`. Inside it are four comment lines starting with `//`. Replace those four lines with your code, keeping the first line and the closing `}`. Then **save** (Ctrl+S) and **close** Notepad. PowerShell waits until you do."
         command: notepad orders.js
-      - text: Start the board service. It says "Board service on http://localhost:4397" and stays busy.
+      - text: "Check your code for typing mistakes without running it. `node --check` only reads the file. **No output means no mistakes.** A `SyntaxError` names the line to look at: a missing bracket, comma or quote. Fix it in Notepad, save, and run this again."
+        command: node --check orders.js
+      - text: "Start the board service. The window says \"Board service on http://localhost:4397\" and stays busy. Leave it running. From now on, window 1 is the board."
         command: node board.js
-      - text: "**Window 2.** Go to the same folder, put Node on PATH, and start the orders service."
+      - text: "**Window 2.** Open a second PowerShell window. Go to the same folder, put Node on PATH, and start the orders service. It says \"Orders service on http://localhost:4396\" and stays busy. Window 2 is the orders service."
         command: cd $HOME\Groundwork-Practice\milestone; $env:PATH = "{{nodeDir}};" + $env:PATH; node orders.js
-      - text: "**Window 3.** Open the board in your browser. It should say \"Live\"."
+      - text: "**Window 3.** Open a third PowerShell window, and open the board in your browser. The page should say \"Live: new orders appear here by themselves.\" If it says \"Connecting...\", the board in window 1 isn't running."
         command: Start-Process http://localhost:4397
-      - text: Still in window 3, place an order, and watch the browser. The order appears by itself, with no refreshing.
+      - text: "Still in window 3, open one more window that shows the **raw stream**, the exact text the board sends to browsers. A new black window opens and shows `: connected`. Leave it open where you can see it. (It closes by itself after 10 minutes, or when the board stops.)"
+        command: Start-Process curl.exe -ArgumentList "-s", "-N", "--max-time", "600", "http://localhost:4397/stream"
+      - text: "Still in window 3, place an order, and watch. The browser shows the order by itself, with no refreshing. The raw stream window shows a new `data:` line. Window 2 says \"Created order 1\", and window 1 says \"Event received, and sent to 2 browser(s)\": your browser tab and the raw stream."
         command: cd $HOME\Groundwork-Practice\milestone; curl.exe -s -o order-1.txt -d "item=Desk lamp&customer=Ada" http://localhost:4396/orders; Get-Content order-1.txt
       - text: Place another one.
         command: curl.exe -s -o order-2.txt -d "item=Notebook&customer=Grace" http://localhost:4396/orders; Get-Content order-2.txt
-      - text: When you're done, press **Ctrl+C** in windows 1 and 2 to stop both services.
+      - text: "**Check it end to end.** Each service leaves evidence in a file. board-log.txt has every event the board received. stream-log.txt has a line each time a browser (or the raw stream) connected."
+        command: Get-Content board-log.txt, stream-log.txt
+      - text: "**Break it on purpose.** Click window 1 and press **Ctrl+C** to stop the board. The raw stream window closes, because its connection ended. Then, back in window 3, place a third order. It's still created: you get it back with an id. Look at window 2: \"Couldn't reach the board: fetch failed\". Your try and catch kept the orders service alive. The browser shows nothing new."
+        command: curl.exe -s -o order-3.txt -d "item=Stapler&customer=Lin" http://localhost:4396/orders; Get-Content order-3.txt
+      - text: "**Window 1.** Start the board again. Within a few seconds, the browser page reconnects by itself (EventSource does that). But order 3 never appears: the board was down when it was sent, and nothing kept it. That's the gap a queue would fill."
+        command: node board.js
+      - text: "**Window 3.** Place a fourth order. It appears in the browser straight away, because the stream is back."
+        command: curl.exe -s -o order-4.txt -d "item=Desk mat&customer=Sam" http://localhost:4396/orders; Get-Content order-4.txt
+      - text: When you're done, press **Ctrl+C** in windows 1 and 2 to stop both services. You can close the browser tab.
     checks:
       - path: milestone/order-1.txt
         contains: Desk lamp
@@ -72,10 +89,13 @@ tasks:
         hint: The board writes this when a browser connects. Open http://localhost:4397 while board.js is running.
       - path: milestone/board-log.txt
         contains: order.created
-        hint: The board writes this when it receives an event. If order-1.txt exists but this doesn't, notifyBoard isn't sending yet. Check its fetch call, save, then restart node orders.js.
+        hint: The board writes this when it receives an event. If order-1.txt exists but this doesn't, notifyBoard isn't sending yet. Check its fetch call, save, run `node --check orders.js`, then stop and restart `node orders.js` in window 2.
       - path: milestone/board-log.txt
         contains: Grace
         hint: Place the second order, for Grace, while both services are running.
+      - path: milestone/order-3.txt
+        contains: Stapler
+        hint: With the board stopped, the orders service should still create order 3. If curl got nothing, look at window 2. Did the orders service crash? Then your notifyBoard is missing its try and catch, or the await inside it.
   - id: explain-design
     type: explain
     title: Explain what you built
@@ -130,6 +150,46 @@ recall:
     type: self
     prompt: Why did we choose server-sent events, rather than WebSockets or polling, for the board?
     modelAnswer: Updates only go one way, from the server to the browser, and they should appear instantly. SSE is the simplest fit for that. It's plain HTTP, and the browser reconnects automatically. WebSockets would add two-way messaging we don't need, and polling would add delay and wasted requests.
+  - id: r5
+    type: mcq
+    prompt: 'Someone writes `await fetch(BOARD_EVENTS, { body: JSON.stringify(event) })`, leaving out `method`. What happens?'
+    options:
+      - fetch sends a GET, the board answers 404, and no error is thrown, so the order is created but never reaches the board
+      - fetch throws an error and the orders service crashes
+      - fetch works out that it should be a POST
+      - The board receives the event normally
+    answer: 0
+    why: Without method, fetch sends GET. The board only accepts POST /events, so it answers 404. A 404 is an answer, not a failure to connect, so catch doesn't run either. The order quietly never reaches the board.
+  - id: r6
+    type: mcq
+    prompt: 'You place an order. order-1.txt has it, but the browser shows nothing. Window 1 (the board) printed nothing either. Where is the problem most likely to be?'
+    options:
+      - Between the orders service and the board, so in notifyBoard (or orders.js wasn't saved and restarted)
+      - In the browser's page
+      - In curl
+      - In the practice API
+    answer: 0
+    why: Walk the path hop by hop. The orders service answered, so the first hop worked. The board never said "Event received", so the event never arrived. That points at notifyBoard.
+  - id: r7
+    type: mcq
+    prompt: 'The board writes `"data: " + body + "\n"` (one new line, not two). What will the browser do?'
+    options:
+      - Nothing visible. Without the blank line, the message never ends, so onmessage never runs
+      - Show the order twice
+      - Show the order normally
+      - Close the stream
+    answer: 0
+    why: In the SSE format, a blank line marks the end of a message. Without it, the browser keeps waiting for the rest.
+  - id: r8
+    type: mcq
+    prompt: 'The orders service reads the form with `new URLSearchParams(body)`. Someone sends `item=Lamp` with no customer. What does `form.get("customer")` give?'
+    options: ['null', '"customer"', 'An error', '"Lamp"']
+    answer: 0
+    why: get() gives null for a field that isn't there. The order would be saved with customer null, and the board would show "for null". A real service would check and answer 400.
+  - id: r9
+    type: self
+    prompt: What does an end-to-end check of the live order board look like, and why isn't "the orders service answered 201" enough?
+    modelAnswer: 'Follow one order along the whole path and look for evidence at every hop: curl got the order back (orders service), window 2 printed "Created order", board-log.txt has the event (the board received it), window 1 says it was sent to the browsers, and the order appears on the page. The 201 only proves the first hop. The event could still be lost on the way to the board or the browser, and the user would never see it.'
 cards:
   - id: shape
     front: Describe the milestone app in two sentences.
@@ -143,6 +203,18 @@ cards:
   - id: sse
     front: What does one server-sent event look like on the wire?
     back: 'A line starting "data: " with the message, then a blank line. The browser''s EventSource calls onmessage with that data.'
+  - id: url-search-params
+    front: What does URLSearchParams do?
+    back: 'Reads form-style text like item=Desk lamp&customer=Ada. `.get("item")` gives "Desk lamp", and null for a field that isn''t there.'
+  - id: event-source
+    front: What does the browser's EventSource do?
+    back: Opens a server-sent events stream to an address, calls onopen when connected and onmessage for every event (with the text in message.data), and reconnects by itself if the connection drops.
+  - id: end-to-end
+    front: What is an end-to-end check?
+    back: Testing the whole path a user cares about, from the first request to what they see, with evidence at every hop. When it fails, find the first hop where the evidence stops.
+  - id: two-services
+    front: Why can't two Node programs on one computer just share a variable?
+    back: Each is a separate process, with its own memory. They talk over the network (HTTP to localhost and a port), or through a file or a service like a queue.
 testOut:
   - id: t1
     type: mcq
@@ -167,16 +239,23 @@ docs:
     url: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch
   - title: "MDN: try...catch"
     url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/try...catch
+  - title: "MDN: URLSearchParams"
+    url: https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams
+  - title: "MDN: EventSource"
+    url: https://developer.mozilla.org/en-US/docs/Web/API/EventSource
 videos: []
 ---
 
 ## In this lesson
 
-This is the **Stage 2 milestone**: connect two services in a small app with live updates. Everything you need, you've already met. Here it all comes together:
+This is the **Stage 2 milestone**: connect two services in a small app with live updates. Almost everything you need, you've already met. Here it all comes together, plus a few small new pieces:
 
-- **Two services**: an orders service and a live order board, each a small Node program.
-- The orders service tells the board about each new order with an **HTTP POST**, webhook-style. You'll write that part.
-- The board pushes each order to the browser with **server-sent events**, so it appears without refreshing.
+- **A two-service app**: an orders service and a live order board, each a small Node program, and why they're two programs and not one.
+- Reading form data with **`URLSearchParams`**.
+- The orders service tells the board about each new order with a POST, using **fetch's options**. You'll write that part.
+- **try and catch**, so the board being down doesn't take orders down with it.
+- The board pushes each order to the browser with server-sent events: the exact **SSE format** on the wire, and the browser's **`EventSource`**.
+- How to **check it end to end**, and find which hop is broken when it isn't working.
 - Then you'll **explain** the design, as you would for a client or a colleague.
 
 ## What you're building
@@ -189,27 +268,113 @@ This is the **Stage 2 milestone**: connect two services in a small app with live
        │   ◀── 201 + order                                         open /stream            appears
 ```
 
-1. A "customer" (you, with curl) sends `POST /orders` to the **orders service**.
-2. The orders service gives the order an id and calls **`notifyBoard`**, which sends `POST /events` to the **board service** with an `order.created` event. **This is the function you'll finish.**
-3. The board writes the event to a log file, and to every browser that has the board page open, through a **server-sent events** stream.
-4. The page's JavaScript adds the order to the list.
+Here's everything that happens, in order, from the moment you open the page:
+
+1. **Before any order:** the browser opens the board page from the **board service** (port 4397). The page's JavaScript opens a stream, a request to `/stream` that the board keeps open.
+2. A "customer" (you, with curl) sends `POST /orders` to the **orders service** (port 4396), with an item and a customer name.
+3. The orders service gives the order an id, then calls **`notifyBoard`**, which sends `POST /events` to the board with an `order.created` event. **This is the function you'll finish.**
+4. The board writes the event to a log file, and to every open stream.
+5. The page's JavaScript receives it and adds the order to the list.
+6. The orders service answers the customer: `201 Created`, with the order.
 
 Two separate programs, on two ports, talking over HTTP: a miniature version of the systems you've been learning about all stage.
 
+## Two services, not one
+
+### Why not one program?
+
+You could write all of this as one program. But the point of the milestone is the shape real systems have: separate services, **each with one job**, that can be started, stopped, changed and fixed on their own.
+
+- The **orders service** takes orders. That's all it does. It doesn't know about browsers.
+- The **board service** shows orders. It doesn't know how orders are made.
+
+If the board crashes, orders still work. If someone rewrites the board's page, the orders service doesn't change. That's the loose coupling from *Publish and subscribe*, in a system small enough to hold in your head.
+
+### Why they can't just share a variable
+
+When you run `node orders.js` and `node board.js`, you start two **processes**, as in *Programs, processes and ports*. Each process has its own private memory. The orders service's `nextId`, or its `order` object, exists only inside its own process. The board can't see it or read it, even though they're on the same computer, in the same folder.
+
+So separate programs have to **send** each other information, and the usual way is the network: an HTTP request to `localhost`, on the other program's port. That's what `notifyBoard` does. It's exactly a webhook, from *Webhooks*, between two of your own services.
+
+| | Orders service | Board service |
+| --- | --- | --- |
+| File | `orders.js` | `board.js` |
+| Port | 4396 | 4397 |
+| Receives | `POST /orders` from customers | `GET /` (the page), `GET /stream` (browsers), `POST /events` (from orders) |
+| Sends | Events to the board | Events to every open browser stream |
+| Window | 2 | 1 |
+
+<details>
+<summary>Quick check: the orders service is stopped and started again. What happens to nextId, and why?</summary>
+
+It starts from 1 again. It's a variable in the orders process's memory, and that memory is thrown away when the process stops. Nothing is saved to a file or database. (That's one of the things a real version would fix.)
+</details>
+
 ## The starter files
 
-Real projects rarely start from an empty folder. You'll download two starter files from Groundwork's practice API, the way a team would hand you a repository: `orders.js` and `board.js`. Read them before running them, because reading code you didn't write is half the job. Here are the parts that are new.
+Real projects rarely start from an empty folder. You'll download two starter files from Groundwork's practice API, the way a team would hand you a repository: `orders.js` and `board.js`. Read them before running them, because reading code you didn't write is half the job. Most of each is a server like the webhook receiver: `http.createServer`, reading the body in chunks, `res.writeHead` and `res.end`. Here are the parts that are new.
 
-### Reading a form in the orders service
+### Reading a form: URLSearchParams
+
+When you place an order, curl sends this:
+
+```powershell
+curl.exe -s -o order-1.txt -d "item=Desk lamp&customer=Ada" http://localhost:4396/orders
+```
+
+`-d` sends the text after it as the body of a POST, as in *Cookies and sessions*. So the body that arrives at the orders service is exactly:
+
+```text
+item=Desk lamp&customer=Ada
+```
+
+That's **form data**: `name=value` pairs, joined with `&`. It's the format HTML forms send, and it's not JSON, so `JSON.parse` can't read it. Splitting it up yourself would be fiddly. **`URLSearchParams`** is built into Node and browsers to do it:
 
 ```javascript
 const form = new URLSearchParams(body);   // body is "item=Desk lamp&customer=Ada"
-form.get("item")                          // "Desk lamp"
+const order = { id: nextId, item: form.get("item"), customer: form.get("customer") };
 ```
 
-`curl -d "item=…&customer=…"` sends form fields, as in the cookies lesson. **`URLSearchParams`** is built into Node and browsers. It reads that `name=value&name=value` text, and `.get()` picks out one field.
+- `new URLSearchParams(body)` reads the text and sorts it into named fields.
+- `.get("item")` picks out one field's value.
 
-### The board's stream
+Real results, from running it:
+
+| Code | Gives |
+| --- | --- |
+| `form.get("item")` | `Desk lamp` |
+| `form.get("customer")` | `Ada` |
+| `form.get("colour")` | `null`: there's no such field |
+
+That `null` is worth knowing. Send an order with no customer, and the order is saved with `customer: null`, and the board shows "for null". The starter doesn't check, to keep it short. A real service would answer `400 Bad Request` instead.
+
+Forms also have a way to write characters that would confuse the format: a space can arrive as `+` or `%20`, and `%25` means `%`. `URLSearchParams` turns those back for you. `"item=Desk+lamp&note=50%25+off"` gives `Desk lamp` and `50% off`.
+
+<details>
+<summary>Quick check: why can't the orders service use JSON.parse on the body curl sends?</summary>
+
+Because `item=Desk lamp&customer=Ada` isn't JSON. It's form data. JSON.parse would throw an error. URLSearchParams is the reader for this format.
+</details>
+
+### The board's three addresses
+
+The board answers three different requests:
+
+```javascript
+if (req.method === "GET" && req.url === "/") {          // the page
+  ...
+} else if (req.method === "GET" && req.url === "/stream") {   // a browser's live stream
+  ...
+} else if (req.method === "POST" && req.url === "/events") {  // news from the orders service
+  ...
+}
+```
+
+Anything else gets `404 Not found`. Notice that `/events` only accepts **POST**. That matters in a moment.
+
+## The SSE format: what's actually on the wire
+
+You met server-sent events in *Live updates*: one long-lasting response that the server keeps writing to. Here's how the board does it. When a browser asks for `/stream`:
 
 ```javascript
 res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
@@ -217,30 +382,70 @@ res.write(": connected\n\n");
 watchers.push(res);
 ```
 
-This is a **server-sent events** endpoint, which you met in *Live updates*. It answers with the special content type `text/event-stream`, and then **never calls `res.end()`**: the response stays open. The board keeps each open response in the `watchers` array. When an event arrives, it writes to each one:
+- `"Content-Type": "text/event-stream"` tells the browser "this is a stream of events, keep reading".
+- `"Cache-Control": "no-cache"` tells everything in between not to save a copy of it.
+- `res.write(…)` sends some text **without finishing** the response. The board **never calls `res.end()`** here, so the response stays open.
+- `watchers.push(res)` keeps the open response in the `watchers` array, so the board can write to it later.
+
+When an event arrives at `/events`, the board writes it to each watcher:
 
 ```javascript
-watcher.write("data: " + body + "\n\n");
+for (const watcher of watchers) {
+  watcher.write("data: " + body + "\n\n");
+}
 ```
 
-That's the whole SSE format: a line starting `data: `, then a **blank line** to mark the end of the message. (A line starting with a colon, like `: connected`, is a comment the browser ignores.)
+Here's the real raw stream, exactly as a browser received it while two orders were placed. (It's what the extra raw stream window in the task shows you.)
 
-### The board's page
+```text
+: connected
+
+data: {"type":"order.created","order":{"id":1,"item":"Desk lamp","customer":"Ada"}}
+
+data: {"type":"order.created","order":{"id":2,"item":"Notebook","customer":"Grace"}}
+
+```
+
+That's the whole **SSE format**:
+
+- A line starting **`data: `** carries a message. Everything after `data: ` is the message's text, here the JSON event.
+- A **blank line** marks the end of each message. In the code, `\n` is a new line, so `"\n\n"` ends the `data:` line and then adds an empty one.
+- A line starting with a **colon**, like `: connected`, is a comment. The browser ignores it. The board sends one at the start so the connection is visibly working straight away.
+
+The blank line isn't decoration. Write only one `\n`, and the browser thinks the message hasn't finished. It waits for more, and nothing ever appears on the page.
+
+<details>
+<summary>Quick check: why does the board never call res.end() on a /stream request?</summary>
+
+Because the response has to stay open, so the board can keep writing new events to it. Ending it would close the stream.
+</details>
+
+## EventSource: the browser's side
+
+The board's page has a small script that receives the stream:
 
 ```javascript
 const events = new EventSource("/stream");
+events.onopen = () => {
+  document.getElementById("status").textContent = "Live: new orders appear here by themselves.";
+};
 events.onmessage = (message) => {
   const order = JSON.parse(message.data).order;
   // … add it to the list …
 };
 ```
 
-In the browser, **`EventSource`** opens the stream and calls `onmessage` for every event, with the text after `data:` in `message.data`. If the connection drops, it reconnects by itself.
+- **`new EventSource("/stream")`** is built into browsers. It sends `GET /stream` to the same server the page came from, and keeps reading the answer as it arrives.
+- **`onopen`** is a function the browser runs when the stream connects. Here it changes "Connecting..." to "Live".
+- **`onmessage`** runs for **every** message, each time a blank line ends one. `message.data` is the text after `data: `.
+- `JSON.parse(message.data)` turns that text back into an object, and `.order` takes the order out of the event. The rest of the function adds a line to the list on the page.
+
+The best part is what you don't have to write. **If the connection drops**, because the board restarted or the network blinked, EventSource **reconnects by itself** after a few seconds, and keeps trying until the board is back. You'll see that in the task. What it can't do is fetch the messages it missed while disconnected: those are simply gone.
 
 <details>
-<summary>Quick check: why does the board never call res.end() on a /stream request?</summary>
+<summary>Quick check: which runs more often, onopen or onmessage?</summary>
 
-Because the response has to stay open, so the board can keep writing new events to it. Ending it would close the stream.
+onmessage: once for every event. onopen runs once each time the stream connects, which is once at the start, and again after each reconnect.
 </details>
 
 ## Your part: notifyBoard
@@ -250,10 +455,17 @@ In `orders.js`, this function is empty:
 ```javascript
 async function notifyBoard(order) {
   // TODO: send a POST request to BOARD_EVENTS with fetch().
+  //   The body is JSON: JSON.stringify({ type: "order.created", order: order })
+  //   Send the header "Content-Type": "application/json".
+  //   If the board is down, catch the error and console.log it, so taking orders still works.
 }
 ```
 
-You've used `fetch` to **get** things, in *JavaScript outside the browser*. It can also send a POST, by giving it a second argument, an object of **options**:
+`BOARD_EVENTS` is set near the top of the file, to `"http://localhost:4397/events"`.
+
+### fetch's options
+
+You've used `fetch` to **get** things, in *JavaScript outside the browser*. With just an address, it sends a GET. To send anything else, give it a second argument: an object of **options**.
 
 ```javascript
 await fetch(url, {
@@ -263,15 +475,44 @@ await fetch(url, {
 });
 ```
 
-- **`method`**: which HTTP method. Without it, fetch sends GET.
-- **`headers`**: an object of request headers. Here, saying the body is JSON.
-- **`body`**: what to send, as text. `JSON.stringify` turns a JavaScript object into JSON text.
+| Option | What it does | Here |
+| --- | --- | --- |
+| **`method`** | Which HTTP method. Without it, fetch sends GET | `"POST"`, because `/events` only accepts POST |
+| **`headers`** | An object of request headers, name to value | Says the body is JSON |
+| **`body`** | What to send, **as text** | The event, turned into JSON text |
+
+`JSON.stringify` turns a JavaScript object into JSON text. The event the board should get is `{ type: "order.created", order: order }`.
+
+Each option, left out, gives a real and confusing result. Here's what happened when we tried:
+
+- **No `method`:** fetch sends a GET to `/events`. The board answers `404 Not found`. Nothing crashes and nothing is logged as an error: the order is created, and quietly never reaches the board. (A 404 is still an answer, so as far as fetch is concerned, it worked.)
+- **No `JSON.stringify`**, passing the object itself as `body`: fetch turns it into the text `[object Object]`, which is what JavaScript writes for an object it hasn't been told how to turn into text. The board logs `[object Object]`, sends it to the browser, and the page's `JSON.parse` fails on it.
+- **No `headers`:** this board doesn't check, so it still works here. Many real APIs do check, and refuse JSON without the header.
+
+<details>
+<summary>Quick check: your notifyBoard sends the event but the board's window prints nothing, and board-log.txt is empty. The orders service shows no errors. What's the first thing to check in your fetch call?</summary>
+
+The `method`. Without `method: "POST"`, fetch sends a GET, the board answers 404, and no error appears anywhere. (Then check you saved orders.js and restarted `node orders.js`.)
+</details>
 
 ### When the board is down: try and catch
 
-What if the board isn't running? `fetch` can't connect and **throws an error**. Unhandled, that would crash the orders service, and no one could place an order because a display screen was off. That's the wrong way round.
+What if the board isn't running? `fetch` can't connect, and **throws an error**. Here's what really happened when the board was stopped and notifyBoard had no error handling:
 
-JavaScript's **`try`** and **`catch`** work like Python's `try` and `except`:
+```text
+Orders service on http://localhost:4396
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+[TypeError: fetch failed] {
+  [cause]: AggregateError [ECONNREFUSED]:
+  ...
+```
+
+`ECONNREFUSED` means "connection refused": nothing was listening on port 4397. And the orders service **crashed**: it's gone, and every customer after this gets nothing at all. Nobody could place an order because a display screen was off. That's the wrong way round.
+
+JavaScript's **`try`** and **`catch`** work like Python's `try` and `except`, from *Reading errors and tracebacks*:
 
 ```javascript
 try {
@@ -281,7 +522,10 @@ try {
 }
 ```
 
-If anything inside `try` throws, the code jumps to `catch`, with the error in `error`, instead of crashing.
+- The code inside `try { … }` runs as normal.
+- If anything in it **throws** an error, JavaScript stops running the `try` part and jumps to `catch`, instead of crashing.
+- `error` is the error that was thrown. `error.message` is its short description: here, `fetch failed`.
+- After `catch` finishes, the program carries on as if nothing happened.
 
 So the finished function is:
 
@@ -299,6 +543,22 @@ async function notifyBoard(order) {
 }
 ```
 
+With it, stopping the board and placing an order gives this in window 2, and the order is still created:
+
+```text
+Couldn't reach the board: fetch failed
+Created order 1
+```
+
+Two things `catch` does **not** do:
+
+- **It doesn't save the event.** The board never hears about that order. Catching the error keeps the orders service alive. Not losing the event would need a queue between the services, from *Message queues*.
+- **It doesn't catch error answers.** A `404` or `500` from the board is an answer, not a thrown error, so `catch` doesn't run. Checking the status would be the next improvement.
+
+<Callout kind="warn" title="Keep the await">
+The `await` in front of `fetch` matters here. Without it, the function moves on before fetch has finished, so by the time fetch fails, the `try` is already over and can't catch it. We tried it: the order was answered, and then the orders service crashed anyway, with the same `fetch failed` error as above.
+</Callout>
+
 <Callout title="Try it yourself first">
 Have a go at writing it before you look closely at the finished version. If you get stuck, ask your AI tutor something like: *"Here's my notifyBoard function and the error I get. What should I look at? Don't write it for me."* That's the routine from the very first lesson, and this is exactly the kind of moment it's for.
 </Callout>
@@ -313,13 +573,74 @@ You'll use three PowerShell windows:
 | 2 | `node orders.js` | The orders service, on port 4396 |
 | 3 | curl commands | Plays the customer placing orders |
 
-Plus a browser tab on `http://localhost:4397`, the board page. Arrange them so you can see the browser while you run curl, because that moment, when an order appears on its own, is the point of the exercise.
+Plus a browser tab on `http://localhost:4397`, the board page, and one extra window that shows the raw stream. Start the board first, so the page has something to connect to. Arrange everything so you can see the browser while you run curl, because that moment, when an order appears on its own, is the point of the exercise.
 
-If something doesn't work, use the troubleshooting habits from this stage:
+Before starting the orders service, the task has you run **`node --check orders.js`**. It reads the file and checks it's valid JavaScript, without running it. No output means no typing mistakes. A mistake looks like this, with the line number after the file name:
 
-- **"Connection refused"** from curl: is the service on that port running, in its window?
-- **The order is created (`order-1.txt` exists) but nothing appears**: look at window 2. Does it say "Couldn't reach the board"? Then check `notifyBoard` and the board's window. Did you save `orders.js`, and restart `node orders.js` after changing it?
-- **The page says "Connecting..."**: is the board running? Refresh the page.
+```text
+C:\...\milestone\orders.js:15
+    );
+    ^
+
+SyntaxError: Unexpected token ')'
+```
+
+Line 15 is where Node got confused: often a missing `}` or `,` just before it.
+
+Remember: Node reads a program when it **starts**. If you change `orders.js` while it's running, nothing changes until you stop it with Ctrl+C and run `node orders.js` again.
+
+## The end-to-end check
+
+### What it is
+
+Each part can work on its own while the whole thing doesn't. The orders service answering `201` proves the order was created. It doesn't prove anyone **saw** it. What the user cares about is the whole path: an order placed, and the order on the screen.
+
+Testing that whole path, from the first request to what the user sees, is an **end-to-end check**. You place one real order, and follow it through every hop, looking for evidence at each one.
+
+### The evidence at each hop
+
+| Hop | Evidence it worked | Where to look |
+| --- | --- | --- |
+| 1. curl reaches the orders service | The order comes back, with an id | `order-1.txt` |
+| 2. The orders service creates it | "Created order 1" | Window 2 |
+| 3. The orders service tells the board | No "Couldn't reach the board" line | Window 2 |
+| 4. The board receives the event | The event is in the log | `board-log.txt` |
+| 5. The board sends it to browsers | "Event received, and sent to 1 browser(s)" (or 2) | Window 1 |
+| 6. A browser is connected | "browser connected" lines | `stream-log.txt` |
+| 7. The page shows it | The order is in the list | The browser |
+
+### Finding the broken hop
+
+When something doesn't work, don't guess. Walk the table from the top, and **find the first hop where the evidence stops**. The problem is between that hop and the one before.
+
+| What you see | First missing evidence | Where to look |
+| --- | --- | --- |
+| curl says nothing, or "Failed to connect" | Hop 1 | Is `node orders.js` running in window 2? |
+| order-1.txt is fine, but window 2 says "Couldn't reach the board" | Hop 3 | Is the board running in window 1? |
+| order-1.txt is fine, no error, but board-log.txt is empty | Hop 4 | Your `fetch` call: `method`, the address. Did you save and restart orders.js? |
+| board-log.txt has it, but window 1 says "sent to 0 browser(s)" | Hop 6 | The page isn't connected. Is it open? Refresh it |
+| The page says "Connecting..." | Hop 6 | The board isn't running, or the page is open on the wrong address |
+| board-log.txt has `[object Object]` | Hop 4 | You forgot `JSON.stringify` |
+
+This habit, following one real request through every hop and looking for evidence, is how real systems are debugged too. It's the same idea as the correlation id in *Publish and subscribe*, done by hand.
+
+<details>
+<summary>Quick check: the order shows on the page. Is that a complete end-to-end check?</summary>
+
+For the happy path, yes: the order made it all the way from curl to the screen. A thorough check also tries what happens when a part fails, which is why the task stops the board on purpose and checks orders still work.
+</details>
+
+## Breaking it on purpose
+
+The task stops the board while the orders service keeps running, then starts it again. Here's what you'll see, and what each part teaches:
+
+1. **The board stops.** The raw stream window closes, because its connection ended. The browser page loses its stream, though its text doesn't change.
+2. **You place order 3.** It's still created. Window 2 says "Couldn't reach the board: fetch failed". That's your try and catch working: one service failing didn't take down the other.
+3. **The board starts again.** Within a few seconds the page reconnects by itself: EventSource did that.
+4. **Order 3 never appears.** The board was down when the event was sent, and nothing kept it. It's lost.
+5. **You place order 4.** It appears straight away.
+
+Step 4 is the honest weakness of this design, and the reason the rest of this stage exists: a queue between the services would have held order 3's event until the board came back.
 
 ## Stepping back
 
@@ -329,8 +650,9 @@ You've built, in miniature, the shape of a lot of real software:
 - A **webhook-style event** from one service to another.
 - **Server-sent events** for live updates in the browser.
 - **Error handling**, so one part failing doesn't take down another.
+- An **end-to-end check**, to prove the whole path works.
 
-And you can already see what a real version would need, from the rest of this stage: orders saved in a **database**, a **queue** between the services so events aren't lost while the board is down, a **signature** on events, **HTTPS**, and perhaps an **API gateway** in front if it grew. Being able to look at a working system and name its next weaknesses is exactly what a consultant does.
+And you can already see what a real version would need, from the rest of this stage: orders saved in a **database**, a **queue** between the services so events aren't lost while the board is down, a **signature** on events so nobody else can post fake orders to `/events`, **HTTPS**, checking the form fields, and perhaps an **API gateway** in front if it grew. Being able to look at a working system and name its next weaknesses is exactly what a consultant does.
 
 <ConsultantNote>
 Stage 2's goal was to understand how software connects, well enough to explain it. You've now run, broken and fixed a two-service system with live updates, and you can describe it in plain words. That's the fast lane done: you can follow an architecture conversation, ask the right questions about integrations, and spot the common mistakes. Stage 3 is about building and shipping real apps, with databases, tests and deployment.
@@ -341,9 +663,12 @@ Stage 2's goal was to understand how software connects, well enough to explain i
 | Word | Meaning |
 | --- | --- |
 | **Two-service app** | Separate programs, each with one job, talking over HTTP |
+| **Form data** | `name=value&name=value` text, the format HTML forms and `curl -d` send |
+| **URLSearchParams** | Reads form data. `.get("name")` gives one field, or null |
 | **fetch options** | `{ method, headers, body }`, the second argument to fetch, for POSTs and more |
-| **try / catch** | JavaScript's try / except: handle an error instead of crashing |
-| **URLSearchParams** | Reads `name=value&name=value` text, like form data |
-| **EventSource** | The browser object that opens a server-sent events stream |
-| **SSE format** | `data: …` then a blank line, for each message |
-| **End-to-end check** | Testing the whole path, from the first request to what the user sees |
+| **try / catch** | JavaScript's try / except: if the code in try throws, catch runs instead of crashing |
+| **ECONNREFUSED** | "Connection refused": nothing is listening on that port |
+| **SSE format** | `data: …` then a blank line, for each message. Lines starting `:` are comments |
+| **EventSource** | The browser object that opens a server-sent events stream and reconnects by itself |
+| **`node --check`** | Checks a JavaScript file for typing mistakes without running it |
+| **End-to-end check** | Following one real request along the whole path, with evidence at every hop |

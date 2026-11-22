@@ -3,7 +3,7 @@ id: domains
 title: "Domains in practice: buying, pointing, and email records"
 order: 3
 topic: networks-and-the-web
-minutes: 55
+minutes: 95
 summary: How a domain is bought and renewed, how it's pointed at a website, what the records behind email do, and the two mistakes that take whole businesses offline.
 connectivity: offline
 prerequisites:
@@ -12,13 +12,16 @@ prerequisites:
     why: Domain names, authoritative servers and record types are introduced there.
   - id: python-dicts-data
     need: essential
-    why: The task works with a list of dictionaries.
+    why: The Python task works with a list of dictionaries.
+  - id: your-network
+    need: helpful
+    why: nslookup and the DNS server setting come back here.
   - id: publish-a-page
     need: helpful
     why: You published a site on github.io there. This lesson is how a real domain would point at it.
-revision: 1
+revision: 2
 teaches: [registrar, tld, domain-renewal, nameserver-records, a-record, cname-record, subdomain, apex-domain, mx-record, txt-record, email-auth-records, in-text]
-uses: [dns, domain-name, dns-hierarchy, authoritative-server, dns-records, ttl-caching, dns-propagation, nslookup, ip-address, ipv4-ipv6, github-pages, static-site, function, return-statement, return-in-branch, for-loop, range-fn, list, append, dictionary, dict-key-access, if-statement, and-or-not, none-value, in-operator, build-list-pattern]
+uses: [dns, domain-name, resolver, dns-hierarchy, authoritative-server, dns-records, ttl-caching, dns-propagation, nslookup, ip-address, ipv4-ipv6, ip-127, terminal, powershell, redirect, practice-folder, github-pages, static-site, function, return-statement, return-in-branch, for-loop, range-fn, list, append, dictionary, dict-key-access, if-statement, and-or-not, none-value, in-operator, build-list-pattern]
 predict:
   id: p1
   type: mcq
@@ -174,6 +177,34 @@ tasks:
           if find(records, domain, "MX") is None:
               return ["MX"]
           return []
+  - id: read-records
+    type: terminal
+    title: Read a domain's records, and spot the missing MX
+    instructions: |
+      You'll use: `nslookup` (from *DNS*), and `>` to save output (from *The terminal*). Adding `127.0.0.1` at the end of each command asks Groundwork's practice DNS server, which answers for the made-up domain `groundwork.test`.
+
+      Groundwork must be running. None of the checked steps need the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir domain-lesson; cd domain-lesson
+      - text: "Look up the shop's A record. The first two lines say who answered (`practice-dns.groundwork.test`, at 127.0.0.1). The last two are the record: the name, and the IPv4 address it points at (10.0.0.42, unless you changed it in the *DNS* lab)."
+        command: nslookup shop.groundwork.test 127.0.0.1 > a-record.txt; Get-Content a-record.txt
+      - text: "Ask for the domain's TXT records with `-type=TXT`. The practice domain has one, holding a line of text."
+        command: nslookup -type=TXT groundwork.test 127.0.0.1 > txt-record.txt; Get-Content txt-record.txt
+      - text: "Now ask for its MX records: where should email for groundwork.test go? Read the line nslookup prints on screen: `No mail exchange (MX) records available`. The saved file only has the Server and Address lines, with no `mail exchanger` line, because there's no answer to save. This is exactly what a domain looks like after its MX records were lost in a move: email to it has nowhere to go."
+        command: nslookup -type=MX groundwork.test 127.0.0.1 > mx-record.txt; Get-Content mx-record.txt
+      - text: "Optional, only if you're online: look at a real domain's records. Try `nslookup -type=MX gmail.com` (five mail servers with priorities), `nslookup -type=TXT gmail.com` (find the line starting `v=spf1`), `nslookup -type=TXT _dmarc.gmail.com` (its DMARC rule), `nslookup -type=NS github.com` (its name servers), and `nslookup www.github.com` (the `Aliases` line shows a CNAME). There's nothing to check for this step."
+    checks:
+      - path: domain-lesson/a-record.txt
+        contains: shop.groundwork.test
+        hint: Is Groundwork running? Run `nslookup shop.groundwork.test 127.0.0.1 > a-record.txt` inside the domain-lesson folder.
+      - path: domain-lesson/txt-record.txt
+        contains: Hello from your practice DNS server
+        hint: Run `nslookup -type=TXT groundwork.test 127.0.0.1 > txt-record.txt`, with no space inside -type=TXT.
+      - path: domain-lesson/mx-record.txt
+        contains: practice-dns
+        notContains: mail exchanger
+        hint: Run `nslookup -type=MX groundwork.test 127.0.0.1 > mx-record.txt`. The file should name the practice DNS server, and hold no MX record.
   - id: website-move
     type: case
     title: "Client call: \"our email stopped\""
@@ -245,6 +276,83 @@ recall:
     type: self
     prompt: Name the two classic mistakes that take a small business's domain offline, and how to prevent each one.
     modelAnswer: Letting the domain expire, because the renewal reminder went to an old email address or an ex-employee. Prevent it with auto-renew and a monitored contact address. And losing records during a DNS move, especially MX records for email. Prevent it by keeping a copy of every record and checking them after any change.
+  - id: r5
+    type: mcq
+    prompt: In bakery.co.uk, which part is the TLD?
+    options: [.uk, bakery, co, www]
+    answer: 0
+    why: The TLD is the very last part. Some countries then add their own second level, like .co.uk, under which people register names.
+  - id: r6
+    type: mcq
+    prompt: A client's domain shows a page full of adverts from the registrar instead of their website, and their email bounces. What's the most likely cause?
+    options:
+      - The domain wasn't renewed and has expired
+      - The website has a virus
+      - The CNAME is wrong
+      - Their Wi-Fi is down
+    answer: 0
+    why: When a domain expires, the registrar usually points it at its own "parked" page, and everything that depended on the name, website and email, stops. Renew it at once, during the grace period.
+  - id: r7
+    type: mcq
+    prompt: A freelancer changes a domain's name servers from Cloudflare to a new web host. What happens to the records that were at Cloudflare?
+    options:
+      - They're copied over automatically
+      - Nobody asks Cloudflare any more. Only the records that exist at the new host will work
+      - They keep working alongside the new ones
+      - They're merged by the registrar
+    answer: 1
+    why: The name server setting decides who answers for the whole domain. Everything not recreated at the new DNS host simply stops existing for the rest of the world.
+  - id: r8
+    type: mcq
+    prompt: Which of these is a subdomain of smiledental.example?
+    options: [bookings.smiledental.example, smiledental.example, smiledental.com, example]
+    answer: 0
+    why: Anything in front of the domain is a subdomain. Each one can have its own records and point somewhere completely different.
+  - id: r9
+    type: mcq
+    prompt: Why can't the apex of a domain, like example.com, be a CNAME?
+    options:
+      - The apex must also hold the domain's own records, like NS, MX and TXT, and a CNAME means "this name has no records of its own, look over there"
+      - CNAMEs are only for email
+      - The apex has no IP address
+      - It costs extra
+    answer: 0
+    why: The two meanings clash. So the apex gets A records, or a DNS host's special alias record that behaves like a CNAME but is answered as an A record.
+  - id: r10
+    type: mcq
+    prompt: "A domain has `MX 10 mail1.example.net` and `MX 20 mail2.example.net`. Where does an email go first?"
+    options:
+      - mail1, because the lower number is tried first
+      - mail2, because the higher number is more important
+      - Both at once
+      - Whichever answers DNS first
+    answer: 0
+    why: The number is a priority, and lower wins. mail2 is the backup, used if mail1 doesn't answer.
+  - id: r11
+    type: mcq
+    prompt: A newsletter service asks you to add a TXT record containing "verify-8f3a91". Why does that prove you own the domain?
+    options:
+      - Only someone who controls the domain's DNS can add records to it, so finding the code there proves control
+      - TXT records are encrypted
+      - The registrar checks the code
+      - It doesn't prove anything
+    answer: 0
+    why: The service looks up your domain's TXT records. If its code is there, whoever asked must be able to change your DNS.
+  - id: r12
+    type: mcq
+    prompt: An email claims to be from boss@smiledental.example, but it was sent by a server that isn't listed in smiledental.example's SPF record, and its DMARC record says p=reject. What does the receiving mail server do?
+    options:
+      - Rejects it, because the domain's own rule says to reject mail that fails the checks
+      - Delivers it, because the From line says boss
+      - Sends it to the boss
+      - Nothing, because SPF is only advice
+    answer: 0
+    why: SPF says which servers may send for the domain. DMARC tells receivers what to do when the checks fail. Together they stop the most common kind of forged email.
+  - id: r13
+    type: short
+    prompt: 'What does this Python print? `print("spf1" in "v=spf1 -all")`'
+    accept: ['^\s*true\s*$']
+    answerText: "True"
 cards:
   - id: three-companies
     front: Registrar, DNS host and web host. What does each do?
@@ -258,6 +366,24 @@ cards:
   - id: apex
     front: What's the apex of a domain?
     back: The bare name, like example.com, with nothing in front. It can't be a CNAME, so it usually gets A records (or a provider's special alias record).
+  - id: tld-card
+    front: What's a TLD, and who runs it?
+    back: "The last part of a domain: .com, .org, .uk, .dev. Each is run by one organization, the registry, which keeps the master list of names under it. Registrars sell those names to the public."
+  - id: renewal
+    front: What happens when a domain isn't renewed?
+    back: "It expires: the website and email stop, often replaced by the registrar's parked page. There's a grace period to renew, then it can be released for anyone to buy. Prevent it with auto-renew and a monitored contact email."
+  - id: ns-card
+    front: What do a domain's name servers decide?
+    back: Which DNS host answers for the whole domain. They're set at the registrar. Change them and every record must exist at the new host, or it stops working.
+  - id: subdomain-card
+    front: What's a subdomain, and what does one cost?
+    back: A name in front of the domain, like bookings.example.com. It's free to make, by adding a record, and each can point anywhere.
+  - id: email-auth
+    front: SPF, DKIM, DMARC, in one line each?
+    back: "SPF: which servers may send email for the domain (TXT starting v=spf1). DKIM: a key to check each email's signature. DMARC: what to do when checks fail (TXT at _dmarc, like p=reject)."
+  - id: in-text-card
+    front: What does `in` do with two pieces of text?
+    back: '`"spf1" in "v=spf1 -all"` is True when the first text appears anywhere inside the second. Capitals count: `"SPF" in "v=spf1"` is False.'
 testOut:
   - id: t1
     type: mcq
@@ -284,6 +410,8 @@ docs:
     url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_domain_name
   - title: "Cloudflare Learning: DNS records"
     url: https://www.cloudflare.com/learning/dns/dns-records/
+  - title: "Cloudflare Learning: What are DMARC, DKIM, and SPF?"
+    url: https://www.cloudflare.com/learning/email-security/dmarc-dkim-spf/
   - title: "GitHub Docs: Managing a custom domain for GitHub Pages"
     url: https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site
 videos: []
@@ -293,52 +421,172 @@ videos: []
 
 In *DNS* you learned how a name becomes an IP address. This lesson is DNS from the side of someone who **owns** a domain, which is what your clients will be:
 
-- Who you buy a domain from, and the renewal trap.
+- Who you buy a domain from (a **registrar**), what the ending (**TLD**) means, and the **renewal** trap.
+- The **name servers** that decide who answers for your domain.
 - How a domain is **pointed** at a website, with **A** and **CNAME** records.
 - **Subdomains** and the **apex**.
-- The records behind **email**: **MX**, and the **TXT** records that fight forged email.
+- The records behind **email**: **MX**, and the **TXT** records that prove ownership and fight forged email (**SPF, DKIM and DMARC**).
 - The two mistakes that take small businesses offline, and how to prevent them.
 
-## Buying a domain
+You'll read records from Groundwork's practice DNS server, and see what a domain with no email records looks like.
 
-A domain name isn't bought forever. It's **rented**, usually a year at a time, from a **registrar**: a company allowed to sell names, like Namecheap, GoDaddy, Cloudflare or Squarespace.
+## The picture: who answers for a name?
 
-The ending of the name is the **TLD** (top-level domain): `.com`, `.org`, `.uk`, `.dev` and hundreds more. Each TLD is run by one organization, which is why prices differ: a `.com` might cost $10–15 a year, and some fancy endings far more.
+Before any of the pieces make sense, follow one lookup from the top. In *DNS* you saw that a resolver asks its way down the tree: the root, then the servers for the ending, then the domain's own **authoritative** servers. Here's the same trip, labeled with who runs each part:
 
-When you register a name, the registrar records two important things:
+1. Someone types `www.smiledental.example`. Their resolver needs the address.
+2. It asks the servers for the ending, **`.example`**. They don't know the address, but they keep a list of every name under `.example` and which servers answer for it. They reply: "for smiledental.example, ask **ns1.dnshost.example** and **ns2.dnshost.example**."
+3. Where did that list come from? From the **registrar** the dental practice bought the name from. When you buy a name, the registrar tells the ending's servers which name servers to send people to.
+4. The resolver asks ns1.dnshost.example. That's the **DNS host**: the company that keeps the practice's **records**. It answers: "www is at 203.0.113.10."
+5. The browser connects to 203.0.113.10, which is the **web host**: the company that runs the website.
 
-- **Who owns it**, with a contact email. Renewal reminders and important warnings go there.
-- **Which name servers** answer DNS questions for it. These are the **authoritative servers** from the DNS lesson. Changing them hands your whole domain's DNS to a different company.
-
-### The renewal trap
-
-If nobody renews it, the domain **expires**. The website and email stop, and after a grace period anyone can buy the name. This happens to real businesses all the time, usually because the reminders went to an ex-employee's email address or an old web designer.
-
-<Callout kind="warn" title="The cheapest insurance there is">
-Turn on **auto-renew**, make sure the contact email is one someone actually reads, and know which account the domain lives in. Ask every new client: "Who controls your domain, and when does it renew?" Many don't know.
-</Callout>
-
-## Three companies, one name
-
-People often assume the domain, the DNS and the website are all one thing. They're three jobs, and they're often done by three different companies:
+So three companies are involved in one visit, and each part of this lesson is about one of them.
 
 | Job | Who does it | Example |
 | --- | --- | --- |
-| **Registrar** | Rents you the name | Namecheap |
+| **Registrar** | Rents you the name, and tells the ending's servers who answers for it | Namecheap |
 | **DNS host** | Answers DNS questions with your records | Cloudflare (often the registrar too) |
 | **Web host** | Runs the website | GitHub Pages, Vercel, Squarespace |
 
 Knowing which is which is half of fixing any domain problem.
 
-## Pointing a domain at a website
+## Registrars: renting a name
 
-Your DNS host keeps a list of **records**. You met the types in the DNS lesson. Here's how you use the two main ones in practice.
+### The problem they solve
 
-An **A record** points a name straight at an IPv4 address (an **AAAA** record does the same for IPv6):
+Names must be unique: only one company in the world can own `smiledental.example`. So someone has to keep the list of who has which name, take payments, and settle who got there first. That job is split between the organization that runs each ending (more on that next) and the shops that sell names to the public.
+
+### What a registrar is
+
+A domain name isn't bought forever. It's **rented**, usually a year at a time, from a **registrar**: a company allowed to sell names, like Namecheap, GoDaddy, Cloudflare or Squarespace.
+
+When you register a name, the registrar records:
+
+- **Who owns it**, with a contact email. Renewal reminders and important warnings go there.
+- **When it expires.**
+- **Which name servers** answer DNS questions for it. That's step 3 of the picture above, and it gets its own section below.
+
+Everything about the domain is managed through an **account** at the registrar: a login, like any website. Whoever holds that login controls the domain.
+
+<details>
+<summary>Quick check: a client says "our domain is with Squarespace, our email is with Microsoft, and the site is on GitHub Pages". Is something wrong?</summary>
+
+No. That's three companies doing three jobs: registrar (Squarespace), email (Microsoft, found through MX records) and web host (GitHub Pages). It's very common.
+</details>
+
+## TLDs: the ending of the name
+
+The last part of a domain name is the **TLD** (top-level domain): `.com`, `.org`, `.uk`, `.dev` and hundreds more. They come in a few kinds:
+
+- **Generic** endings anyone can use: `.com`, `.org`, `.net`, and newer ones like `.dev`, `.shop` and `.app`.
+- **Country** endings, two letters long: `.uk`, `.de`, `.ca`, `.au`. Some have rules, like needing an address in that country. Some countries add a second level under which people register, like `.co.uk`.
+
+Each TLD is run by one organization, called the **registry**, which keeps the master list of every name under it and runs the servers in step 2 of the picture. Registrars are the shops. The registry is the warehouse behind all of them. That's why prices differ by ending: the registry sets the wholesale price. A `.com` might cost $10–15 a year, and some fancy endings far more, sometimes with a cheap first year and an expensive renewal.
+
+<details>
+<summary>Quick check: in `bookings.smiledental.co.uk`, which part is the TLD?</summary>
+
+`.uk`. `.co.uk` is the UK's own second level, `smiledental` is the name that was registered, and `bookings` is a subdomain in front of it.
+</details>
+
+## Domain renewal: the trap
+
+### What happens when nobody renews
+
+Renewal is just paying for the next period. If nobody does, the domain **expires**, and roughly this happens:
+
+1. **Expiry day.** The registrar usually points the domain at its own "parked" page, full of adverts. The website and email stop, because the name no longer leads to them. Emails sent to the domain bounce.
+2. **Grace period** (often around 30 days). The owner can still renew at the normal price, and everything comes back.
+3. **Redemption period** (often another 30 days). The owner can still get it back, but at a much higher fee.
+4. **Released.** Anyone can buy the name. People run programs that snap up expired names with traffic, to sell them back or to use them for adverts or worse.
+
+The exact periods depend on the TLD and the registrar.
+
+### Why it happens to real businesses
+
+Almost never because nobody wanted to pay. Usually the reminders went to an ex-employee's email address or an old web designer, the card on the account expired, or nobody remembers which account the domain lives in.
+
+<Callout kind="warn" title="The cheapest insurance there is">
+Turn on **auto-renew**, make sure the contact email is one someone actually reads, keep a valid card on the account, and know which account the domain lives in. Ask every new client: "Who controls your domain, and when does it renew?" Many don't know.
+</Callout>
+
+<details>
+<summary>Quick check: a client's site shows adverts from their registrar, two days after the renewal date. Is the name lost?</summary>
+
+Almost certainly not yet. It's in the grace period: renew it now, at the normal price, and the site and email come back. Then switch on auto-renew.
+</details>
+
+## Name servers: who answers for your domain
+
+### What they are
+
+The **name servers** for a domain are the DNS host's servers that answer questions about it. You set them at the registrar, and the registrar passes them on to the TLD's registry, which is how the whole world finds them (steps 2 and 3 of the picture).
+
+Here's a real lookup of GitHub's name servers, asked with `-type=NS` ("name server"):
+
+```text
+> nslookup -type=NS github.com
+Server:  router.home
+Address:  192.168.1.1
+
+Non-authoritative answer:
+github.com	nameserver = ns-421.awsdns-52.com
+github.com	nameserver = ns-520.awsdns-01.net
+github.com	nameserver = dns1.p08.nsone.net
+github.com	nameserver = dns2.p08.nsone.net
+...
+```
+
+- **Server / Address**: who answered this question, your own DNS server setting from the last lesson.
+- Each **nameserver =** line is one server that answers for github.com. There are several, so one failing doesn't take the domain down. GitHub uses two DNS hosts at once (Amazon's `awsdns` and NS1's `nsone`), for extra safety.
+
+### Changing them moves everything
+
+Changing the name servers at the registrar hands **all** the domain's DNS to a different company. From then on, nobody asks the old DNS host anything. Every record must already exist at the new one, or it simply stops existing for the rest of the world. That's the cause of the most common domain disaster, at the end of this lesson.
+
+<details>
+<summary>Quick check: you add an MX record at Cloudflare, but the domain's name servers point at GoDaddy. Will email follow your new record?</summary>
+
+No. The world asks GoDaddy's name servers, which don't have your new record. Records only count at the DNS host the name servers point to.
+</details>
+
+## A records: a name to an address
+
+Your DNS host keeps a list of **records**. You met the types in *DNS*. Here's how you use the two main ones in practice.
+
+An **A record** points a name straight at an IPv4 address. An **AAAA** record does the same for an IPv6 address. Written as a line in a DNS host's settings, it looks like this:
 
 ```text
 smiledental.example.      A      203.0.113.10
 ```
+
+Name, type, value. (The dot at the end of the name is DNS's way of saying "this is the full name, nothing more after it". Many dashboards hide it.)
+
+A name can have **several** A records. The resolver gets them all, and the browser uses one, trying another if it fails. Here's a real lookup of example.com:
+
+```text
+Name:    example.com
+Addresses:  2606:4700:10::6814:179a
+          2606:4700:10::ac42:93f3
+          104.20.23.154
+          172.66.147.243
+```
+
+Two IPv6 addresses (from AAAA records) and two IPv4 addresses (from A records). If one of those servers is down, visitors still get through.
+
+<details>
+<summary>Quick check: a web host gives you the address 198.51.100.7 for your site. Which record do you add?</summary>
+
+An A record for your name, with the value 198.51.100.7. (If they gave an IPv6 address, an AAAA record.)
+</details>
+
+## CNAME records: a name for another name
+
+### The problem they solve
+
+Web hosts move their servers around. If you'd pointed your name at one of their IP addresses with an A record, every time they moved, your site would break until you noticed and updated it. Across thousands of customers, that's chaos.
+
+### What a CNAME is
 
 A **CNAME** record says "this name is just another name for that one, so go and look that one up instead":
 
@@ -346,9 +594,40 @@ A **CNAME** record says "this name is just another name for that one, so go and 
 www.smiledental.example.  CNAME  smiledental.example.
 ```
 
-Web hosts usually ask for a CNAME, because it lets them change their own IP addresses whenever they like without you touching your DNS. For example, to use your own domain with GitHub Pages, you'd add a CNAME pointing at `yourname.github.io`.
+Now the host only has to keep **its own** name's A record up to date, and every customer's CNAME follows automatically. That's why web hosts usually ask for a CNAME. For example, to use your own domain with GitHub Pages, you'd add a CNAME pointing at `yourname.github.io`.
 
-Following a CNAME is exactly what you'll code in the task: look up the name, and if it's a CNAME, look up the name it points to, until you reach an A record.
+### What it looks like for real
+
+GitHub itself does this. Here's a real lookup of `www.github.com` with PowerShell's `Resolve-DnsName`, which shows each record it followed (trimmed):
+
+```text
+Name           Type  TTL  Section NameHost
+----           ----  ---  ------- --------
+www.github.com CNAME 2267 Answer  github.com
+
+Name       : github.com
+QueryType  : A
+TTL        : 23
+Section    : Answer
+IP4Address : 140.82.113.3
+```
+
+1. The first table: `www.github.com` is a **CNAME**, and **NameHost** is the name it points to: `github.com`.
+2. The second block: the resolver followed it. `github.com` has an **A** record, with the address `140.82.113.3`.
+
+`nslookup` shows the same thing more briefly. The name you asked for appears as an **Aliases** line, and the name it led to is the **Name**:
+
+```text
+Name:    github.com
+Address:  140.82.113.3
+Aliases:  www.github.com
+```
+
+### How the failure looks
+
+A CNAME pointing at a name that has no records (a typo, or a host that deleted your site) gives the same answer as a name that doesn't exist at all: `Non-existent domain`, or in PowerShell, `DNS name does not exist`. When a CNAME "doesn't work", look up the name it points **to**.
+
+Following a CNAME is exactly what you'll code in the Python task: look up the name, and if it's a CNAME, look up the name it points to, until you reach an A record.
 
 <details>
 <summary>Quick check: a hosting company tells you "point www at shops.hostco.example". Which record do you add?</summary>
@@ -356,58 +635,250 @@ Following a CNAME is exactly what you'll code in the task: look up the name, and
 A CNAME for `www` with the value `shops.hostco.example`.
 </details>
 
-## Subdomains and the apex
+## Subdomains: as many names as you like
 
-Anything you put in front of the domain is a **subdomain**: `www.smiledental.example`, `bookings.smiledental.example`, `staging.smiledental.example`. You can make as many as you like, for free, by adding records. Each can point somewhere completely different: the bookings subdomain might point at a booking company's servers.
+### What they are
 
-The bare name, `smiledental.example`, is called the **apex** (or "root" or "naked" domain). It has one quirk: it **can't be a CNAME**, because of how DNS rules work. So the apex usually gets an A record, or a special alias record that some DNS hosts offer. A very common setup is: the apex has an A record, and `www` is a CNAME pointing at the apex.
+Anything you put in front of the domain is a **subdomain**: `www.smiledental.example`, `bookings.smiledental.example`, `staging.smiledental.example`. Once you own the domain, you can make as many as you like, for free, just by adding records at your DNS host.
 
-## The records behind email
+### Why they're useful
 
-Email finds its way using DNS too, with completely separate records from the website.
+Each subdomain has **its own records**, so each can point somewhere completely different:
 
-**MX** ("mail exchanger") records say which servers receive email for the domain:
+| Name | Record | Points at |
+| --- | --- | --- |
+| `www.smiledental.example` | CNAME | The web host |
+| `bookings.smiledental.example` | CNAME | A booking company's servers |
+| `staging.smiledental.example` | A | A test copy of the site |
+
+This lets a small business use several services under one name. The booking company never needs to touch the practice's website, and vice versa.
+
+`www` is just a subdomain too. There's nothing special about it, except habit.
+
+<details>
+<summary>Quick check: the dental practice wants `shop.smiledental.example` for a new online shop. Do they need to buy anything from the registrar?</summary>
+
+No. They already own the domain. They add a record for `shop` at their DNS host, pointing at wherever the shop runs.
+</details>
+
+## The apex: the bare domain
+
+The bare name, `smiledental.example`, is called the **apex** (or "root" or "naked" domain). It has one quirk: it **can't be a CNAME**.
+
+Here's why. A CNAME means "this name has no records of its own: look over there for everything". But the apex **must** have records of its own: the NS records naming its name servers, its MX records for email, its TXT records. A name can't both have its own records and send you elsewhere for all of them, so DNS forbids it.
+
+So the apex usually gets **A records** pointing at the web host's addresses. A very common setup is:
+
+```text
+smiledental.example.      A      203.0.113.10
+www.smiledental.example.  CNAME  smiledental.example.
+```
+
+Some DNS hosts offer a special **alias** record (called ALIAS, ANAME or "CNAME flattening", depending on the company). You set it up like a CNAME, but the DNS host looks up the target itself and answers with A records, so the rule isn't broken.
+
+<details>
+<summary>Quick check: a web host says "add a CNAME for your domain pointing at sites.host.example". The client wants the bare domain to work. What do you do?</summary>
+
+Put the CNAME on `www`, and give the apex either the host's A record addresses or the DNS host's alias record. A plain CNAME at the apex isn't allowed.
+</details>
+
+## MX records: where email goes
+
+### How email finds its way
+
+Email finds its way using DNS too, with records completely separate from the website's. When someone sends an email to `info@smiledental.example`:
+
+1. The sender's mail server looks at the part after the `@`: `smiledental.example`.
+2. It asks DNS for that domain's **MX** records ("mail exchanger"): which servers receive email for it?
+3. It connects to the server with the **lowest** priority number and hands the email over.
+4. If that one doesn't answer, it tries the next number up.
+
+### What it looks like
+
+Here's a real lookup of Gmail's MX records:
+
+```text
+> nslookup -type=MX gmail.com
+Server:  router.home
+Address:  192.168.1.1
+
+Non-authoritative answer:
+gmail.com	MX preference = 20, mail exchanger = alt2.gmail-smtp-in.l.google.com
+gmail.com	MX preference = 10, mail exchanger = alt1.gmail-smtp-in.l.google.com
+gmail.com	MX preference = 40, mail exchanger = alt4.gmail-smtp-in.l.google.com
+gmail.com	MX preference = 5, mail exchanger = gmail-smtp-in.l.google.com
+gmail.com	MX preference = 30, mail exchanger = alt3.gmail-smtp-in.l.google.com
+```
+
+- **MX preference** is the priority. Lower is tried first, so `gmail-smtp-in.l.google.com` (5) gets the email, and the `alt` servers are backups, in order 10, 20, 30, 40. The order of the lines doesn't matter, only the numbers.
+- **mail exchanger** is the server that receives the email. It's a name, which then has its own A records.
+
+In a DNS host's settings, one of these looks like:
 
 ```text
 smiledental.example.      MX     10 mail.protection.example.
 ```
 
-The number is a priority: lower is tried first, so a domain can have backup mail servers. If a domain has **no** MX records, email to it has nowhere to go.
+### How a missing MX looks
 
-**TXT** records hold free text. Two big uses:
+If a domain has **no** MX records, email to it has nowhere to go, and senders get a bounce message saying the address couldn't be delivered. In nslookup, you get either a line saying `No mail exchange (MX) records available`, which you'll see in the task, or, from a real public DNS server, a block of details about the domain with no `mail exchanger` line at all:
 
-1. **Proving you own a domain.** A service (Google, Microsoft, a newsletter tool) gives you a code to add as a TXT record. Only the domain's owner can add records, so finding it proves you're in control.
-2. **Stopping forged email.** Anyone can write "From: boss@smiledental.example" on an email. Three TXT-based standards let receiving mail servers check:
-   - **SPF** lists which servers are allowed to send email for the domain. It starts `v=spf1`.
-   - **DKIM** publishes a key used to check a signature on each email.
-   - **DMARC** tells receivers what to do when a check fails, like "send it to spam".
+```text
+> nslookup -type=MX github.io
+github.io
+	primary name server = ns-1622.awsdns-10.co.uk
+	responsible mail addr = awsdns-hostmaster.amazon.com
+	...
+```
 
-Together, these **email authentication records** decide whether a client's invoices land in the inbox or the spam folder. Big email providers now reject bulk email from domains without them.
+That's DNS saying "the domain exists, here's who's in charge of it, but there's no MX record". github.io doesn't receive email, so that's correct for it. For a business, it's an emergency.
 
-<Callout title="in works on text too">
-In the Python lessons you used `in` to check whether a key is in a dictionary or an item is in a list. It also works on **text**: `"v=spf1" in "v=spf1 include:mail.example -all"` is `True`, because the first text appears somewhere inside the second. You'll use it in the task to spot SPF records.
-</Callout>
+<details>
+<summary>Quick check: a domain has `MX 10 mx1.mailhost.example` and `MX 50 backup.mailhost.example`. mx1 is down for an hour. Is email lost?</summary>
+
+No. Senders try mx1 first, get no answer, and deliver to the backup (50) instead. That's why domains have more than one.
+</details>
+
+## TXT records: notes anyone can read
+
+**TXT** records hold free text. Anyone can look them up, and only the domain's owner can add them. That combination makes them useful for two big jobs. Here are Gmail's real ones (trimmed):
+
+```text
+> nslookup -type=TXT gmail.com
+gmail.com	text =
+
+	"globalsign-smime-dv=CDYX+XFHUw2wml6/Gb8+59BsH31KzUr6c1l2BPvqKX8="
+gmail.com	text =
+
+	"v=spf1 redirect=_spf.google.com"
+```
+
+Each `text =` is one TXT record, with its text on the line below, in quotes. The first is a **verification code**. The second, starting `v=spf1`, is an **SPF** rule for email. A domain can have many TXT records side by side.
+
+### Job 1: proving you own a domain
+
+A service (Google, Microsoft, a newsletter tool, a certificate authority) needs proof that you control a domain before it will act for it. The flow:
+
+1. The service gives you a random code, like `google-site-verification=abc123`.
+2. You add it as a TXT record at your DNS host.
+3. The service looks up your domain's TXT records.
+4. If its code is there, you must be able to change the domain's DNS, so you control it.
+
+### Job 2: stopping forged email
+
+That's the next section.
+
+<details>
+<summary>Quick check: a client's domain has six TXT records, most of them long random codes. Can you safely delete the ones you don't recognize?</summary>
+
+Not without checking. Each one may be proving ownership to a service the client still uses, and some services check again later. Find out what each is for first, and keep a copy before changing anything.
+</details>
+
+## SPF, DKIM and DMARC: proving an email is genuine
+
+### The problem
+
+Email was designed in a more trusting age. Anyone can send an email with "From: boss@smiledental.example" written on it, from any server in the world. Scammers do exactly that, to send fake invoices that look like they came from a real business.
+
+The receiving mail server needs a way to check: did this email really come from smiledental.example? Three standards, all published as TXT records, let it check. Together they're called **email authentication records**.
+
+### The three records
+
+- **SPF** (Sender Policy Framework) lists which servers are **allowed to send** email for the domain. It starts `v=spf1`. Taken apart:
+
+  ```text
+  v=spf1 include:mail.protection.example -all
+  ```
+
+  | Part | Meaning |
+  | --- | --- |
+  | `v=spf1` | "This is an SPF rule, version 1" |
+  | `include:mail.protection.example` | Servers listed in mail.protection.example's own SPF rule may send for us. That's how you allow your email provider |
+  | `-all` | Every other server: fail |
+
+- **DKIM** (DomainKeys Identified Mail) publishes a **key**. The sending mail server signs each email, and the receiver uses the key from DNS to check the signature, proving the email came from the domain's real mail system and wasn't changed on the way. The key lives at a special name like `selector1._domainkey.smiledental.example`, which your email provider tells you.
+- **DMARC** tells receivers **what to do** when the checks fail, and where to send reports. It's a TXT record at `_dmarc.` in front of the domain. Gmail's real one:
+
+  ```text
+  v=DMARC1; p=none; sp=quarantine; rua=mailto:mailauth-reports@google.com
+  ```
+
+  | Part | Meaning |
+  | --- | --- |
+  | `v=DMARC1` | "This is a DMARC rule" |
+  | `p=none` | For the domain itself: just report failures, don't block them. Other choices are `quarantine` (send to spam) and `reject` |
+  | `sp=quarantine` | For its subdomains: send failures to spam |
+  | `rua=mailto:…` | Email daily reports about passes and failures to this address |
+
+### Who checks what, step by step
+
+When an email claiming to be from `boss@smiledental.example` arrives at a receiving mail server:
+
+1. It looks up the **SPF** TXT record for smiledental.example. Is the server that delivered this email on the list?
+2. It looks up the **DKIM** key and checks the email's signature.
+3. It looks up the **DMARC** record at `_dmarc.smiledental.example`. If the checks failed, it follows the policy: deliver anyway, spam, or reject.
+
+### How the failure looks
+
+When these records are missing or wrong, a business's genuine invoices and replies quietly land in customers' spam folders, or bounce with a message about failing "SPF" or "DMARC". Big email providers like Gmail now reject bulk email from domains without them. The usual fix is to copy the exact records the email provider (Microsoft 365, Google Workspace, a newsletter tool) gives you into the DNS host.
+
+<details>
+<summary>Quick check: a client switches their newsletter to a new service, and the newsletters start landing in spam. Their own everyday email is fine. Which record should you look at first?</summary>
+
+SPF (and the new service's DKIM key). The new service's servers probably aren't on the domain's list of allowed senders, so receivers treat its email as possibly forged. Add the `include:` the service gives you, and its DKIM record.
+</details>
+
+## Python: `in` on text
+
+In the Python lessons you used `in` to check whether a key is in a dictionary or an item is in a list. It also works on **text**: it asks "does the first text appear anywhere inside the second?" Real output:
+
+```python
+print("v=spf1" in "v=spf1 include:mail.example -all")   # True
+print("v=spf1" in "google-site-verification=abc123")    # False
+print("SPF" in "v=spf1 -all")                           # False
+print("spf" in "v=spf1 -all")                           # True
+```
+
+1. `True`: the text `v=spf1` appears at the start of the second text.
+2. `False`: a verification code, with no `v=spf1` anywhere.
+3. `False`: capitals count. `SPF` and `spf` are different text.
+4. `True`: `spf` is inside `v=spf1`. It doesn't have to be a whole word.
+
+In the Python task you'll use it to spot SPF records among a domain's TXT records: `"v=spf1" in record["value"]`.
+
+<details>
+<summary>Quick check: what's `"mail" in "Gmail"`?</summary>
+
+`True`. "mail" appears inside "Gmail", at the end. `in` doesn't care where, only whether.
+</details>
 
 ## Looking at a real domain's records
 
-When you're online, `nslookup` can ask for any record type with `-type=`:
+`nslookup` can ask for any record type with `-type=`:
 
-```powershell
-nslookup -type=MX gmail.com
-nslookup -type=TXT gmail.com
-```
+| Command | Asks for |
+| --- | --- |
+| `nslookup example.com` | A and AAAA records (the address) |
+| `nslookup -type=NS example.com` | The name servers |
+| `nslookup -type=MX example.com` | Where email goes |
+| `nslookup -type=TXT example.com` | Verification codes and SPF |
+| `nslookup -type=TXT _dmarc.example.com` | The DMARC rule |
 
-This is the first thing to check when email stops arriving, or when a client says "I added the record but it doesn't work". Remember **TTL** from the DNS lesson: a change can take a while to reach everyone, so check the records at the source (the DNS host's dashboard) as well as what your own computer sees.
+`Resolve-DnsName example.com -Type MX` does the same in PowerShell, with tidier output and the TTL of each answer.
+
+This is the first thing to check when email stops arriving, or when a client says "I added the record but it doesn't work". Remember **TTL** from *DNS*: a change can take a while to reach everyone, so check the records at the source (the DNS host's dashboard) as well as what your own computer sees. And check that the name servers point at the DNS host you're editing.
+
+In the task you'll ask Groundwork's practice DNS server for an A record, a TXT record and an MX record, and see what "no MX records" looks like.
 
 ## The two disasters
 
 Almost every domain emergency in a small business is one of these:
 
-1. **The domain expired.** Prevent it with auto-renew and a monitored contact email.
-2. **Records were lost in a move.** Someone changed the **name servers** to a new DNS host, recreated the website's records there, and forgot the MX and TXT records. The website works, so nobody notices for days that no email is arriving. Prevent it by **keeping a copy of every record** before any DNS change, and checking them all afterwards.
+1. **The domain expired.** Prevent it with auto-renew, a valid card and a monitored contact email.
+2. **Records were lost in a move.** Someone changed the **name servers** to a new DNS host, recreated the website's records there, and forgot the MX and TXT records. The website works, so nobody notices for days that no email is arriving. Prevent it by **keeping a copy of every record** before any DNS change, and checking them all afterwards with `nslookup`.
 
 <ConsultantNote>
-Early in any engagement, write down the client's whole domain setup: registrar and renewal date, who has the login, the DNS host, every record, and where the website and email live. It takes half an hour, it often uncovers a near-disaster (like the domain being in an ex-employee's personal account), and it makes you the person who knows how everything is connected.
+Early in any engagement, write down the client's whole domain setup: registrar and renewal date, who has the login, the name servers and DNS host, every record, and where the website and email live. It takes half an hour, it often uncovers a near-disaster (like the domain being in an ex-employee's personal account), and it makes you the person who knows how everything is connected.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -416,13 +887,14 @@ Early in any engagement, write down the client's whole domain setup: registrar a
 | --- | --- |
 | **Registrar** | The company you rent a domain from, yearly |
 | **TLD** | The ending of a domain, like .com or .uk |
+| **Registry** | The organization running one TLD, keeping the master list of its names |
 | **Domain renewal** | Paying for the next period. If it lapses, the site and email stop |
 | **Name servers** | Which DNS host answers for a domain. Changing them moves all its records |
 | **A record** | A name pointing at an IPv4 address (AAAA for IPv6) |
 | **CNAME record** | A name that's an alias for another name |
 | **Subdomain** | A name in front of the domain, like bookings.example.com |
 | **Apex** | The bare domain, like example.com. It can't be a CNAME |
-| **MX record** | Which servers receive email for the domain |
+| **MX record** | Which servers receive email for the domain, with a priority number |
 | **TXT record** | Free text, used for ownership proofs and email rules |
 | **SPF, DKIM, DMARC** | TXT-based records that help stop forged email |
 | **`in` on text** | `"a" in "cat"` is True when the first text appears inside the second |

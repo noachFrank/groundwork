@@ -3,8 +3,8 @@ id: live-updates
 title: "Live updates: polling, SSE and WebSockets"
 order: 8
 topic: software-talking
-minutes: 55
-summary: Three ways to get fresh data to a screen, what each costs, and how to choose the simplest one that's enough.
+minutes: 90
+summary: Why a server can't just send you news, three ways around it (polling, Server-Sent Events and WebSockets) seen for real with curl, what each costs, SignalR, and how to turn "real-time" into a number and a diagram.
 connectivity: offline
 prerequisites:
   - id: cors
@@ -16,9 +16,12 @@ prerequisites:
   - id: apis
     need: helpful
     why: The design task includes an API server and a database.
-revision: 2
+  - id: npm-run-dev
+    need: helpful
+    why: The task runs a tiny Node server, like the one you wrote there.
+revision: 3
 teaches: [client-asks-first, polling, server-sent-events, websocket, signalr, realtime-requirement, open-connections-cost, architecture-diagram]
-uses: [http, request-response, stateless, browser, server-program, api, database, frontend, backend, ai-assistant, deployment]
+uses: [http, http-header, status-code, content-type, request-response, stateless, browser, server-program, api, database, frontend, backend, ai-assistant, deployment, curl, curl-output-file, terminal, powershell, practice-folder, nodejs, path-variable, ctrl-c, tcp, port, localhost]
 predict:
   id: p1
   type: mcq
@@ -39,6 +42,40 @@ tasks:
       This is a real WebSocket server and a real polling endpoint on your computer. A value on the server changes every 2 seconds.
 
       Run both at once and watch the numbers. How many requests does polling send to get the same updates that a WebSocket simply receives?
+  - id: live-by-hand
+    type: terminal
+    title: Polling, a stream and a WebSocket, with curl
+    instructions: |
+      You'll use: curl (from *The trip a web request takes*), putting Groundwork's Node on PATH and running a one-line server (from *What "npm run dev" actually does*), and Ctrl+C. You'll need two PowerShell windows.
+
+      You'll watch HTTP's normal "ask, answer, done", then the three ways around it: asking again (polling), one answer that never ends (Server-Sent Events), and a connection that switches to WebSocket.
+    steps:
+      - text: Open PowerShell and move into your practice folder.
+        command: cd $HOME\Groundwork-Practice
+      - text: "Normal HTTP: ask the live lab's polling endpoint once. One answer, and curl finishes straight away. `tick` counts the server's updates (one every 2 seconds), `value` is the changing number, and `changed: true` means \"this is news to you\"."
+        command: curl.exe -i "http://localhost:4313/poll?since=-1"
+      - text: "Polling, the wasteful part. The first command asks, and remembers the `tick` it got. The second immediately asks \"anything since that tick?\", and saves the answer. Expect `\"changed\":false`: a whole request for no news. (If it says true, an update happened in between. Run the line again.)"
+        command: $t = (curl.exe -s "http://localhost:4313/poll?since=-1" | ConvertFrom-Json).tick; curl.exe -s -o poll-again.txt "http://localhost:4313/poll?since=$t"; Get-Content poll-again.txt
+      - text: "A WebSocket, by hand. These headers are what a browser sends to ask for an upgrade. Look for `HTTP/1.1 101 Switching Protocols`. Then, without asking again, an update arrives every 2 seconds, pushed by the server. Each one starts with an odd character or two: the WebSocket's own label for a message. `--max-time 7` hangs up after 7 seconds."
+        command: 'curl.exe -s -i -N --max-time 7 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://localhost:4313/'
+      - text: "Now Server-Sent Events. Put Groundwork's Node on PATH for this window, then write a one-line server that keeps one response open and sends a new line every 2 seconds. The Learn section explains each part."
+        command: |-
+          $env:PATH = "{{nodeDir}};" + $env:PATH; Set-Content sse-server.js 'require("http").createServer((req, res) => { res.writeHead(200, { "Content-Type": "text/event-stream" }); let n = 0; const timer = setInterval(() => res.write("data: update " + (++n) + "\n\n"), 2000); req.on("close", () => clearInterval(timer)); }).listen(4397, "127.0.0.1", () => console.log("Streaming on http://localhost:4397"))'
+      - text: "Start it. The window says \"Streaming on http://localhost:4397\" and stays busy. Leave it running."
+        command: node sse-server.js
+      - text: "In a **second** PowerShell window, ask it once, and save what arrives. `-N` tells curl to show each piece as it comes, instead of waiting. Watch: one request, and `data: update 1`, `2`, `3`, `4` arrive two seconds apart, on the same response. curl hangs up after 9 seconds."
+        command: cd $HOME\Groundwork-Practice; curl.exe -i -N --max-time 9 http://localhost:4397/; curl.exe -s -N --max-time 5 -o sse-output.txt http://localhost:4397/; Get-Content sse-output.txt
+      - text: "Go back to the first window and press **Ctrl+C** to stop the stream server."
+    checks:
+      - path: poll-again.txt
+        contains: '"changed":false'
+        hint: This is created by the polling step. If it contains "changed":true, an update arrived in between. Run that step again.
+      - path: sse-server.js
+        contains: text/event-stream
+        hint: This is created by the `Set-Content sse-server.js` step. Copy the whole line.
+      - path: sse-output.txt
+        contains: "data: update 2"
+        hint: Start the server with `node sse-server.js` in one window, then run the curl step in a second window while it's still running.
   - id: choose-wisely
     type: case
     title: "Client call: \"we need real-time\""
@@ -165,6 +202,66 @@ recall:
     type: self
     prompt: When is simple polling the right choice, even though it's "less modern"?
     modelAnswer: When updates are infrequent or a short delay is fine, like a dashboard people glance at. It's simple and reliable, with less to operate. The wasted requests don't matter at a small scale.
+  - id: r5
+    type: mcq
+    prompt: Why can't a normal HTTP server tell your browser "there's a new message" the moment it arrives?
+    options:
+      - It doesn't know your IP address
+      - In HTTP the client asks and the server can only answer. Once it has answered, that request is over
+      - Browsers block all incoming data
+      - It would need a database
+    answer: 1
+    why: Each HTTP request gets one response, then it's finished. The server has no open request to answer, so it has to wait to be asked.
+  - id: r6
+    type: mcq
+    prompt: A page polls every second for something that changes once a minute. Roughly what share of its requests bring news?
+    options: [All of them, About half, About 1 in 60, None]
+    answer: 2
+    why: 60 requests a minute, and only one has something new. That waste is polling's cost, which is fine at small scale and expensive at large scale.
+  - id: r7
+    type: mcq
+    prompt: What does the Content-Type `text/event-stream` tell the browser?
+    options:
+      - The body is a video
+      - This response is a Server-Sent Events stream, which will keep sending messages, each starting with "data:"
+      - The connection is a WebSocket
+      - The response failed
+    answer: 1
+    why: SSE is one long HTTP response. The server keeps writing "data:" lines to it whenever there's news.
+  - id: r8
+    type: mcq
+    prompt: You deploy a new version of a server that holds 20,000 open WebSocket connections. What happens?
+    options:
+      - Nothing, connections move over by themselves
+      - All 20,000 connections are cut, and every client tries to reconnect at about the same time
+      - The connections pause until tomorrow
+      - The database deletes them
+    answer: 1
+    why: Open connections live inside the server process. Restarting it ends them all, and the rush of reconnections is something you have to plan for.
+  - id: r9
+    type: self
+    prompt: What questions would you ask a client who says a screen "must be real-time", and how would the answers change your choice?
+    modelAnswer: How old can the number be before anything goes wrong, in seconds? How often does it actually change? How many people watch it? Does anyone need to send things back? If a delay of 30 seconds or more is fine, poll. If it must feel instant and only the server sends, use SSE. If both sides send instantly, use WebSockets or a managed service like SignalR.
+  - id: r10
+    type: mcq
+    prompt: What does SignalR do when a browser or network can't use WebSockets?
+    options:
+      - It fails with an error
+      - It falls back to another method, like Server-Sent Events or long polling, with the same code
+      - It switches to email
+      - It asks the user to upgrade
+    answer: 1
+    why: That's its main selling point. You write one kind of code, and SignalR picks the best transport that works.
+  - id: r11
+    type: mcq
+    prompt: In an architecture diagram, why does it matter which zone a part goes in, like "the customer's phone" or "your servers"?
+    options:
+      - It decides the colours
+      - Zones show who controls what, so you can see what's public and where secrets must not go
+      - It makes the diagram shorter
+      - It doesn't matter
+    answer: 1
+    why: Anything on the customer's device can be inspected by them. Drawing the zones makes that visible before anyone builds the wrong thing.
 cards:
   - id: three
     front: Compare polling, SSE and WebSockets in one line each.
@@ -178,6 +275,21 @@ cards:
   - id: signalr
     front: What's SignalR?
     back: A Microsoft library for live updates in .NET. It uses WebSockets when it can, and falls back to other methods when it can't.
+  - id: asks-first
+    front: Why do live updates need special techniques?
+    back: In HTTP the client asks and the server answers, then the request is over. A server can't start talking, so news has to wait for the next request, unless you keep something open.
+  - id: polling
+    front: What is polling, and what does it cost?
+    back: Asking "anything new?" on a timer. Simple and works everywhere, but there's a delay of up to one interval, and most requests bring nothing.
+  - id: sse
+    front: How do Server-Sent Events work?
+    back: 'One HTTP request whose response never finishes. The server sends `Content-Type: text/event-stream`, then writes a "data:" line whenever there''s news. One way only, server to browser.'
+  - id: websocket
+    front: How does a WebSocket start?
+    back: 'As a normal HTTP request with `Upgrade: websocket` headers. The server answers `101 Switching Protocols`, and the connection stays open for messages both ways.'
+  - id: diagram
+    front: What is an architecture diagram for?
+    back: Showing a system's parts, how they connect, and in which zone each runs (the user's device, your servers, storage), before anyone writes code.
 testOut:
   - id: t1
     type: mcq
@@ -198,6 +310,8 @@ docs:
     url: https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events
   - title: "RFC 6455: the WebSocket protocol (deep, not required)"
     url: https://www.rfc-editor.org/rfc/rfc6455
+  - title: "Microsoft: Introduction to ASP.NET Core SignalR"
+    url: https://learn.microsoft.com/en-us/aspnet/core/signalr/introduction
 videos:
   - id: 1BfCnjr_Vjg
     title: WebSockets in 100 Seconds & Beyond with Socket.io
@@ -206,47 +320,128 @@ videos:
 
 ## In this lesson
 
-- Why HTTP, on its own, can't push fresh data to a screen.
-- Three ways around that: **polling**, **Server-Sent Events** and **WebSockets**.
-- What each one costs, and how to choose the simplest one that's enough.
-- How to turn a client's "it has to be real-time" into a requirement you can actually design for.
+- Why HTTP, on its own, can't push fresh data to a screen: **the client asks first**.
+- Three ways around that: **polling**, **Server-Sent Events** and **WebSockets**, each seen for real with curl.
+- **SignalR**, a library many businesses use for live updates.
+- What **open connections cost** to run.
+- How to turn a client's "it has to be real-time" into a **number** you can design for.
+- How to sketch a system as an **architecture diagram**.
+- Tasks: compare polling and a WebSocket in the lab, watch all three by hand with curl, advise a client, and design a delivery tracker.
 
-## HTTP's limitation
+## The client asks first
 
-HTTP has a built-in rule: the **client asks, then the server answers**. (The "client" is whatever sends the request, usually a browser.) A server can't just start talking. It can only reply.
+### The rule
 
-That's fine for loading a page. But what about a new chat message, a changing price, or a delivery driver's position? The server knows something new has happened, and the browser doesn't know to ask. How do you get it onto the screen?
+Everything in this module has had the same shape: the **client** (whatever sends the request, usually a browser, sometimes curl or a program) asks, the server answers, and that exchange is **over**. You saw it every time you ran curl: one request, one response, and curl finished.
 
-There are three common answers:
+```text
+PS> curl.exe -i "http://localhost:4313/poll?since=-1"
+HTTP/1.1 200 OK
+content-type: application/json
+...
+
+{"tick":987,"value":151.88,"changed":true}
+```
+
+Asked, answered, done. In lesson 4 you also saw that HTTP is **stateless**: the server doesn't even remember that you asked.
+
+That means a server **can't start talking**. It can only reply to a request that's waiting for an answer. Once it has answered, there's nothing left to reply to.
+
+### The problem it causes
+
+That's fine for loading a page. But what about a new chat message, a changing price, or a delivery driver moving along the map? The server knows something new has happened. The browser doesn't know to ask. And the server has no way to tell it.
+
+There are three common ways around this. Step through them, then the next sections take each one in turn:
 
 <Viz name="polling-vs-websockets" />
 
+<details>
+<summary>Quick check: a new chat message arrives at the server. Why can't the server just send it to your browser over HTTP?</summary>
+
+Because in HTTP the client has to ask first, and the server can only reply. Your browser's last request already got its answer, so there's no request waiting for the server to reply to.
+</details>
+
 ## Polling: keep asking
 
-The browser asks "anything new?" on a timer, say every 10 seconds, with ordinary HTTP requests.
+### How it works
 
-- **Good:** dead simple. It's plain HTTP, so it works everywhere, with any server.
-- **Bad:** there's a delay of up to one interval, and most requests come back with nothing new, which wastes work.
+The simplest fix: the browser asks "anything new?" **on a timer**, say every 10 seconds, with ordinary HTTP requests. If there's news, it updates the screen.
 
-It's underrated. For a dashboard that changes hourly, it's often exactly the right call.
+The lab's **Start polling** button does this twice a second, and its counters show the result. The practice server only changes its value every 2 seconds, so of every four requests, about three come back with nothing new. In the task, you'll catch one of those wasted requests yourself:
 
-## Server-Sent Events: the server streams to you
+```text
+{"tick":987,"value":151.88,"changed":false}
+```
 
-The browser opens one long-lasting HTTP request, and the server **keeps sending** along it whenever there's news, instead of answering once and finishing. It only goes one way: server to browser.
+`changed: false`: "nothing since the last time you asked". A complete trip, for no news.
 
-- **Good:** simple, feels instant, reconnects by itself, and works over regular HTTP.
-- **Bad:** one-way only. The browser still uses normal requests to send anything back.
+### What it costs
 
-It suits notifications, news feeds and progress bars. It's also how AI chat tools stream their replies word by word.
+- **Good:** dead simple. It's plain HTTP, so it works everywhere, through any network, with any server, and every developer already understands it.
+- **Bad:** a **delay** of up to one interval: poll every 30 seconds, and news can be up to 30 seconds late. And **waste**: most requests bring nothing.
 
-## WebSockets: an open line
+The waste grows with users. 10 people polling every 30 seconds is one request every 3 seconds: nothing. 100,000 people polling every second is 100,000 requests every second, almost all of them saying "no news". That's when polling stops being the right answer.
 
-A WebSocket starts as an HTTP request, then "upgrades" into a permanent two-way connection that stays open. Either side can send a message at any moment.
+It's underrated, though. For a dashboard that changes hourly, or a screen people glance at, polling every minute is often exactly the right call.
 
-- **Good:** instant, in both directions.
-- **Bad:** the server holds a connection open for **every** user, all the time. That uses resources, and it complicates running several servers and deploying new versions, because every open connection gets cut when a server restarts.
+<details>
+<summary>Quick check: you poll every 5 seconds. Something changes on the server. What's the longest it can take to appear on screen?</summary>
 
-It suits chat, multiplayer games and collaborative editing, where both sides send often. **SignalR** is a Microsoft library for .NET, used by many businesses, that uses WebSockets when it can and falls back to other methods when it can't.
+About 5 seconds, if it changed just after your last request. On average, about half that.
+</details>
+
+## Server-Sent Events: one answer that never ends
+
+### How it works
+
+What if the server just **didn't finish** its answer? With **Server-Sent Events** (**SSE**), the browser makes one ordinary HTTP request, and the server answers with a special `Content-Type`, `text/event-stream`, and then **keeps the response open**. Whenever there's news, it writes another message to that same response. The browser reads each one as it arrives.
+
+### Seeing it
+
+In the task, you'll run a one-line stream server with Node, the way you ran your own server in *What "npm run dev" actually does*:
+
+```javascript
+require("http").createServer((req, res) => {
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  let n = 0;
+  const timer = setInterval(() => res.write("data: update " + (++n) + "\n\n"), 2000);
+  req.on("close", () => clearInterval(timer));
+}).listen(4397, "127.0.0.1", () => console.log("Streaming on http://localhost:4397"))
+```
+
+| Piece | In plain words |
+| --- | --- |
+| `res.writeHead(200, { "Content-Type": "text/event-stream" })` | "Start the answer: 200 OK, and this is an event stream." |
+| `setInterval(() => ..., 2000)` | "Every 2000 milliseconds (2 seconds), do this." |
+| `res.write("data: update " + (++n) + "\n\n")` | "Add one more message to the answer." Each starts with `data:`, and a blank line (`\n\n`) ends it. Note: `write`, not `end`. The answer stays open. |
+| `req.on("close", () => clearInterval(timer))` | "When the browser hangs up, stop the timer." |
+
+This is what curl received from it, from **one** request:
+
+```text
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+Date: Sun, 22 Nov 2026 23:27:06 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+data: update 1
+
+data: update 2
+
+data: update 3
+
+```
+
+The status and headers came once, at the start. Then the messages arrived two seconds apart, on the same response, without curl asking again. (`Transfer-Encoding: chunked` means "the body comes in pieces, and I don't know its total length yet".) In a browser, a few lines of JavaScript (`new EventSource(url)`) receive each message, and **reconnect by themselves** if the connection drops.
+
+### What it costs
+
+- **Good:** feels instant, simple to write, and works over regular HTTP, so it passes through most networks.
+- **Bad:** **one way only**: server to browser. To send something back, the browser still uses normal requests. And the server holds one open response per viewer (more on that cost below).
+
+It suits notifications, news feeds, live scores and progress bars. It's also how AI chat tools stream their replies word by word: one request, and the answer keeps arriving.
 
 <details>
 <summary>Quick check: a page shows a live progress bar for a long upload being processed on the server. Which fits best?</summary>
@@ -254,28 +449,163 @@ It suits chat, multiplayer games and collaborative editing, where both sides sen
 Server-Sent Events: only the server needs to send updates, and it should feel live. (Polling every couple of seconds would also be perfectly acceptable.)
 </details>
 
+## WebSockets: an open line, both ways
+
+### How it works
+
+A **WebSocket** is a permanent two-way connection between a browser and a server. Either side can send a message at any moment, for as long as it stays open.
+
+It starts as an ordinary HTTP request, with special headers asking to **upgrade** the connection to the WebSocket protocol. If the server agrees, it answers with status **`101 Switching Protocols`**, and from then on the connection isn't HTTP any more: the same connection (the TCP connection from lesson 2) stays open, carrying messages both ways.
+
+### Seeing it
+
+In the task, you'll send that upgrade request yourself with curl, to the live lab's WebSocket server:
+
+```text
+PS> curl.exe -s -i -N --max-time 7 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://localhost:4313/
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+
+�+{"kind":"update","tick":988,"value":152.82}�+{"kind":"update","tick":989,"value":152.61}�+{"kind":"update","tick":990,"value":153.99}
+```
+
+| Part | What it means |
+| --- | --- |
+| `Connection: Upgrade` and `Upgrade: websocket` | "Please switch this connection to WebSocket." |
+| `Sec-WebSocket-Version` and `Sec-WebSocket-Key` | Technical details every WebSocket request carries. The key is a random value, here a standard example. |
+| `101 Switching Protocols` | "Agreed. This connection is a WebSocket now." |
+| `Sec-WebSocket-Accept` | The server's proof that it understood the request. |
+| `{"kind":"update",...}` | Messages the server **pushed**, every 2 seconds, without being asked. |
+| `�+` before each | WebSocket's own framing: a tiny label on each message saying what kind it is and how long. curl isn't a WebSocket program, so it prints the label as odd characters. Yours may look different, like `ü+`. A browser reads them properly. |
+
+In a browser, `new WebSocket("ws://localhost:4313")` does all of this, and the lab's **Connect** button uses exactly that. (`ws://` is the scheme for WebSockets, and `wss://` the encrypted one, like `https://`.) The lab's **Send** button then sends a message **up** the same connection, and the server answers on it: both directions, one connection.
+
+### What it costs
+
+- **Good:** instant, in both directions, with very little overhead per message.
+- **Bad:** the server holds a connection open for **every** user, all the time. That's a real cost, explained two sections down.
+
+It suits chat, multiplayer games, collaborative editing (several people typing in one document), and live trading screens: anything where both sides send often and delays matter.
+
+<details>
+<summary>Quick check: what status code says a connection has switched to WebSocket, and what does curl stop doing afterwards?</summary>
+
+`101 Switching Protocols`. After it, curl doesn't send any more requests: the server pushes messages down the open connection by itself.
+</details>
+
+## SignalR
+
+Writing WebSocket code by hand means handling the awkward parts yourself: reconnecting when the Wi-Fi drops, networks or old proxies that block WebSockets, and sending each message to the right users.
+
+**SignalR** is a Microsoft library for live updates in **.NET**, Microsoft's platform for building business software, so you'll meet it at many companies. It does those awkward parts for you. Its main trick: it uses **WebSockets when it can**, and falls back to **Server-Sent Events** or **long polling** (a variation of polling where the server holds each request open until there's news) when it can't. The code is the same either way.
+
+Its JavaScript side looks like this, adapted from Microsoft's documentation (you don't need to write it, only recognize it):
+
+```javascript
+const connection = new signalR.HubConnectionBuilder().withUrl("/chathub").build();
+
+connection.on("ReceiveMessage", (user, message) => {
+  // show the new message on the page
+});
+
+await connection.start();
+```
+
+- `withUrl("/chathub")`: where the server's SignalR endpoint, called a **hub**, lives.
+- `connection.on("ReceiveMessage", ...)`: "when the server sends a ReceiveMessage, run this". The server calls it by name, whenever it likes.
+- `connection.start()`: connect, picking the best method that works.
+
+Microsoft also sells **Azure SignalR Service**, which holds all the open connections for you, so your own servers don't have to. That's the "managed service" in the client case below.
+
+<details>
+<summary>Quick check: a client's IT department blocks WebSockets on their network. Their app uses SignalR. Does it stop working?</summary>
+
+No. SignalR falls back to Server-Sent Events or long polling automatically. It may be slightly less efficient, but it keeps working.
+</details>
+
+## The cost of open connections
+
+Polling's cost is easy to see: wasted requests. SSE's and WebSockets' cost is less obvious, and it's the one that surprises teams.
+
+With an ordinary request, the server's work ends when it answers. With SSE and WebSockets, every viewer holds a connection to the server **the whole time** they have the page open. 20,000 users means 20,000 open connections, every minute of the day. That causes three problems:
+
+1. **Memory.** Each open connection takes some of the server's memory, even when nothing is being sent.
+2. **Several servers.** Big sites run several copies of their server behind something that shares out the visitors. A connection is tied to one copy. If a message needs to reach a user whose connection is on a different copy, the copies have to pass it between them. That needs extra machinery (SignalR calls it a "backplane").
+3. **Deploying.** A new version means restarting the server. Every open connection on it is cut. All those clients notice at once, and all try to reconnect at once, hitting the server with a rush just as it starts up.
+
+None of these are reasons to avoid WebSockets when you need them. They're reasons not to use them when you don't, and to plan for them when you do.
+
+<details>
+<summary>Quick check: why does restarting a server hurt more with WebSockets than with polling?</summary>
+
+With polling, nothing is held open, so a restart just means a few requests fail and the next poll works. With WebSockets, every user's open connection is cut at the same moment, and they all reconnect together.
+</details>
+
 ## How to choose
 
 | Question | Lean toward |
 | --- | --- |
-| Updates are rare, or a short delay is fine | Polling |
+| Updates are rare, or a delay of some seconds is fine | Polling |
 | Only the server sends, and it should feel live | SSE |
-| Both sides send, instantly | WebSockets |
+| Both sides send, instantly | WebSockets, or SignalR in a .NET shop |
+| You don't want to run the open connections yourself | A managed service, like Azure SignalR Service |
 
 ## Turning "real-time" into a number
 
-Clients often say "it has to be real-time". That's a feeling, not a requirement. Turn it into a number: **how many seconds old is too old?** If staff glance at a screen every few minutes and new orders arrive ten times an hour, "updated within 30 seconds" is more than enough, and polling does that easily. Then pick the simplest technology that meets the number.
+Clients often say "it has to be real-time". That's a feeling, not a requirement. To a stock trader, real-time means a thousandth of a second. To a warehouse manager, it may mean "not an hour out of date".
 
-## The design task
+Turn it into a number by asking:
 
-The last task asks you to design a system by placing parts, like a web page, an API server, a WebSocket server and a database, into zones of a diagram. Drawing how the parts of a system connect is called an **architecture diagram**. It's how consultants explain a design to a client before anyone writes code. Read the scenario's requirements carefully: each one rules some parts in or out.
+- **How old can it be before something goes wrong?** "If the number were 30 seconds old, would anyone make a mistake?"
+- **How often does it actually change?** Ten times an hour is very different from ten times a second.
+- **How many people watch it?** Five people, or fifty thousand?
+- **Does anyone need to send things back,** instantly, through the same screen?
+
+Then pick the **simplest** thing that meets the number. If staff glance at a screen every few minutes and orders arrive ten times an hour, "updated within 30 seconds" is more than enough, and polling every 30 seconds does it with no new technology at all. Write the number down: "orders on the wall screen are at most 30 seconds old". That's a requirement you can build and test.
+
+<details>
+<summary>Quick check: a client wants a "real-time" screen of today's sales total, for the managers' weekly meeting. What's your question, and your likely suggestion?</summary>
+
+Ask how fresh it needs to be. For a weekly meeting, a total that's a few minutes old is fine, so polling every few minutes, or even refreshing when the page opens, is plenty.
+</details>
+
+## Architecture diagrams
+
+Before anyone writes code, you need to agree what the parts of a system are, where each one runs, and what talks to what. An **architecture diagram** is a drawing of exactly that: boxes for the parts, arrows for who sends what to whom, and areas (**zones**) for where they run.
+
+Here's the warehouse screen from the client case, as a simple diagram:
+
+```text
+  Warehouse wall screen            Your servers                      Storage
+ ┌──────────────────────┐        ┌───────────────────┐            ┌──────────┐
+ │ Web page             │──GET──▶│ API server        │───query───▶│ Database │
+ │ (polls every 30 s)   │◀─JSON──│ /orders/waiting   │◀───rows────│ (orders) │
+ └──────────────────────┘        └───────────────────┘            └──────────┘
+   anyone can inspect it           only you control it              survives restarts
+```
+
+Reading it: the page, on the screen, asks the API every 30 seconds. The API asks the database, and answers with JSON. The zones matter as much as the boxes:
+
+- **The user's device** (the screen, a phone): anything here can be inspected by whoever holds it. No secrets, no trusted checks (lessons 6 and 7).
+- **Your servers**: only you control these. Keys and checks live here.
+- **Storage**: what must survive a restart, like orders, goes here, not in a server's memory (lesson 6).
+
+The design task asks you to build a diagram like this for a delivery tracker, by placing parts into zones. Read the scenario's requirements carefully: each one rules some parts in or out, and some parts are traps.
+
+<details>
+<summary>Quick check: in a diagram, a "Database password" box is placed in the "Customer's phone" zone. What's wrong?</summary>
+
+Anything on the customer's phone can be inspected, so the password would be public. It belongs on your servers, in an environment variable, and the phone should only ever talk to your API.
+</details>
 
 <Callout title="The takeaway">
 Start with the need, not the technology. The simplest thing that meets the real requirement is usually the best design.
 </Callout>
 
 <ConsultantNote>
-Clients often ask for a technology when what they really want is an outcome. Your job is to find the outcome, then suggest the cheapest thing that delivers it. Talking a client out of unnecessary complexity saves them money for years, and it's one of the most valuable things a consultant can do.
+Clients often ask for a technology when what they really want is an outcome. Your job is to find the outcome, then suggest the cheapest thing that delivers it. Talking a client out of unnecessary complexity saves them money for years, and it's one of the most valuable things a consultant can do. A simple diagram, drawn with them, is often how you get there.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -283,8 +613,14 @@ Clients often ask for a technology when what they really want is an outcome. You
 | Word | Meaning |
 | --- | --- |
 | **Client** | Whatever sends the request, usually a browser |
+| **The client asks first** | In HTTP, a server can only reply. It can't start talking. |
 | **Polling** | Asking "anything new?" on a timer |
-| **Server-Sent Events (SSE)** | One long request the server keeps sending updates along |
-| **WebSocket** | A permanent two-way connection |
-| **SignalR** | A Microsoft .NET library for live updates, built on WebSockets |
-| **Architecture diagram** | A drawing of how a system's parts connect |
+| **Server-Sent Events (SSE)** | One long response the server keeps sending messages along, one way |
+| **`text/event-stream`** | The Content-Type that marks an SSE stream |
+| **WebSocket** | A permanent two-way connection, started by an HTTP upgrade |
+| **`101 Switching Protocols`** | The status that says a connection is now a WebSocket |
+| **SignalR** | A Microsoft .NET library for live updates. Uses WebSockets, and falls back when it can't. |
+| **Long polling** | Polling where the server holds each request open until there's news |
+| **Open connections cost** | Memory, sharing messages between servers, and reconnect rushes on every deploy |
+| **"Real-time" as a number** | How many seconds old is too old. Then pick the simplest thing that meets it. |
+| **Architecture diagram** | A drawing of a system's parts, how they connect, and which zone each runs in |

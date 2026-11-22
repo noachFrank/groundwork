@@ -3,7 +3,7 @@ id: tcp-and-udp
 title: "TCP and UDP: how data actually travels"
 order: 2
 topic: networks-and-the-web
-minutes: 55
+minutes: 85
 summary: How TCP turns a messy network into a reliable connection, why UDP skips all that, and why distance (latency) often matters more than speed (bandwidth).
 connectivity: offline
 prerequisites:
@@ -11,14 +11,14 @@ prerequisites:
     need: essential
     why: Introduces packets, TCP and UDP, which this lesson takes apart.
   - id: your-network
-    need: helpful
-    why: ping's round-trip times come back here.
+    need: essential
+    why: ping's round-trip times and the refused and timed-out failures come back here.
   - id: small-scripts
     need: essential
     why: The Python task uses sorted() and the in operator.
-revision: 1
+revision: 2
 teaches: [tcp-handshake, sequence-number, retransmission, packet-loss, round-trip, latency, bandwidth, udp-uses]
-uses: [packet, tcp, udp, port, ip-address, connection-refused, https, tls, ping, http, dns, function, return-statement, dictionary, dict-change, dict-key-access, for-loop, range-fn, list, append, in-operator, sorted-fn, if-statement, build-list-pattern, running-total]
+uses: [packet, tcp, udp, port, ip-address, connection-refused, connection-timeout, https, tls, ping, http, dns, nslookup, curl, curl-output-file, localhost, ip-127, terminal, powershell, redirect, practice-folder, function, return-statement, dictionary, dict-change, dict-key-access, for-loop, range-fn, list, append, in-operator, sorted-fn, if-statement, build-list-pattern, running-total]
 predict:
   id: p1
   type: mcq
@@ -115,6 +115,35 @@ tasks:
 
       def missing(packets, total):
           return []
+  - id: measure-trips
+    type: terminal
+    title: Time a handshake, and watch UDP ask again
+    instructions: |
+      You'll use: `ping` (from *Just enough IT: your own network*), curl with `-s` and `-o` (from *The trip a web request takes*), and the `-w` option explained in this lesson's "Measuring a round trip" section.
+
+      Groundwork must be running, because the curl steps talk to its practice API. None of the checked steps need the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir tcp-lesson; cd tcp-lesson
+      - text: "Send five pings to your own computer and save the result. Read the statistics at the bottom: `Lost = 0 (0% loss)`, and round trips under a millisecond, because the packets never leave your computer."
+        command: ping -n 5 127.0.0.1 > ping-stats.txt; Get-Content ping-stats.txt
+      - text: "Time a request. **connect** is when the TCP handshake finished, **first byte** is when the first piece of the answer arrived, and **total** is when it was all done. All in seconds. On your own computer, the handshake takes well under a thousandth of a second."
+        command: 'curl.exe -s -o NUL -w "connect: %{time_connect}s  first byte: %{time_starttransfer}s  total: %{time_total}s" http://127.0.0.1:4314/hello > timing.txt; Get-Content timing.txt'
+      - text: "Now ask an address that makes the server wait 2 seconds before answering. Compare: **connect** is just as fast, but **first byte** is over 2 seconds. The network was quick. The time was spent waiting for the server. That's not latency."
+        command: 'curl.exe -s -o NUL -w "connect: %{time_connect}s  first byte: %{time_starttransfer}s  total: %{time_total}s" "http://127.0.0.1:4314/slow?seconds=2" > timing-slow.txt; Get-Content timing-slow.txt'
+      - text: "Watch UDP's way of coping with loss. This asks a DNS question of an address where no DNS server exists. DNS uses UDP, so there's no handshake and no connection: nslookup just sends the question, waits 1 second (`-timeout=1`), and asks again. Count the `DNS request timed out` lines. It takes about 10 seconds. There's nothing to check for this step."
+        command: nslookup -timeout=1 -retry=2 example.com 10.255.255.1
+      - text: "Optional, only if you're online: run `ping -n 10 1.1.1.1`, then ping a server on another continent, like `ping -n 10 www.gov.za` (South Africa). Compare the Average lines, and look for any lost packets. There's nothing to check for this step."
+    checks:
+      - path: tcp-lesson/ping-stats.txt
+        contains: Lost = 0
+        hint: Run `ping -n 5 127.0.0.1 > ping-stats.txt` inside the tcp-lesson folder.
+      - path: tcp-lesson/timing.txt
+        contains: "connect:"
+        hint: Is Groundwork running? Then copy the whole curl step for /hello, including the text in quotes after -w.
+      - path: tcp-lesson/timing-slow.txt
+        contains: "first byte: 2."
+        hint: Run the curl step for /slow?seconds=2, with the address in double quotes. first byte should be just over 2 seconds.
   - id: tcp-or-udp
     type: case
     title: TCP or UDP?
@@ -183,6 +212,56 @@ recall:
     type: self
     prompt: Explain the difference between latency and bandwidth with an everyday comparison.
     modelAnswer: Think of a motorway. Bandwidth is how many lanes it has, so how much can travel at once. Latency is how long the drive is, so how long anything takes to get there. A wider road doesn't make the trip shorter. Loading a web page needs many small back-and-forth trips, so latency often matters more than bandwidth.
+  - id: r5
+    type: mcq
+    prompt: Packets 1 to 5 of a download arrive, except packet 3. What does the program that's downloading see?
+    options:
+      - Packets 1, 2, 4 and 5, with a gap where 3 should be
+      - Packets 1 and 2 straight away, then a pause, then 3, 4 and 5 together once 3 has been sent again
+      - An error, and the download starts over
+      - Packets in the order they arrived, 1, 2, 4, 5, 3
+    answer: 1
+    why: TCP hands data to the program only in order and without gaps. Packets 4 and 5 wait inside TCP until the resent packet 3 arrives. Loss becomes a delay, never a hole.
+  - id: r6
+    type: mcq
+    prompt: Why does every TCP packet carry a sequence number?
+    options:
+      - So the receiver can put packets back in order, spot repeats, and say exactly what's missing
+      - To encrypt it
+      - So routers know which way to send it
+      - To count how many users are online
+    answer: 0
+    why: Packets can arrive out of order, twice, or not at all. The numbers let the receiver rebuild the exact stream and tell the sender how far it has got.
+  - id: r7
+    type: mcq
+    prompt: "A curl timing says `connect: 0.150s  first byte: 0.310s`. Roughly how long is one round trip to that server?"
+    options:
+      - About 150 milliseconds, because connecting is the handshake, which takes one round trip
+      - About 310 milliseconds
+      - About 460 milliseconds
+      - It can't be told from this
+    answer: 0
+    why: The handshake costs one round trip, so the connect time is a good measure of it. The extra time to the first byte is the request's own round trip plus the server's thinking time.
+  - id: r8
+    type: mcq
+    prompt: Your internet plan is 80 Mbps. Roughly how long does a 100 MB file take to download, at best?
+    options:
+      - About 1 second
+      - About 10 seconds, because 100 megabytes is 800 megabits, and 800 ÷ 80 = 10
+      - About 100 seconds
+      - About 0.1 seconds
+    answer: 1
+    why: Internet speeds are in megabits per second, file sizes in megabytes, and one byte is 8 bits. That factor of 8 surprises a lot of people.
+  - id: r9
+    type: mcq
+    prompt: A DNS question goes out over UDP and no answer comes back. What happens?
+    options:
+      - UDP notices and resends it automatically
+      - Nothing in UDP notices. The program asking (like nslookup) waits a moment and simply asks again
+      - The connection is closed with an error
+      - The question is answered from the router
+    answer: 1
+    why: UDP has no confirmations and no resending. Programs that use it add only the reliability they need. For DNS, that's "no answer in a couple of seconds? Ask again".
 cards:
   - id: handshake
     front: What are the three steps of the TCP handshake?
@@ -196,6 +275,18 @@ cards:
   - id: udp
     front: When is UDP the better choice?
     back: When late data is useless and speed matters most, like calls, games and live video. Also DNS, where one small question and answer fits in a single packet.
+  - id: loss
+    front: What does packet loss look like to a TCP program, and to a UDP one?
+    back: "TCP: a delay. Everything after the lost packet waits for the resend, but nothing is missing. UDP: a gap. The packet is simply gone, like a glitch in a call."
+  - id: seq
+    front: What is a sequence number?
+    back: A packet's position in the stream, like a page number. The receiver uses it to reorder packets, drop repeats, and confirm "everything up to here arrived".
+  - id: round-trip
+    front: What's a round trip, and how do you measure one?
+    back: "A message there and the answer back. ping's time= is one. curl's `%{time_connect}` shows the TCP handshake, which is also one round trip."
+  - id: bits-bytes
+    front: Mbps vs. MB?
+    back: "Internet speeds are megabits per second (Mbps). File sizes are megabytes (MB). One byte is 8 bits, so divide the speed by 8: 80 Mbps moves at most about 10 MB a second."
 testOut:
   - id: t1
     type: mcq
@@ -212,10 +303,14 @@ testOut:
 docs:
   - title: "MDN: TCP"
     url: https://developer.mozilla.org/en-US/docs/Glossary/TCP
+  - title: "MDN: TCP handshake"
+    url: https://developer.mozilla.org/en-US/docs/Glossary/TCP_handshake
   - title: "MDN: UDP"
     url: https://developer.mozilla.org/en-US/docs/Glossary/UDP
   - title: "MDN: Latency"
     url: https://developer.mozilla.org/en-US/docs/Glossary/Latency
+  - title: "Everything curl: the -w option"
+    url: https://everything.curl.dev/usingcurl/verbose/writeout.html
 videos: []
 ---
 
@@ -223,60 +318,236 @@ videos: []
 
 In *Addresses and ports* you met **TCP** (reliable, like a phone call) and **UDP** (fast, no guarantees, like postcards). This lesson opens them up:
 
+- What goes wrong on a real network: **packet loss**, and packets arriving out of order.
+- The **round trip**, the unit every network delay is counted in.
 - How TCP sets up a connection: the **three-way handshake**.
 - How it makes delivery reliable with **sequence numbers** and **retransmission**.
 - Why UDP throws all of that away on purpose, and which apps want that.
 - **Latency** and **bandwidth**: why a "faster internet" sometimes doesn't make a website any faster.
 
+You'll time a real handshake on your own computer, and watch a UDP program cope with silence.
+
 ## The network is messy
 
-Data travels in **packets**: small chunks, each with the destination address on it. Each one is passed from router to router, and the network makes no promises:
+Data travels in **packets**: small chunks, each with the destination address on it. Each one is passed from router to router, the way `tracert` showed you in the last lesson. And the network makes no promises:
 
 - Packets can take **different routes** and arrive **out of order**.
-- Some get **lost**, for example when a router is too busy or Wi-Fi drops for a moment. This is called **packet loss**.
+- Some never arrive at all.
 - Occasionally one arrives **twice**.
 
 That's fine for some things and disastrous for others. A web page, a photo or a bank payment must arrive complete and in order. TCP's whole job is to build that guarantee on top of a network that doesn't offer it.
 
+## Packet loss
+
+### What it is
+
+**Packet loss** means packets that were sent but never arrived. Nobody tells you a packet was lost. It just never turns up.
+
+### Why it happens
+
+- **A busy router.** Every router has a small waiting area for packets. When more arrive than it can pass on, the waiting area fills up, and new arrivals are simply thrown away.
+- **Wi-Fi.** In the last lesson you saw that radio is shared and easily disturbed. A packet garbled by interference is thrown away by whoever receives it.
+- **A long, busy path.** The more routers and the more distance, the more chances for something to go wrong.
+
+### What it looks like
+
+`ping` counts it for you. Here's a real ping from a laptop in the USA to a government server in South Africa:
+
+```text
+> ping -n 4 www.gov.za
+
+Pinging www.gov.za [198.54.8.55] with 32 bytes of data:
+Request timed out.
+Reply from 198.54.8.55: bytes=32 time=251ms TTL=48
+Reply from 198.54.8.55: bytes=32 time=240ms TTL=48
+Reply from 198.54.8.55: bytes=32 time=251ms TTL=48
+
+Ping statistics for 198.54.8.55:
+    Packets: Sent = 4, Received = 3, Lost = 1 (25% loss),
+```
+
+One of the four never came back: **25% loss**. (With only four pings, one unlucky loss looks dramatic. Over a longer test, a healthy connection loses well under 1%.)
+
+What packet loss **does** to you depends on what's carrying your data. TCP turns it into a **delay**. UDP turns it into a **gap**. The rest of this lesson explains both.
+
+<details>
+<summary>Quick check: a ping test shows `Lost = 0 (0% loss)` to your router, but `Lost = 6 (30% loss)` to a server on the internet. Where is the loss happening?</summary>
+
+Somewhere beyond your router: the provider, or further along the path. Your local network got every packet through. That's the troubleshooting ladder from the last lesson, applied to loss.
+</details>
+
+## Round trips
+
+### The unit of waiting
+
+A **round trip** is one message going across the network and an answer coming back. You've already measured some: every `time=` in ping's output is one round trip.
+
+Round trips matter because almost everything on the network is a conversation. Your computer can't do the next step until it hears back from the other side. So the number of round trips, multiplied by how long each one takes, is the minimum time anything can take. Keep that sentence in mind: the rest of this lesson, and the next few lessons, are about reducing one or the other.
+
+### Measuring a round trip
+
+curl can tell you exactly where the time went. `-w` (short for "write out") prints details about a request once it's finished:
+
+```powershell
+curl.exe -s -o NUL -w "connect: %{time_connect}s  first byte: %{time_starttransfer}s  total: %{time_total}s" http://127.0.0.1:4314/hello
+```
+
+| Part | Meaning |
+| --- | --- |
+| `-s` | Silent: no progress meter |
+| `-o NUL` | Throw the body away. `NUL` is Windows' "nowhere" |
+| `-w "…"` | When finished, print this text, filling in each `%{...}` with a measurement |
+| `%{time_connect}` | Seconds until the TCP connection was set up (the handshake, coming next) |
+| `%{time_starttransfer}` | Seconds until the first piece of the answer arrived |
+| `%{time_total}` | Seconds until everything was done |
+
+The address uses `127.0.0.1` rather than `localhost` on purpose. With `localhost`, curl first tries the IPv6 address for this computer, finds nothing listening there, and only then tries `127.0.0.1`, as you saw in *Addresses and ports*. That detour would be counted in the connect time.
+
+Real output, on one computer:
+
+```text
+connect: 0.000581s  first byte: 0.001230s  total: 0.001284s
+```
+
+Half a thousandth of a second to connect, because the packets never left the computer. And here's the same kind of request to `http://example.com/`, over a real home connection:
+
+```text
+connect: 0.014033s  first byte: 0.142925s  total: 0.142997s
+```
+
+14 milliseconds to connect. That's about one round trip to that server, which matches what `ping` shows for servers that close. You'll see why connecting costs exactly one round trip in a moment.
+
+### Server time isn't network time
+
+The practice API has an address, `/slow?seconds=2`, that waits 2 seconds before answering. Real output:
+
+```text
+connect: 0.000635s  first byte: 2.002171s  total: 2.002199s
+```
+
+The connection was just as fast as before. The extra 2 seconds were spent **waiting for the server to work**, not travelling. When someone says "the network is slow", this measurement tells you whether that's true. You'll see both in the task.
+
+<details>
+<summary>Quick check: a request shows `connect: 0.010s first byte: 3.200s`. Is the network slow?</summary>
+
+No. Connecting took 10 milliseconds, so round trips are quick. The 3 seconds before the first byte were the server working on the answer. Look at the server, not the network.
+</details>
+
 ## Step 1: the handshake
 
-Before any real data moves, TCP sets up a **connection**. Step through it:
+### The problem it solves
+
+Before two computers can have a reliable conversation, they each need to know the other is there, is willing, and is ready. They also need to agree on how they'll number their packets (sequence numbers, coming next), so each side can keep track of what arrived. That setup is what TCP calls a **connection**.
+
+### Step by step
+
+Step through it:
 
 <Viz name="tcp-handshake" />
 
 1. The client sends **SYN** ("synchronize"): "Can we talk? I'll number my packets starting from 100."
 2. The server answers **SYN-ACK**: "Yes. I got your 100, and I'll number mine from 300."
-3. The client sends **ACK** ("acknowledge"): "Agreed."
+3. The client sends **ACK** ("acknowledge"): "Agreed." It can send its request straight after this.
 
-This is the **three-way handshake**. It costs one full **round trip**: there and back again. Now you know what **connection refused** looks like from the inside: the computer answered the SYN with "nothing is listening on that port".
+This is the **three-way handshake**. It costs one full **round trip** before any real data moves: the SYN goes there, the SYN-ACK comes back. That's what curl's `connect:` time measured above.
+
+### Real numbers
+
+On your own computer, a round trip takes almost no time, so the handshake took 0.0006 seconds. To example.com it took 0.014 seconds. To a server 250ms away, like the one in South Africa, it would take 0.25 seconds, and that's before the request has even been sent.
 
 With HTTPS, the encryption handshake you saw in the HTTPS lesson comes **after** this one, so a secure connection costs at least two round trips before the first byte of your page is even requested.
 
-<details>
-<summary>Quick check: what are the three messages of the TCP handshake?</summary>
+### How the failures look
 
-SYN, SYN-ACK, ACK.
+Now you can see the two failures from *Addresses and ports* from the inside:
+
+- **Connection refused**: the SYN reached the computer, and its answer wasn't a SYN-ACK but a "nothing is listening on that port" reply. Clear, and quick.
+- **Connection timed out**: the SYN got no answer at all. TCP sends the SYN again a few times, waiting longer each time, then gives up. That's why a timeout takes many seconds.
+
+<details>
+<summary>Quick check: what are the three messages of the TCP handshake, and how many round trips do they cost?</summary>
+
+SYN, SYN-ACK, ACK. One round trip: the client can send its request straight after its ACK.
 </details>
 
-## Step 2: numbering and resending
+## Step 2: sequence numbers
 
-Every packet TCP sends has a **sequence number**, like page numbers on a long letter. The receiver:
+### The problem
 
-- puts packets back in order using the numbers,
-- throws away any repeats,
-- regularly confirms ("ACKs") how far it has received **everything** without a gap.
+The sender cuts the data into packets and sends them off. They can arrive in any order, some twice, some never. How can the receiver rebuild the exact original?
 
-If a packet goes missing, the receiver keeps confirming only up to the gap. The sender notices that packet was never confirmed and sends it again. That's **retransmission**. The program at the other end never sees any of this: it just receives the data, complete and in order.
+### The idea
 
-The cost: while TCP waits for the missing packet, everything after it waits too, even if it already arrived. Packet loss doesn't cause a gap. It causes a **delay**. That's why a bad connection makes web pages hang rather than appear with holes.
+Every packet TCP sends carries a **sequence number**, like page numbers on a long letter sent one page per envelope. The numbers start from the value agreed in the handshake. (Strictly, TCP counts bytes rather than packets, but thinking "packet number" is exactly right for understanding it.)
+
+With the numbers, the receiver can:
+
+- **put packets back in order**: page 4 arrived before page 3? Hold it until 3 turns up.
+- **throw away repeats**: a second page 2? Already have it.
+- **say exactly how far it has got**: "I have everything up to page 5."
+
+That last one is the key to the next step. Regularly, the receiver sends back an **ACK** saying how far it has received **everything without a gap**.
+
+Here's one stream, in the order things arrive:
+
+| Arrives | Receiver holds | Receiver ACKs |
+| --- | --- | --- |
+| 0 | 0 | "everything up to 0" |
+| 2 | 0, 2 | "everything up to 0" (1 is missing) |
+| 1 | 0, 1, 2 | "everything up to 2" |
+| 2 (again) | 0, 1, 2 | "everything up to 2" (repeat thrown away) |
+| 3 | 0, 1, 2, 3 | "everything up to 3" |
 
 In the Python task you'll write the receiver's side of this: put packets back in order, ignore repeats, and work out which sequence numbers are missing.
 
+<details>
+<summary>Quick check: packets 0, 1, 3 and 4 have arrived. What does the receiver confirm?</summary>
+
+"Everything up to 1". It can't confirm 3 and 4 as part of an unbroken stream until 2 arrives, so it keeps confirming only up to the gap.
+</details>
+
+## Step 3: retransmission
+
+### The problem
+
+A packet was lost. Nobody announces that. How does the sender find out, and what does it do?
+
+### How TCP handles it
+
+The sender keeps a copy of every packet until the receiver confirms it. Then:
+
+1. The sender sends packets 0 to 5.
+2. Packet 2 is lost on the way.
+3. The receiver gets 0, 1, 3, 4, 5. It keeps saying "everything up to 1".
+4. The sender notices: packet 2 has never been confirmed, and the receiver keeps repeating "up to 1". Either signal, or a timer running out, means packet 2 is lost.
+5. The sender sends packet 2 **again**. That's **retransmission**.
+6. Packet 2 arrives. The receiver now has 0 to 5 without a gap, and confirms "everything up to 5".
+
+The program at the other end never sees any of this. It just receives the data, complete and in order.
+
+### The cost: loss becomes delay
+
+While TCP waits for the missing packet, **everything after it waits too**, even though 3, 4 and 5 already arrived. The program receives 0 and 1, then nothing, then 2, 3, 4 and 5 all at once.
+
+So with TCP, packet loss doesn't cause a gap. It causes a **delay**: at least one more round trip for the resend. That's why a bad connection makes web pages hang and then appear, rather than appear with holes.
+
+<details>
+<summary>Quick check: why does a lost packet slow down data that arrived perfectly well?</summary>
+
+Because TCP only hands data to the program in order. Packets after the gap wait inside TCP until the resent packet fills it.
+</details>
+
 ## UDP: no handshake, no promises
 
-**UDP** skips all of it. No handshake, no sequence numbers, no confirmations, no resending. A program hands UDP a packet and it's sent. If it's lost, it's lost.
+### What it does instead
 
-Why would anyone want that? Because sometimes **late data is worthless**:
+**UDP** skips all of it. No handshake, no sequence numbers, no confirmations, no resending. A program hands UDP a packet and it's sent. If it's lost, it's lost, and nobody is told.
+
+In *Addresses and ports* you saw a sign of this: Windows lists UDP ports with no State column. There's no connection, so there's nothing to be "Established" or "Listening for".
+
+### Why would anyone want that?
+
+Because sometimes **late data is worthless**, and waiting for it does more harm than losing it:
 
 | App | Why UDP fits |
 | --- | --- |
@@ -285,7 +556,32 @@ Why would anyone want that? Because sometimes **late data is worthless**:
 | Live video streams | Keep playing, even if a few packets drop. |
 | DNS lookups | One small question and one small answer each fit in a single packet. If no answer comes, just ask again. |
 
-Apps built on UDP add only the parts of reliability they need. And the newest version of HTTP, HTTP/3, runs on top of UDP with its own smarter version of TCP's guarantees. You'll see why in *Faster HTTP*.
+### Apps add only what they need
+
+UDP doesn't mean "no reliability ever". It means the **program** decides how much it needs. DNS needs very little: if no answer comes within a couple of seconds, ask again. Here's real output from asking an address where no DNS server exists (trimmed):
+
+```text
+> nslookup -timeout=1 -retry=2 example.com 10.255.255.1
+*** Request to UnKnown timed-out
+DNS request timed out.
+    timeout was 1 seconds.
+DNS request timed out.
+    timeout was 1 seconds.
+Server:  UnKnown
+Address:  10.255.255.1
+...
+```
+
+| Part | Meaning |
+| --- | --- |
+| `-timeout=1` | Wait 1 second for an answer before asking again |
+| `-retry=2` | How many extra tries to make for each question |
+| `example.com` | The name to look up |
+| `10.255.255.1` | Which DNS server to ask. Nothing is there, so nothing answers |
+
+Each `DNS request timed out` is nslookup sending its question again, by itself, because UDP never will. "UnKnown" is nslookup's way of saying it couldn't even find out the server's name, which is one more question it asks first. You'll run this in the task.
+
+And the newest version of HTTP, HTTP/3, runs on top of UDP with its own smarter version of TCP's guarantees. You'll see why in *Faster HTTP*.
 
 <details>
 <summary>Quick check: why would a video call choose UDP even though it loses packets?</summary>
@@ -293,16 +589,19 @@ Apps built on UDP add only the parts of reliability they need. And the newest ve
 Because a late packet is useless: that moment of the call has passed. Waiting for a resend would freeze the call, while skipping it causes only a tiny glitch.
 </details>
 
-## Latency and bandwidth
+## Latency
 
-Two numbers describe a connection, and people mix them up constantly:
+### What it is
 
-- **Bandwidth** is how much data can travel **at once**, in megabits per second (Mbps). It's what internet providers advertise.
-- **Latency** is how long one trip **takes**, in milliseconds (ms). The `time=` in ping's output is a round trip.
+**Latency** is how long one trip **takes**, in milliseconds (ms). The `time=` in ping's output is a round trip's latency. Here are real pings from one home laptop in the USA:
 
-A motorway makes it clear. Bandwidth is the **number of lanes**. Latency is the **length of the drive**. Adding lanes lets more cars travel at once, but each car's trip takes just as long.
+| To | Real round trip |
+| --- | --- |
+| Its own router | 1–2 ms |
+| Cloudflare's 1.1.1.1, a server in the same region | 14–27 ms |
+| A government server in South Africa | 240–251 ms |
 
-Typical round-trip times:
+Typical ranges:
 
 | From your laptop to… | Round trip |
 | --- | --- |
@@ -311,27 +610,75 @@ Typical round-trip times:
 | A server across your country | 30–80 ms |
 | A server on another continent | 100–300 ms |
 
-Light in fiber is fast, but not infinitely fast. Crossing an ocean and back takes a noticeable fraction of a second, and no amount of money changes physics.
+### What sets it
 
-### Why latency usually wins
+Mostly **distance**. Signals in fiber-optic cable travel at about two-thirds of the speed of light, roughly 200 kilometers every millisecond. That sounds fast, but crossing an ocean and back is tens of thousands of kilometers, and every router along the way adds a little. No amount of money changes physics.
 
-Loading a web page isn't one big download. It's lots of small back-and-forth trips: DNS, the TCP handshake, the TLS handshake, the page, then the images, styles and scripts it asks for. Each one waits for a round trip.
+Busy routers and Wi-Fi add more on top, which is why latency jumps about.
 
-If a server is 150ms away and a page needs 8 round trips one after another, that's 1.2 seconds of pure waiting, however much bandwidth you have. This is why the big tricks for fast websites are about **fewer round trips** and **shorter distances**: reusing connections (*Faster HTTP*) and keeping copies of files near users (*CDNs*).
+<details>
+<summary>Quick check: a client moves their server from London to a much more powerful machine in Sydney. Their customers are in the UK. Do their round trips get faster?</summary>
+
+No, much slower. Every round trip now crosses the world, about 250ms or more. A more powerful machine works faster, but it can't make the trip shorter.
+</details>
+
+## Bandwidth
+
+### What it is
+
+**Bandwidth** is how much data can travel **at once**, in megabits per second (Mbps). It's the number internet providers advertise: "500 Mbps fiber".
+
+A motorway makes the two ideas clear. Bandwidth is the **number of lanes**. Latency is the **length of the drive**. Adding lanes lets more cars travel at once, but each car's trip takes just as long.
+
+### Bits and bytes
+
+One trap catches almost everyone. Speeds are measured in **megabits** (Mb, small b). File sizes are measured in **megabytes** (MB, big B). One byte is 8 bits. So:
+
+- An 80 Mbps connection moves at most 80 ÷ 8 = **10 megabytes** a second.
+- A 100 MB file takes at least 100 ÷ 10 = **10 seconds**, not 1.
+
+### When it matters
+
+Bandwidth decides how long **big** things take: downloading a large file, streaming video in high quality, uploading a backup, several people on video calls at once. When the line is full, everything shares it and slows down.
+
+For loading an ordinary web page, it usually matters much less than you'd think, for the reason in the next section.
+
+<details>
+<summary>Quick check: a 50 MB video takes 40 seconds to download. Roughly what bandwidth is that connection really giving you?</summary>
+
+50 MB is 400 megabits. 400 ÷ 40 = 10 Mbps. If the plan says 100 Mbps, something is sharing the line or slowing it down, like weak Wi-Fi.
+</details>
+
+## Why latency usually wins
+
+Loading a web page isn't one big download. It's lots of small back-and-forth trips, each waiting for the one before:
+
+1. DNS: ask for the address, wait for the answer. One round trip, unless it's saved.
+2. TCP handshake. One round trip.
+3. TLS handshake for HTTPS. At least one more.
+4. Ask for the page, wait for it. One round trip.
+5. The page names its images, styles and scripts. Ask for those. More round trips.
+
+If a server is 150ms away and a page needs 8 round trips one after another, that's 1.2 seconds of pure waiting, however much bandwidth you have. The page itself might be only a few hundred kilobytes, which even a modest connection moves in a fraction of a second.
+
+This is why the big tricks for fast websites are about **fewer round trips** and **shorter distances**: reusing connections (*Faster HTTP*) and keeping copies of files near users (*CDNs*).
 
 <ConsultantNote>
-"Our site is slow, should we upgrade our hosting?" is a common client question, and the answer is often no. If their users are in Australia and the server is in Virginia, every round trip costs 200ms or more, and a bigger server doesn't change that. Knowing the difference between latency and bandwidth lets you recommend the fix that actually works, and stops a client from paying for one that doesn't.
+"Our site is slow, should we upgrade our hosting?" is a common client question, and the answer is often no. If their users are in Australia and the server is in Virginia, every round trip costs 200ms or more, and a bigger server doesn't change that. The curl timing from this lesson tells you quickly: a small connect time and a big first-byte time means the server is slow, while a big connect time means distance. Knowing the difference lets you recommend the fix that actually works, and stops a client from paying for one that doesn't.
 </ConsultantNote>
 
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
+| **Packet loss** | Packets that never arrive. TCP turns it into delay, and UDP skips it |
+| **Round trip** | A message there and the answer back again |
+| **curl -w** | Prints measurements after a request, like `%{time_connect}` |
 | **Three-way handshake** | SYN, SYN-ACK, ACK: how TCP sets up a connection, costing one round trip |
 | **Sequence number** | A packet's position in the stream, so the receiver can reorder them |
+| **ACK** | The receiver confirming how far it has received everything without a gap |
 | **Retransmission** | Sending a packet again because it was never confirmed |
-| **Packet loss** | Packets that never arrive. TCP turns it into delay, and UDP skips it |
-| **Round trip** | There and back again across the network |
-| **Latency** | How long one trip takes, in milliseconds |
-| **Bandwidth** | How much data can travel at once, in Mbps |
 | **When to use UDP** | When late data is worthless: calls, games, live video, DNS |
+| **Latency** | How long one trip takes, in milliseconds. Mostly set by distance |
+| **Bandwidth** | How much data can travel at once, in Mbps |
+| **Mbps vs. MB** | Megabits per second vs. megabytes. Divide by 8 to compare |

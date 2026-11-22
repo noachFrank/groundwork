@@ -3,8 +3,8 @@ id: the-trip
 title: The trip a web request takes
 order: 1
 topic: networks-and-the-web
-minutes: 45
-summary: What happens between pressing Enter and seeing a page, and your first real request from a real terminal.
+minutes: 75
+summary: What happens between pressing Enter and seeing a page, the name of each stage, the error each stage gives when it breaks, and your first real requests from a real terminal.
 connectivity: offline
 prerequisites:
   - id: npm-run-dev
@@ -12,13 +12,16 @@ prerequisites:
     why: Introduces curl, servers on localhost, and requests and responses.
   - id: processes-and-ports
     need: essential
-    why: Explains ports and localhost, which every request in this module uses.
+    why: Explains ports, localhost and 127.0.0.1, which every request in this module uses.
   - id: kinds-of-programs
     need: helpful
     why: Introduces .bat files, which the task makes one of.
-revision: 2
-teaches: [request-trip, ip-address-intro, dns-intro, http-intro, https-intro, five-stages, curl-output-file, network-tab]
-uses: [request-response, browser, server-program, server-computer, localhost, port, curl, terminal, powershell, command, practice-folder, batch-file, redirect, frontend, backend]
+  - id: javascript-in-node
+    need: helpful
+    why: Opens the browser's developer tools with F12, which this lesson uses again.
+revision: 3
+teaches: [request-trip, curl-verbose, ip-address-intro, dns-intro, http-intro, https-intro, five-stages, curl-output-file, network-tab]
+uses: [request-response, browser, server-program, server-computer, localhost, ip-127, port, listen-address, curl, terminal, powershell, command, practice-folder, batch-file, redirect, frontend, backend, devtools-console]
 predict:
   id: p1
   type: mcq
@@ -33,22 +36,39 @@ predict:
 tasks:
   - id: first-request
     type: terminal
-    title: Send a request from a real terminal
+    title: Send requests from a real terminal, and break each stage on purpose
     instructions: |
       You'll use: curl (from *What "npm run dev" actually does*) and a batch file (from *Code, languages*). Groundwork's practice API is listening on port 4314 on your computer.
+
+      You'll send a request that works, then make it fail at stage 1 and at stage 2 on purpose, so you've seen each error once. Then you'll look at a whole HTTP response, save responses to files, and watch a request in the browser's Network tab.
 
       Do these in order. Use the Copy button, then right-click inside the PowerShell window to paste, and press Enter.
     steps:
       - text: Press the **Windows key**, type `powershell`, and press Enter. A window opens with a blinking cursor. That's your terminal.
       - text: Move into your practice folder. (`cd` means "change directory", and directory is another word for folder.)
         command: cd $HOME\Groundwork-Practice
-      - text: Send a real web request to the lab server on your computer. Its reply prints right in the terminal. That's the same kind of request your browser makes.
+      - text: Send a real web request to the lab server on your computer. Its reply, `Hello from the Groundwork lab server!`, prints right in the terminal. That's the same kind of request your browser makes.
         command: curl.exe http://localhost:4314/hello
-      - text: Same request, but save the response to a file with `-o`, for "output".
+      - text: "Stage 1, finding the address. Ask Windows what address the name `localhost` stands for. You'll see two rows: `127.0.0.1` (the classic kind of address) and `::1` (the newer kind). Both mean \"this computer\"."
+        command: Resolve-DnsName localhost
+      - text: Now skip the name and use the number directly. Same reply, because it's the same server. The name was only ever a label for this number.
+        command: curl.exe http://127.0.0.1:4314/hello
+      - text: "Break stage 1. `shop.example` is a name that doesn't exist anywhere, so there's no address to find. You'll see `curl: (6) Could not resolve host: shop.example`. Nothing was sent at all."
+        command: curl.exe http://shop.example:4314/hello
+      - text: "Break stage 2. The address is fine (`localhost`), but nothing is listening on port 4390. You'll see `curl: (7) Failed to connect to localhost:4390 ... Could not connect to server`."
+        command: curl.exe http://localhost:4390/hello
+      - text: "Stages 3 to 5 working. `-i` tells curl to also show the start of the response, not just the content. Find the first line, `HTTP/1.1 200 OK`, then some extra lines, a blank line, and the Hello message."
+        command: curl.exe -i http://localhost:4314/hello
+      - text: "Ask for a path the server doesn't have. The trip works perfectly, and the server answers `HTTP/1.1 404 Not Found`: \"I got your request, but there's nothing here\"."
+        command: curl.exe -i http://localhost:4314/nope
+      - text: "Save the response to a file with `-o`, for \"output\". This time the Hello message isn't printed. Instead curl shows a small progress table, and the message goes into `hello.txt`."
         command: curl.exe -o hello.txt http://localhost:4314/hello
+      - text: "Save the whole response, start and all, quietly. `-s` (silent) hides the progress table, so nothing prints at all. Then read the file."
+        command: curl.exe -s -i -o hello-full.txt http://localhost:4314/hello; Get-Content hello-full.txt
+      - text: "Now watch a request in the browser. Open **http://localhost:4314/hello** in a new browser tab. Press **F12** (if Edge asks whether you meant to open DevTools, click **Open DevTools**), click the **Network** tab, then press **F5** to reload. You'll see a row called `hello` with status `200`. You may also see `favicon.ico` with `404`: the browser asking for a little tab icon this server doesn't have. Close DevTools with F12 when you're done."
       - text: Now make a tiny program. This creates a `.bat` file, which is simply a text file of commands Windows can run. It's the same kind of file as `start.bat`, which starts this app.
         command: Set-Content fetch.bat "curl.exe -s -o from-bat.txt http://localhost:4314/hello"
-      - text: Run your program. (`.\` means "in this folder".)
+      - text: Run your program. (`.\` means "in this folder".) Windows shows the command from inside the file before running it. Because of `-s`, curl itself prints nothing.
         command: .\fetch.bat
       - text: Read the file your program created.
         command: Get-Content from-bat.txt
@@ -56,6 +76,9 @@ tasks:
       - path: hello.txt
         contains: Hello from the Groundwork lab
         hint: This file should be created by the `curl.exe -o hello.txt` step. Are you in the practice folder? Run the `cd` command again, then that step.
+      - path: hello-full.txt
+        contains: 200 OK
+        hint: This is created by the `curl.exe -s -i -o hello-full.txt` step. If the file is missing, run the same command without `-s` to see curl's error message.
       - path: fetch.bat
         contains: curl
         hint: This is created by the `Set-Content` step.
@@ -81,16 +104,96 @@ recall:
     type: self
     prompt: In your own words, why might a web server need to talk to a database while answering a request?
     modelAnswer: The page often depends on data that changes, like products or your account. The web server asks the database for that data, then builds the response with it.
+  - id: r4
+    type: mcq
+    prompt: 'curl says "Could not resolve host: shop.example". Which stage failed?'
+    options:
+      - Stage 1, finding the address. The name couldn't be turned into an IP address
+      - Stage 2, connecting. The server is switched off
+      - Stage 4, the server's work. The server crashed
+      - Stage 5, the answer. The page was empty
+    answer: 0
+    why: '"Resolve" means turning a name into an address. It failed, so curl never had anywhere to connect to, and nothing was sent.'
+  - id: r5
+    type: mcq
+    prompt: 'curl says "Failed to connect to localhost:4390 ... Could not connect to server". What does that tell you?'
+    options:
+      - The name doesn't exist
+      - The address was found, but nothing answered on that port. Stage 2 failed
+      - The server answered with an error
+      - The internet is down
+    answer: 1
+    why: 'localhost always resolves, so stage 1 worked. The failure is in connecting: no program is listening on port 4390.'
+  - id: r6
+    type: mcq
+    prompt: 'You run `curl.exe -i` and the first line of the reply is `HTTP/1.1 404 Not Found`. What happened?'
+    options:
+      - The request never reached the server
+      - The server got the request and answered, saying it has nothing at that path
+      - The name couldn't be looked up
+      - The connection wasn't encrypted
+    answer: 1
+    why: A status line means a server answered. The trip worked. 404 is the server saying "nothing at this address".
+  - id: r7
+    type: mcq
+    prompt: What are HTTPS's two jobs?
+    options:
+      - Making pages load faster, and making them look nicer
+      - Keeping the conversation private, and proving you're talking to the real site
+      - Turning names into addresses, and choosing a port
+      - Blocking adverts, and storing passwords
+    answer: 1
+    why: Your request passes through other people's equipment on the way. HTTPS scrambles it so they can't read it, and checks the server's identity so nobody can pretend to be the site.
+  - id: r8
+    type: self
+    prompt: 'You ran `curl.exe -s -o page.txt http://localhost:4390/` and nothing printed, but page.txt doesn''t exist. Why did nothing print, and how would you find out what went wrong?'
+    modelAnswer: -s (silent) hides curl's progress and its error messages too. Run the same command again without -s, and curl prints the error, here "Could not connect to server", because nothing is listening on port 4390.
+  - id: r9
+    type: short
+    prompt: Which tab of the browser's developer tools lists every request a page makes?
+    accept: ['network']
+    answerText: The Network tab (open the developer tools with F12)
+  - id: r10
+    type: mcq
+    prompt: Why does a request start by finding an IP address?
+    options:
+      - Because names are only for people. Computers connect to each other using number addresses
+      - Because IP addresses are faster to type
+      - Because the IP address is the page's content
+      - It doesn't. IP addresses are only used for email
+    answer: 0
+    why: An IP address is how one computer reaches another, like a phone number. The name is a label people remember, so it has to be turned into the number first.
 cards:
   - id: order
     front: What are the main stages of a web request, in order?
-    back: Find the IP address (DNS) → connect to the server (TCP, plus TLS for HTTPS) → send the HTTP request → the server does its work → the response comes back → the browser shows it.
+    back: Find the IP address (DNS) → connect to the server (plus encryption for HTTPS) → send the HTTP request → the server does its work → the response comes back → the browser shows it.
   - id: curl
     front: What does `curl.exe http://localhost:4314/hello` do?
     back: It sends a real HTTP request from the terminal and prints the response. It's the same kind of request a browser sends, without the browser.
   - id: bat
     front: What is a `.bat` file?
     back: A plain text file of commands that Windows can run, one after another.
+  - id: ip
+    front: What is an IP address, and why is it needed?
+    back: The number a computer is reached at, like `127.0.0.1` or `104.20.23.154`. Computers connect using numbers, not names.
+  - id: dns
+    front: What does DNS do, and what error do you get when it fails?
+    back: 'It turns a name like example.com into an IP address. When it fails, curl says "Could not resolve host" and a browser says it can''t find the site.'
+  - id: stage-errors
+    front: Match the error to the stage. "Could not resolve host", "Could not connect to server", "404 Not Found".
+    back: 'Stage 1, finding the address (DNS). Stage 2, connecting (nothing listening on that port). Stages 4 and 5: the server answered, with an error.'
+  - id: https
+    front: What's the difference between HTTP and HTTPS?
+    back: HTTPS is HTTP inside an encrypted connection. Nobody in between can read it, and the browser checks it's talking to the real site.
+  - id: http-msg
+    front: What does an HTTP response look like?
+    back: 'A status line like `HTTP/1.1 200 OK`, some extra lines of information (headers), a blank line, then the content.'
+  - id: curl-flags
+    front: What do curl's `-o`, `-s` and `-i` do?
+    back: '`-o file` saves the response to a file. `-s` hides the progress table and the error messages. `-i` includes the status line and headers in the output.'
+  - id: network-tab
+    front: How do you see every request a web page makes?
+    back: Press F12 to open the developer tools, click the Network tab, then reload the page. Each row is one request, with its status and time.
 testOut:
   - id: t1
     type: mcq
@@ -104,11 +207,21 @@ testOut:
     options: [Uploads out.txt to the server, Saves the server's response into out.txt, Opens the page in a browser, Deletes out.txt]
     answer: 1
     why: "`-o` means write the output to this file."
+  - id: t3
+    type: mcq
+    prompt: A site works when you type its IP address, but not its name. Which stage is broken?
+    options: [Finding the address (DNS), Connecting, The server's work, The browser]
+    answer: 0
+    why: The server answers when you use its number, so only the name-to-number step is failing.
 docs:
   - title: "MDN: How the web works"
     url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works
-  - title: "Microsoft: What is PowerShell?"
-    url: https://learn.microsoft.com/en-us/powershell/scripting/overview
+  - title: "MDN: What is a URL?"
+    url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_URL
+  - title: "Microsoft Edge: Inspect network activity"
+    url: https://learn.microsoft.com/en-us/microsoft-edge/devtools/network/
+  - title: "curl: the manual"
+    url: https://curl.se/docs/manpage.html
 videos:
   - id: 7_LPdttKXPc
     title: How the Internet Works in 5 Minutes
@@ -119,58 +232,439 @@ videos:
 ## In this lesson
 
 - What happens between pressing Enter in a browser and seeing a page.
-- The five stages of that trip, and the name of the technology at each one.
-- Why picturing the trip is the key to diagnosing almost any "the site doesn't work" problem.
-- Your first requests in Stage 2, sent with curl to a practice server.
+- The five stages of that trip, and the name of the technology at each one: **IP addresses**, **DNS**, **HTTPS** and **HTTP**.
+- The exact error you see when each stage breaks, so you can tell **where** a problem is.
+- How to watch a page's requests in the browser's **Network tab**.
+- How to save a response to a file with curl's **`-o`** and **`-s`**.
+- In the task, you'll send requests to a practice server, and break stage 1 and stage 2 on purpose.
+
+This lesson gives you a first look at each stage. The rest of the module takes them one at a time: lesson 2 is addresses and ports, lesson 3 is DNS, lesson 4 is HTTP, and lesson 5 is HTTPS.
 
 ## You already use this hundreds of times a day
 
-In *Programs, processes and ports* you learned the basic picture: a **browser** sends a **request**, and a **server program** sends back a **response**. That's true, but it skips a lot. Between you and a website on the other side of the world, your request passes through several stages, and each stage can go wrong in its own way.
+In *Programs, processes and ports* you learned the basic picture: a **browser** sends a **request**, and a **server program** sends back a **response**. You've done it yourself: in *What "npm run dev" actually does*, you started a tiny server and sent it a request with curl.
+
+That picture is true, but it skips a lot. Your own server was on your own computer. A real website is on a different computer, often on the other side of the world. Between you and it, your request passes through several stages, and each stage can go wrong in its own way.
 
 Almost every technical problem a client will ever bring you lives somewhere in that trip: "the site is down", "it's slow", "it works for me but not for them". If you can picture the trip, you can work out **where** a problem is. That's most of the job.
 
-Step through it. Don't rush, and read each step:
+## Who's involved
+
+Before the stages, here are the parts, so you can picture who talks to whom:
+
+- **Your computer**, running the browser (or curl). It starts every conversation.
+- **Your router**: the box your Wi-Fi comes from. Everything your computer sends to the internet goes through it first. (Lesson 2.)
+- **The internet**: lots of other computers and cables, owned by many companies, passing your data along hop by hop until it arrives.
+- **A DNS server**: a computer whose job is answering "what's the address for this name?". (Lesson 3.)
+- **The server computer**, where the website lives, and on it the **server program** that answers requests. Often it also has a **database**: a program that stores the site's data, like products and accounts. (Databases are lesson 6.)
+
+Step through the trip, and watch which of these each step involves. Don't rush, and read each step:
 
 <Viz name="request-trip" />
 
 ## The five stages
 
-1. **Find the address.** Names like `shop.example` are for people. Computers connect using numbers called **IP addresses**. A worldwide system called **DNS** turns one into the other. (Lessons 2 and 3.)
-2. **Connect.** Your computer opens a connection to that address, on the right port. For secure sites, the two sides also set up encryption: that's **HTTPS**. (Lesson 5.)
-3. **Ask.** Your browser sends an **HTTP request**: a short text message saying what it wants. **HTTP** is the language browsers and servers speak. (Lesson 4.)
-4. **Work.** The server program figures out the answer, often by asking a database.
-5. **Answer.** The server sends an **HTTP response**: a status like `200 OK` (meaning "it worked"), plus the content. Your browser then displays it.
+Here's the trip again, as five stages. Each stage needs the one before it to have worked.
 
-One page usually needs many trips. The first response is the HTML, which mentions images, stylesheets and scripts, and the browser makes another request for each of them. A typical news site makes over a hundred.
+| Stage | What happens | Who's talking | The technology |
+| --- | --- | --- | --- |
+| 1. Find the address | The name, like `shop.example`, is turned into a number | Your computer and a DNS server | **IP addresses** and **DNS** |
+| 2. Connect | Your computer opens a connection to that number, on the right port. For secure sites, the two sides also set up encryption | Your computer and the server computer | Ports, and **HTTPS** |
+| 3. Ask | Your browser sends an **HTTP request**: a short text message saying what it wants | Your browser and the server program | **HTTP** |
+| 4. Work | The server program works out the answer, often by asking its database | The server program, and maybe its database | Whatever the server is built with |
+| 5. Answer | The server sends an **HTTP response**: a status like `200 OK`, plus the content. Your browser shows it | The server program and your browser | **HTTP** |
+
+The order matters. You can't connect until you know the address, and you can't ask anything until you're connected. That's also why the order is so useful when something breaks, as you'll see.
+
+The next sections take the stages one at a time.
+
+<details>
+<summary>Quick check: why can't a browser send its HTTP request first, and look up the address afterwards?</summary>
+
+Because the request has to be sent **to** somewhere. Until the browser knows the server's address and has connected to it, there's nowhere for the request to go.
+</details>
+
+## Stage 1: IP addresses
+
+### The problem: computers don't use names
+
+You know websites by name: `example.com`, `shop.example`. But the cables and routers of the internet don't understand names. To send something to a computer, they need its number.
+
+That number is an **IP address**: the number a computer is reached at on a network. Every computer on the internet has one, and so does yours. Think of it as a phone number. You remember your friends by name, but the phone network only connects numbers. (IP stands for Internet Protocol, the set of rules for addressing and delivering data on the internet.)
+
+### What one looks like
+
+You've already met one. In *Programs, processes and ports* you learned that `127.0.0.1` means "this computer". That's an IP address: four numbers with dots between them. Here's what the address of a real website looked like when we looked it up:
+
+```text
+104.20.23.154
+```
+
+Same shape: four numbers from 0 to 255, with dots. There's also a newer, longer kind, like `::1` (which also means "this computer") or `2606:4700:10::6814:179a`. Lesson 2 explains both kinds, and why there are two.
+
+So when you type `curl.exe http://localhost:4314/hello`, two numbers are involved:
+
+| Part | What it is |
+| --- | --- |
+| `localhost` | A name. It stands for the IP address `127.0.0.1`, this computer. |
+| `4314` | The port: **which program** on that computer you want. You learned ports in *Programs, processes and ports*. |
+
+The IP address gets you to the right computer. The port gets you to the right program on it. You'll prove the first part in the task: `curl.exe http://127.0.0.1:4314/hello`, with the number instead of the name, gets exactly the same reply.
+
+<details>
+<summary>Quick check: an IP address and a port. Which one picks the computer, and which picks the program on it?</summary>
+
+The IP address picks the computer. The port picks which program on that computer gets the request. A server computer often runs several programs, each listening on its own port.
+</details>
+
+## Stage 1: DNS
+
+### The problem: people need names, computers need numbers
+
+Nobody wants to type `104.20.23.154` to read the news. And a website's number can change, for example when it moves to a new server, while its name stays the same. So we need a way to turn a name into the current number.
+
+That's **DNS**, the Domain Name System: a worldwide system that turns names like `example.com` into IP addresses. It works like your phone's contacts list: you tap a name, and the phone looks up the number for you. The difference is that DNS isn't stored on your computer. Your computer asks a **DNS server**, a computer on the internet whose job is answering exactly that question. (Lesson 3 explains who those servers are and how they find the answer.)
+
+Every time you visit a site you haven't visited recently, this happens first, before anything else.
+
+### What it looks like
+
+PowerShell has a command that does a DNS lookup and shows you the answer: `Resolve-DnsName`. Here's what it printed when we asked about `example.com` (this needs the internet):
+
+```text
+PS> Resolve-DnsName example.com
+
+Name        Type TTL Section IPAddress
+----        ---- --- ------- ---------
+example.com AAAA 118 Answer  2606:4700:10::ac42:93f3
+example.com AAAA 118 Answer  2606:4700:10::6814:179a
+example.com A    191 Answer  104.20.23.154
+example.com A    191 Answer  172.66.147.243
+```
+
+Read it like this:
+
+- **Name**: the name you asked about.
+- **IPAddress**: the answer. There are four rows because big sites often have several addresses, so the work can be shared between several server computers. Any of them will do.
+- **Type**: `A` rows hold the classic four-number kind of address. `AAAA` rows hold the newer, longer kind.
+- **TTL** and **Section**: you can ignore these for now. Lesson 3 explains them.
+
+Your numbers may be different. Big sites change their addresses, and give different answers in different parts of the world.
+
+In the task you'll run `Resolve-DnsName localhost`, which works without the internet:
+
+```text
+Name      Type TTL  Section  IPAddress
+----      ---- ---  -------  ---------
+localhost AAAA 1200 Question ::1
+localhost A    1200 Question 127.0.0.1
+```
+
+`localhost` is a special case: Windows answers it by itself without asking any DNS server, because it always means "this computer". But it's the same question, "what number is this name?", and the same kind of answer.
+
+### When it fails
+
+If a name doesn't exist, or your computer can't reach a DNS server (for example, the Wi-Fi is down), stage 1 fails. Nothing else can happen, because there's no address to connect to. This is exactly what curl printed when we tried a made-up name:
+
+```text
+curl: (6) Could not resolve host: shop.example
+```
+
+**Resolve** means "turn a name into an address". **Host** means the computer you're trying to reach. So this says: "I couldn't find an address for this name". In a browser, the same failure looks like a page saying something like "Hmm... can't reach this page" or "This site can't be reached", often with the code `DNS_PROBE_FINISHED_NXDOMAIN` (NXDOMAIN means "no such name").
 
 <details>
 <summary>Quick check: a site's name doesn't work, but typing its IP address does. Which stage is the problem in?</summary>
 
-Stage 1, finding the address: DNS. The server itself is fine, since it answers when you use its number.
+Stage 1, finding the address: DNS. The server itself is fine, since it answers when you use its number. Only the name-to-number lookup is broken.
 </details>
 
-## Seeing the trips yourself
+## Stage 2: connecting, and HTTPS
 
-Every browser can show you its requests. Press **F12** to open the developer tools, click the **Network** tab, then reload the page. Each line is one request, with its address, its status and how long it took. Developers use this constantly to see what a page is really doing.
+### Connecting
 
-## The practice servers
+With the address in hand, your computer opens a **connection** to it, on a port: a line of communication between your computer and one program on the server computer, which stays open while they talk.
 
-Groundwork runs several small practice servers on your computer, on ports 4311 to 4315, so this module's tasks work with no internet. They're real servers following the real rules: what you learn here works the same on the actual internet. Because they listen on `localhost`, only your own computer can reach them.
+For this to work, the server computer must be reachable, and a server program must be **listening** on that port. You learned listening in *Programs, processes and ports*. If nothing is listening, the server computer says no straight away. This is what curl printed when we tried port 4390, where nothing is listening:
 
-In the task, you'll send requests to the practice API on port 4314 with curl. `-o hello.txt` saves the response to a file instead of printing it, and `-s` (silent) hides curl's progress messages.
+```text
+curl: (7) Failed to connect to localhost:4390 after 11 ms: Could not connect to server
+```
+
+- `Failed to connect to localhost:4390`: stage 2 failed, at this address and port.
+- `after 11 ms`: it took 11 milliseconds to fail. It failed fast, because the computer answered "nobody here" immediately.
+- Note what it **doesn't** say: nothing about the name. Stage 1 worked. `localhost` was found.
+
+This is the error you'd get if a dev server wasn't running, or if you typed the wrong port. Lesson 2 covers the other ways a connection can fail.
+
+### The problem HTTPS solves
+
+Remember who's involved: your request travels through your router, then through computers owned by your internet provider and other companies, before it reaches the server. On a café's Wi-Fi, it also passes through the café's equipment.
+
+Plain HTTP is plain text. Here's the exact text curl sends for the request in this lesson (curl shows it to you if you add `-v`, for "verbose"):
+
+```text
+GET /hello HTTP/1.1
+Host: localhost:4314
+User-Agent: curl/8.22.0
+Accept: */*
+```
+
+Anyone whose equipment it passes through could read that, word for word. For a "hello" that doesn't matter. For a password or a card number, it matters a lot. And there's a second danger: someone in the middle could **pretend to be the website**, and answer instead of it.
+
+**HTTPS** (the S stands for Secure) fixes both. Before any HTTP is sent, during stage 2, your browser and the server set up **encryption**: scrambling the data so only the two of them can read it. That gives HTTPS two jobs:
+
+1. **Privacy.** Everyone in between still sees that you're talking to that site, but the messages themselves are scrambled.
+2. **Identity.** The server has to prove it really is the site you asked for, using a kind of digital ID card. If it can't, the browser stops.
+
+Then the same HTTP request travels inside that scrambled connection. HTTPS isn't a different language: it's HTTP, wrapped up so nobody else can read it.
+
+### How to tell, and what failure looks like
+
+- The address starts with `https://` instead of `http://`. Browsers also show a padlock or a "settings" icon next to the address.
+- HTTPS uses port **443** by default, and plain HTTP uses port **80**. (Lesson 2 has more on these standard ports.) That's why you rarely type a port for real websites: the browser picks the usual one.
+- When the identity check fails, the browser shows a full-page warning instead of the site, like **"Your connection isn't private"**. That's stage 2 failing, on purpose, to protect you. Lesson 5 explains what causes it, and why clicking past it is a bad habit.
+
+Groundwork's practice servers use plain `http://`. That's safe here, because their requests never leave your computer: there's nobody in between to read them.
+
+<details>
+<summary>Quick check: you log in to a website over HTTPS on a café's Wi-Fi. Can the café see your password?</summary>
+
+No. The café's equipment can see that you're talking to that website, but the messages, including your password, are scrambled. Only your browser and the website's server can read them.
+</details>
+
+## Stages 3 to 5: HTTP
+
+### Asking, in plain text
+
+Once connected, your browser sends its request in **HTTP**, the HyperText Transfer Protocol: the language browsers and servers speak. A **protocol** is an agreed set of rules for how two programs talk. Because both sides follow the same rules, any browser can talk to any website.
+
+HTTP messages are short pieces of text in a fixed layout. You saw the request above. Here it is again, line by line:
+
+```text
+GET /hello HTTP/1.1
+Host: localhost:4314
+User-Agent: curl/8.22.0
+Accept: */*
+```
+
+| Line | What it says |
+| --- | --- |
+| `GET /hello HTTP/1.1` | "Please **get** me what you have at **/hello**. I'm speaking HTTP version 1.1." |
+| `Host: localhost:4314` | Which site this request is for. |
+| `User-Agent: curl/8.22.0` | Which program is asking. A browser would put its own name here. |
+| `Accept: */*` | What kinds of content it can take. `*/*` means "anything". |
+
+The lines after the first are called **headers**: extra information, written as a name, a colon, and a value. Lesson 4 covers them properly. For now, notice that a request is just a few readable lines of text.
+
+### The server's work
+
+When the request arrives, the server program reads it and works out the answer. That's stage 4. For `/hello`, the practice server just has a fixed message ready. A real shop's server would look at the path, maybe check who you are, ask its database for today's products, and build a page from them. That work is the **backend**'s job, from *What "npm run dev" actually does*.
+
+### The answer
+
+Then it sends back an HTTP response, also in plain text. You'll see this in the task, with `curl.exe -i`, where `-i` means "include the start of the response too, not just the content". This is the real output:
+
+```text
+HTTP/1.1 200 OK
+content-type: text/plain;charset=UTF-8
+x-lab: groundwork-practice-api
+content-length: 38
+Date: Sun, 22 Nov 2026 22:54:00 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+Hello from the Groundwork lab server!
+```
+
+| Part | What it says |
+| --- | --- |
+| `HTTP/1.1 200 OK` | The **status line**. `200 OK` means "it worked, here's what you asked for". |
+| The next lines | Headers again. For example `content-type: text/plain` says the content is plain text, and `content-length: 38` says it's 38 characters long. |
+| The blank line | Marks where the headers end. |
+| `Hello from the Groundwork lab server!` | The content itself. For a web page, this would be the page file. |
+
+Plain `curl.exe` without `-i` shows only the content, the last line. Your browser works the same way: it reads the status and headers itself, and shows you the content.
+
+### When the server answers with a problem
+
+Sometimes every stage works, the server reads your request, and the answer is "no". Here's the real response when we asked for a path the practice server doesn't have:
+
+```text
+HTTP/1.1 404 Not Found
+content-type: application/json
+x-lab: groundwork-practice-api
+content-length: 35
+Date: Sun, 22 Nov 2026 22:54:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Nothing at this address"}
+```
+
+`404 Not Found` means "I got your request, but there's nothing at that path". This is very different from the stage 1 and stage 2 errors. Here, the trip worked perfectly, and a server answered. It's just not the answer you wanted. Lesson 4 covers the other status numbers, like `500`, which means the server itself hit an error while doing its work.
+
+### One page, many trips
+
+One page usually needs many trips. The first response is the page file. That file mentions images, style files and JavaScript files (*What "npm run dev" actually does* showed what a website is made of), and the browser makes another request for each of them. A typical news site makes over a hundred. Stage 1 usually only happens once, though: your computer remembers addresses it has just looked up.
+
+<details>
+<summary>Quick check: curl prints `HTTP/1.1 404 Not Found`. Did the request reach a server?</summary>
+
+Yes. Only a server can send a status line. The address was found, the connection worked, and the server read the request. It answered that it has nothing at that path.
+</details>
+
+## Diagnosing by stage
+
+Here's why the stages are worth learning. Each one fails with its own kind of message. So the message tells you which stage broke, and that tells you where to look.
+
+| What you see | Stage | What it means | Where to look |
+| --- | --- | --- | --- |
+| `Could not resolve host`, or "This site can't be reached" with `DNS_PROBE_...` | 1. Find the address | The name couldn't be turned into a number | Is the name spelled right? Is the internet working? Is the site's DNS set up? |
+| `Could not connect to server`, or "refused to connect" | 2. Connect | The address was found, but nothing answered on that port | Is the server program running? Is the port right? |
+| "Your connection isn't private" | 2. Connect (HTTPS) | Connected, but the server couldn't prove who it is | The site's security setup (lesson 5) |
+| `404 Not Found` | 4 and 5 | The server answered: nothing at that path | Is the path right? |
+| `500 Internal Server Error` | 4. Work | The server answered: it broke while working | The server program's own error messages |
+| The page appears, but very slowly | Any | Something is slow | The Network tab (next section) shows which request took the time |
+
+Here's how that plays out. A client says "the shop website is down". Instead of guessing, you ask: what exactly do you see?
+
+- "It says the site can't be found." Stage 1. Check the name and its DNS. The server may be completely fine.
+- "It says it refused to connect." Stage 2. The name works, so the server program has probably stopped.
+- "I get a page saying 500." Stages 4 and 5. Everything up to the server works. The server's code or its database has a problem.
+
+Three different complaints that all sounded like "it's down", with three different fixes, in three different places. A site that works by its number but not its name, from the earlier quick check, is the same reasoning.
+
+In the task, you'll cause the first two failures on purpose, so you've seen them for real.
+
+<details>
+<summary>Quick check: someone says "the website shows an error page with 404". Is the server down?</summary>
+
+No. A 404 page came **from** the server, so it's running, and stages 1 and 2 worked. The problem is the path: there's nothing at that exact address on the site. Maybe a link is wrong, or a page was removed.
+</details>
 
 <ConsultantNote>
 "The website is down" can mean many different things. Is the name not resolving? Is the server refusing connections? Is it answering with an error? Knowing the stages turns a vague complaint into one precise question, and that's what clients pay for.
 </ConsultantNote>
 
+## Seeing the trips yourself: the Network tab
+
+curl shows you one request at a time. A browser makes dozens, and normally hides them all. But every browser can show you.
+
+You met the browser's **developer tools** in *JavaScript outside the browser*, where you typed `2 + 2` into the Console tab. They're panels for looking inside a page. Press **F12** to open them. (The first time, Edge asks "Did you mean to open DevTools?". Click **Open DevTools**.) They open beside or below the page, with tabs along the top. This time, click the one called **Network**.
+
+The **Network tab** lists every request the page makes, one row per request. It only records while it's open, so after opening it, press **F5** to reload the page and fill it.
+
+The most useful columns:
+
+| Column | What it shows |
+| --- | --- |
+| **Name** | The last part of the address that was requested, like `hello` |
+| **Status** | The response's status number, like `200` or `404`. Failed rows are shown in red |
+| **Type** | What kind of file came back, like a page, a script or an image |
+| **Size** | How big the response was |
+| **Time** | How long that one trip took |
+
+You can click any row to see its full request and response, including the headers you saw from curl.
+
+In the task, you'll open `http://localhost:4314/hello` in the browser, then look at the Network tab. You'll see a row `hello` with status `200`, the same request curl sent. You may also see `favicon.ico` with `404`: the browser asking for a little icon to show on the tab, which the practice server doesn't have. That's one page making two trips.
+
+Try it on a real website some time, and you'll see why one page means many trips: the list scrolls for a long while. Try it on Groundwork too: its pages ask its server (the black window) for your progress and lessons, and those requests show up as rows.
+
+Developers use this constantly. "It's slow" becomes "this one request takes four seconds". "It's broken" becomes "this one request gets a 500".
+
+<details>
+<summary>Quick check: you open the Network tab on a page that's already loaded, and the list is empty. What do you do?</summary>
+
+Reload the page (F5). The Network tab only records requests made while it's open.
+</details>
+
+## The practice servers
+
+Groundwork runs several small practice servers on your computer, on ports 4311 to 4315, so this module's tasks work with no internet. They're real servers following the real rules: what you learn here works the same on the actual internet. Because they listen on `localhost`, only your own computer can reach them.
+
+In the task, you'll talk to the **practice API** on port 4314. It answers at `/hello`, and later lessons use its other paths.
+
+## Saving a response: curl's -o and -s
+
+In *What "npm run dev" actually does*, you used curl to send a request from the terminal. By default, curl prints the response's content in the terminal. That's handy for reading it, but often you want to **keep** it: to look at later, to compare, or for another program to use.
+
+### -o: save to a file
+
+**`-o`** (for "output") tells curl to write the response into a file instead of printing it:
+
+```powershell
+curl.exe -o hello.txt http://localhost:4314/hello
+```
+
+| Part | What it means |
+| --- | --- |
+| `curl.exe` | Run curl. (`.exe`, because plain `curl` means something different in PowerShell.) |
+| `-o hello.txt` | Save the response into a file called `hello.txt`, in the folder you're in. |
+| `http://localhost:4314/hello` | The address to request. |
+
+When you do that, the Hello message isn't printed. Instead, curl prints a small progress table, which it normally hides when it's printing the content itself. This is what it showed:
+
+```text
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+100     38 100     38   0      0   6701      0                              0
+```
+
+It's meant for big downloads that take a while. Here it says `100` percent of `38` bytes received (38 characters, the length of the Hello message). The rest is speeds and times. Your numbers will differ, and you don't need to read the rest.
+
+Three things to know about `-o`:
+
+- The file goes in the folder your terminal is in. That's why the task starts with `cd` into your practice folder.
+- If the file already exists, curl replaces it without asking.
+- It saves whatever the server sent, even an error. `curl.exe -o nope.txt http://localhost:4314/nope` creates `nope.txt` containing `{"error":"Nothing at this address"}`. A file appearing doesn't mean the request worked.
+
+### -s: silent
+
+**`-s`** (for "silent") hides that progress table. With `-s -o`, a successful request prints nothing at all. That's what you want in a program that runs on its own, like the `.bat` file in the task.
+
+But `-s` also hides curl's **error messages**. This prints nothing at all, even though it fails, because nothing is listening on port 4390:
+
+```powershell
+curl.exe -s -o page.txt http://localhost:4390/
+```
+
+No message, and no `page.txt`. So if you used `-s` and a file you expected is missing, run the same command again **without** `-s`. curl then tells you which stage failed.
+
+Options can be combined, in any order. In the task, `curl.exe -s -i -o hello-full.txt ...` means: quietly (`-s`), including the status line and headers (`-i`), save into `hello-full.txt` (`-o`).
+
+<details>
+<summary>Quick check: you run a command with `-s -o result.txt`, nothing prints, and result.txt contains `{"error":"Nothing at this address"}`. Did the request work?</summary>
+
+The trip worked, since a server answered. But the answer was an error (it was a 404). `-o` saves whatever comes back, good or bad. To see the status as well, add `-i`, and the file will start with the status line.
+</details>
+
+## Your first program: a .bat file
+
+The task ends by putting a curl command into a `.bat` file. You learned in *Kinds of programs* that a batch file is a text file of commands Windows runs one after another. This one has one line:
+
+```text
+curl.exe -s -o from-bat.txt http://localhost:4314/hello
+```
+
+When you run it, Windows first shows each command from the file, written after your folder's path and a `>`, as if you'd typed it. Then it runs it. Because of `-s`, curl itself prints nothing. The result is the file `from-bat.txt`. You've written a tiny program that fetches something from a server and saves it, which is the heart of a lot of real automation.
+
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
-| **IP address** | The number a computer is reached at. Lesson 2. |
+| **IP address** | The number a computer is reached at, like `127.0.0.1`. Lesson 2. |
 | **DNS** | The system that turns names into IP addresses. Lesson 3. |
+| **DNS server** | A computer that answers "what's the address for this name?" |
+| **Resolve** | Turn a name into an IP address. "Could not resolve host" means that failed. |
+| **Connection** | A line of communication opened between your computer and a program on a server |
 | **HTTP** | The language browsers and servers speak. Lesson 4. |
-| **HTTPS** | HTTP with encryption. Lesson 5. |
-| **Status** | Part of a response saying how it went, like `200 OK` |
-| **Network tab** | Part of the browser's developer tools (F12) that lists every request |
+| **Protocol** | An agreed set of rules for how programs talk to each other |
+| **Header** | An extra line of information in a request or response, like `content-type: text/plain` |
+| **Status** | Part of a response saying how it went, like `200 OK` or `404 Not Found` |
+| **HTTPS** | HTTP inside an encrypted connection: private, and proving it's the real site. Lesson 5. |
+| **Encryption** | Scrambling data so only the intended receiver can read it |
+| **Diagnosing by stage** | Using the error message to work out which stage of the trip failed |
+| **Network tab** | The part of the developer tools that lists every request a page makes |
 | **`curl -o`** | Saves a response to a file |
+| **`curl -s`** | Silent: hides the progress table and error messages |
+| **`curl -i`** | Includes the status line and headers in the output |

@@ -3,8 +3,8 @@ id: versions-and-docs
 title: "API versions, and reading API documentation"
 order: 6
 topic: software-talking
-minutes: 55
-summary: How APIs change without breaking the programs that use them. Covers which changes break things, how versions and deprecation warnings work, how to read an OpenAPI description, and a checklist for reading any API's docs.
+minutes: 85
+summary: How APIs change without breaking the programs that use them. Covers which changes break things (and how quietly), how versions, deprecation and sunset warnings work, changelogs, how to read an OpenAPI description line by line, what Swagger UI and SDKs are, and a checklist for reading any API's docs.
 connectivity: offline
 prerequisites:
   - id: rest-design
@@ -16,9 +16,9 @@ prerequisites:
   - id: paging-and-rate-limits
     need: helpful
     why: Limits and paging are on the docs checklist.
-revision: 1
+revision: 2
 teaches: [breaking-change, api-versioning, deprecation-sunset, changelog, openapi, swagger-ui, sdk, api-docs-checklist]
-uses: [api, api-docs, api-promise, rest, json, yaml, nesting, http-header, status-code, query-string, rate-limit, pagination, authorization-header, api-key-header, postman, requests-intro, requests-get, status-code-attr, response-json-py, function, return-statement, dictionary, dict-key-access, nested-data, if-statement, in-operator, f-string, none-value, run-and-check, package, semver]
+uses: [api, api-docs, api-promise, rest, json, yaml, nesting, http-header, status-code, query-string, rate-limit, pagination, authorization-header, api-key-header, postman, requests-intro, requests-get, status-code-attr, response-json-py, function, return-statement, dictionary, dict-key-access, nested-data, if-statement, in-operator, f-string, none-value, run-and-check, package, semver, raise-for-status, error-body, curl, curl-output-file, practice-folder, powershell, ps-variable, convertfrom-json, pipe, dot-access, keyerror, dict-get]
 predict:
   id: p1
   type: mcq
@@ -31,6 +31,53 @@ predict:
   answer: 1
   why: Removing or renaming a field breaks every program that reads it, often silently. Versioning lets old callers keep working while they move over, with a clear deadline.
 tasks:
+  - id: versions-by-hand
+    type: terminal
+    title: Compare two versions, and watch a change break things quietly
+    instructions: |
+      You'll read the same customer from v1 and v2 of the practice API, find the deprecation warnings in v1's headers, follow the link to its replacement, and see how a script written for v1 fails against v2: not with an error, but with an empty answer.
+
+      You'll use curl's `-s`, `-i` and `-o` (from *Designing REST APIs*), and `ConvertFrom-Json` with dots to reach inside JSON (from *Settings files*). Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir versions-lesson; cd versions-lesson
+      - text: "Ask v1 for customer 1, with the headers. Find three warnings: `deprecation: true`, a `sunset` date, and a `link` to the replacement."
+        command: curl.exe -s -i -o v1.txt http://localhost:4314/v1/customers/1; Get-Content v1.txt
+      - text: "Follow the link: it points at `/v2/customers/1`. Compare the body with v1's: the name is split, the city has moved inside `address`, there's an email, and it's all wrapped in `data`. And there are no deprecation headers."
+        command: curl.exe -s -i -o v2.txt http://localhost:4314/v2/customers/1; Get-Content v2.txt
+      - text: "Now be a script written for v1, which reads `.name`. Against v1 it works."
+        command: >-
+          "v1 name is: [" + (curl.exe -s http://localhost:4314/v1/customers/1 | ConvertFrom-Json).name + "]" | Out-File v1-name.txt; Get-Content v1-name.txt
+      - text: "Point the same script at v2. There's no error at all, just an empty name between the brackets. This is how breaking changes usually show up: quietly."
+        command: >-
+          "v2 name is: [" + (curl.exe -s http://localhost:4314/v2/customers/1 | ConvertFrom-Json).name + "]" | Out-File v2-name.txt; Get-Content v2-name.txt
+      - text: "Fix the script for v2: go into `data`, and join the two name fields."
+        command: >-
+          $c = curl.exe -s http://localhost:4314/v2/customers/1 | ConvertFrom-Json; "v2 name is: [" + $c.data.first_name + " " + $c.data.last_name + "], city: " + $c.data.address.city | Out-File v2-fixed.txt; Get-Content v2-fixed.txt
+      - text: "Last, ask both versions for a customer that doesn't exist. Even the error body changed shape between versions: `error` (text) in v1, an `errors` list in v2."
+        command: curl.exe -s -o v1-missing.txt http://localhost:4314/v1/customers/99; curl.exe -s -o v2-missing.txt http://localhost:4314/v2/customers/99; Get-Content v1-missing.txt; Get-Content v2-missing.txt
+    checks:
+      - path: versions-lesson/v1.txt
+        contains: "deprecation: true"
+        hint: Run the v1 step with -i, so the headers are saved.
+      - path: versions-lesson/v1.txt
+        contains: successor-version
+        hint: Run the v1 step with -i. The link header is one of v1's headers.
+      - path: versions-lesson/v2.txt
+        contains: first_name
+        hint: Run the v2 step.
+      - path: versions-lesson/v1-name.txt
+        contains: "[Ada Lovelace]"
+        hint: Run the v1 name step exactly as shown, as one line.
+      - path: versions-lesson/v2-name.txt
+        contains: "v2 name is: []"
+        hint: Run the v2 name step exactly as shown. The point is that the name comes out empty.
+      - path: versions-lesson/v2-fixed.txt
+        contains: "[Ada Lovelace], city: London"
+        hint: Run the fixed step, which reads data.first_name, data.last_name and data.address.city.
+      - path: versions-lesson/v2-missing.txt
+        contains: not_found
+        hint: Run the last step, for customer 99.
   - id: migrate-v2
     type: python
     title: Move a script from v1 to v2
@@ -238,6 +285,66 @@ recall:
     type: self
     prompt: List the things you'd look for first when reading a new API's documentation.
     modelAnswer: The base URL and versions, how to authenticate, the endpoints I need with their parameters and responses, the error format and status codes, rate limits and quotas, how pagination works, whether there's a sandbox or test mode, and the changelog or deprecation policy.
+  - id: r5
+    type: mcq
+    prompt: A script reads `customer["name"]`. The API moves to a new shape without `name`. In Python, what does the script do?
+    options:
+      - Crashes with KeyError 'name'. Code that uses .get("name") instead would quietly get None, which can be worse because nobody notices
+      - Keeps working
+      - Asks the API for the old shape
+      - Prints a warning and carries on
+    answer: 0
+    why: Breaking changes fail loudly or quietly depending on how the caller's code is written. The quiet failures are the dangerous ones, like empty names on a thousand invoices.
+  - id: r6
+    type: mcq
+    prompt: An API has /v1/customers and /v2/customers. Why keep v1 running at all?
+    options:
+      - So existing callers keep working while they move to v2, instead of all breaking on the same day
+      - It's faster
+      - v1 is more secure
+      - There's no reason
+    answer: 0
+    why: Versioning puts the breaking change in a new place, so each caller can switch when they're ready, before the old version's sunset date.
+  - id: r7
+    type: mcq
+    prompt: Your integration broke this morning. Where should you look first to see what the API changed?
+    options:
+      - The API's changelog
+      - The API key
+      - Your browser history
+      - The status page of your internet provider
+    answer: 0
+    why: A good changelog lists each release by date, with breaking changes marked.
+  - id: r8
+    type: mcq
+    prompt: 'In an OpenAPI file, what does `- name: status` with `in: query` under a path''s `get` tell you?'
+    options:
+      - That GET on this path accepts a status parameter in the query string, like ?status=paid
+      - That status is a header
+      - That status is required in the body
+      - That status is a separate endpoint
+    answer: 0
+    why: Each parameter says where it goes (in query, in path, in header) and what values it accepts (its schema).
+  - id: r9
+    type: mcq
+    prompt: What is Swagger UI?
+    options:
+      - A web page made from an OpenAPI file, listing every endpoint, where you can read the details and send test requests
+      - A programming language
+      - A kind of API key
+      - A rate limiter
+    answer: 0
+    why: It's generated straight from the description, so it's always in step with it.
+  - id: r10
+    type: mcq
+    prompt: 'Stripe offers `stripe.Customer.create(email="a@b.com")` for Python. What is this?'
+    options:
+      - Part of an SDK, a library that wraps each API request in an ordinary function
+      - A new kind of API
+      - A database query
+      - A JWT
+    answer: 0
+    why: Underneath, it builds and sends the same POST request you could send with requests. The SDK handles the address, headers, auth, errors and paging.
 cards:
   - id: breaking
     front: Breaking vs. non-breaking changes?
@@ -251,6 +358,18 @@ cards:
   - id: checklist
     front: The API docs checklist?
     back: Base URL and version, authentication, the endpoints you need, errors, rate limits, pagination, a sandbox, and the changelog or deprecation policy.
+  - id: deprecation
+    front: What do the Deprecation, Sunset and Link headers say?
+    back: "Deprecation: true means this version still works but is on its way out. Sunset gives the date it stops working. Link (rel=\"successor-version\") points at the replacement."
+  - id: changelog
+    front: What's a changelog, and when do you read it?
+    back: A dated list of what changed in each release, with breaking changes marked. Read it when an integration suddenly fails, and check it regularly for any API a client depends on.
+  - id: swagger
+    front: What is Swagger UI?
+    back: Interactive documentation generated from an OpenAPI file. Every endpoint is listed, with its parameters and responses, and a button to send a test request.
+  - id: sdk
+    front: What's an SDK, and what's the trade-off?
+    back: A ready-made library in your language that wraps an API's requests in functions. Faster to write and handles auth and errors, but it's one more dependency to keep updated.
 testOut:
   - id: t1
     type: mcq
@@ -282,47 +401,63 @@ videos: []
 
 An API is a promise: "send this, and I'll answer like that". This lesson is about what happens when that promise has to change, and how to read the promise in the first place:
 
-- **Breaking** and **non-breaking** changes.
+- **Breaking** and **non-breaking** changes, and why breaking ones are often silent.
 - **Versioning**, and the **Deprecation** and **Sunset** warnings.
 - **Changelogs**.
 - **OpenAPI**, the standard way to describe an API, and **Swagger UI**.
 - **SDKs**, and a **checklist** for reading any API's docs.
 
+In the first task you'll compare two versions of the practice API and watch a script break quietly. In the second, you'll move a script from v1 to v2.
+
 ## When a change breaks things
 
-Hundreds of programs might be calling an API, written by people the API's team has never met. Any change to what those programs depend on can break them.
+### The problem
 
-**Breaking changes** include:
+Hundreds of programs might be calling an API, written by people the API's team has never met. Each of those programs depends on the answers looking exactly the way they did when it was written. Change the shape, and some of them stop working, and the API team may never even hear about it.
 
-- Removing or renaming a field, like `name` becoming `first_name` and `last_name`.
-- Changing a field's type or meaning, like a price changing from pounds to pennies.
-- Removing an endpoint, or changing its address or method.
-- Requiring a new input that callers don't send.
+A **breaking change** is any change that makes existing callers fail. They include:
 
-**Non-breaking changes** are usually additions: a new optional field, a new endpoint, a new optional query parameter. Well-written code ignores fields it doesn't recognize, so adding things rarely hurts.
+- **Removing or renaming** a field, like `name` becoming `first_name` and `last_name`.
+- **Moving** a field, like `city` moving inside an `address` object.
+- **Changing a field's type or meaning**, like a price changing from pounds to pennies, or `"total": "35"` (text) becoming `"total": 35` (a number).
+- **Removing an endpoint**, or changing its address or method.
+- **Requiring a new input** that existing callers don't send.
+- **Changing the error format**, so code that reads error messages can't find them.
 
-## Versions
+**Non-breaking changes** are usually **additions**: a new optional field, a new endpoint, a new optional query parameter. Well-written code ignores fields it doesn't recognize, so adding things rarely hurts.
 
-When a breaking change is needed, a good API releases it as a **new version**, and keeps the old one working while callers move across. Three common styles:
+### How breaking changes fail: loudly or quietly
 
-| Style | Looks like | Used by |
-| --- | --- | --- |
-| In the address | `/v1/customers`, `/v2/customers` | Most APIs |
-| In a header | `Accept-Version: 2` | Some |
-| By date | `Stripe-Version: 2024-06-20` | Stripe and others |
-
-The practice API has both `/v1/customers/1` and `/v2/customers/1`. Compare them:
+Here's the practice API's customer 1, from two versions you'll meet properly in a moment. The old answer:
 
 ```json
 {"id": 1, "name": "Ada Lovelace", "city": "London"}
 ```
 
+The new one:
+
 ```json
-{"data": {"id": 1, "first_name": "Ada", "last_name": "Lovelace",
-          "email": "ada.lovelace@example.com", "address": {"city": "London"}}}
+{"data": {"id": 1, "first_name": "Ada", "last_name": "Lovelace", "email": "ada.lovelace@example.com", "address": {"city": "London"}}}
 ```
 
-v2 splits the name, adds an email, moves the city inside `address`, and wraps everything in `data`. Any one of those changes would have broken a v1 caller.
+A Python script written for the old shape does `customer["name"]`. Against the new shape, it crashes. Real output from Groundwork's editor:
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 29, in <module>
+KeyError: 'name'
+```
+
+That's the **loud** kind of failure, and it's actually the lucky kind: someone notices.
+
+Now the same mistake in PowerShell, which you'll do in the task. PowerShell gives you nothing, quietly, when a field is missing:
+
+```text
+v1 name is: [Ada Lovelace]
+v2 name is: []
+```
+
+No error at all. Just an empty name. The same happens in Python with `customer.get("name")`, which gives `None` instead of crashing. That's the **quiet** kind: a thousand invoices go out addressed to nobody, and nobody notices for a week. That's why API teams take breaking changes so seriously.
 
 <details>
 <summary>Quick check: an API adds a new optional field, `phone`, to its customer answers. Breaking or not?</summary>
@@ -330,60 +465,288 @@ v2 splits the name, adds an email, moves the city inside `address`, and wraps ev
 Not breaking. Existing callers just ignore the new field.
 </details>
 
+## Versions
+
+### The idea
+
+When a breaking change is really needed, a good API doesn't just change the answers under everyone's feet. It releases the new shape as a **new version**, at a different address (or with a different header), and keeps the old version working while callers move across. Each caller switches when it's ready. That's **API versioning**.
+
+Three common styles:
+
+| Style | Looks like | Used by |
+| --- | --- | --- |
+| In the address | `/v1/customers`, `/v2/customers` | Most APIs |
+| In a header | `Accept-Version: 2` | Some |
+| By date | `Stripe-Version: 2024-06-20` | Stripe and others |
+
+### Two versions of the practice API
+
+The practice API has both `/v1/customers/1` and `/v2/customers/1`. Here's everything that changed between them:
+
+| | v1 | v2 |
+| --- | --- | --- |
+| Wrapper | None: the customer is the whole answer | Everything inside `data` |
+| Name | `name`: "Ada Lovelace" | `first_name` and `last_name` |
+| City | `city` | `address.city`, one level deeper |
+| Email | Not there | `email` |
+| Missing customer | `{"error":"No customer with that id"}` | `{"errors":[{"code":"not_found","message":"No customer with that id"}]}` |
+
+Every row except email would break a v1 caller. Even the error body changed shape, so code that read v1's `error` to log a message would log nothing for v2.
+
+That's a lot of change, and it's exactly why it's a new version and not a quiet update to v1.
+
+<details>
+<summary>Quick check: v2 adds `email`, which v1 didn't have. On its own, would adding it to v1 have been a breaking change?</summary>
+
+No. Adding a field is non-breaking. It's the renamed, moved and re-wrapped fields that forced a new version.
+</details>
+
 ## Deprecation and sunset
 
-An old version can't live forever. The polite way to retire it:
+### Retiring the old version politely
 
-1. **Deprecate** it: announce that it's on its way out, while it keeps working. Many APIs add a header to every old-version response: `Deprecation: true`.
-2. Set a **sunset** date, after which it stops working: `Sunset: Thu, 31 Dec 2026 23:59:59 GMT`.
-3. Point to the replacement, often with a `Link` header: `Link: </v2/customers/1>; rel="successor-version"`.
+An old version can't live forever: every version an API team keeps running costs them work. The polite way to retire one has three parts, and the practice API's v1 does all three. Here are v1's real headers:
 
-Request `/v1/customers/1` with `curl.exe -i` and you'll see all three from the practice API. Checking for that `Deprecation` header in your own scripts is a cheap early warning, and you'll do exactly that in the task.
+```text
+HTTP/1.1 200 OK
+content-type: application/json
+deprecation: true
+link: </v2/customers/1>; rel="successor-version"
+sunset: Thu, 31 Dec 2026 23:59:59 GMT
+...
+{"id":1,"name":"Ada Lovelace","city":"London"}
+```
+
+| Header | Means |
+| --- | --- |
+| `deprecation: true` | **Deprecated**: this version still works, but it's on its way out. Don't build anything new on it |
+| `sunset: Thu, 31 Dec 2026 23:59:59 GMT` | The **sunset** date: after this, it stops working |
+| `link: </v2/customers/1>; rel="successor-version"` | Where the replacement is. `rel="successor-version"` means "the version that comes after this one" |
+
+Ask v2 for the same customer, and none of those headers are there.
+
+### Checking for them in code
+
+Here's what a script sees, real output:
+
+```python
+old = requests.get(BASE + "/v1/customers/1")
+print(old.headers["Deprecation"], "|", old.headers["Sunset"], "|", old.headers["Link"])
+print("Deprecation" in requests.get(BASE + "/v2/customers/1").headers)
+```
+
+```text
+true | Thu, 31 Dec 2026 23:59:59 GMT | </v2/customers/1>; rel="successor-version"
+False
+```
+
+A script that logs a warning whenever it sees a `Deprecation` header gets months of notice, instead of finding out on the sunset date when everything stops. You'll write that check, `is_deprecated()`, in the Python task.
+
+Not every API sends these headers. Many announce deprecations only by email or in their changelog. So reading those matters too.
+
+<details>
+<summary>Quick check: a response has `deprecation: true` but no sunset date. Is the endpoint about to stop working?</summary>
+
+Not necessarily today, but it's on its way out. Plan to move to its replacement, and watch the changelog for a date.
+</details>
 
 ## Changelogs
 
-A **changelog** is a dated list of what changed in each release, with breaking changes clearly marked. It's the first thing to read when an integration suddenly fails, and the thing to check regularly for any API a client depends on. Versions often follow the **semantic versioning** you met with packages: a bump in the first number (2.x to 3.0) means breaking changes.
+A **changelog** is a dated list of what changed in each release, with breaking changes clearly marked. If the practice API had one, its v2 entry might look like this (illustrative):
+
+```text
+## 2.0.0 (1 June 2026)
+BREAKING: customer "name" is split into "first_name" and "last_name".
+BREAKING: "city" has moved to "address.city".
+BREAKING: answers are wrapped in "data". Errors are now an "errors" list.
+Added: customer "email".
+Deprecated: /v1/customers. It will stop working on 31 December 2026.
+
+## 1.4.0 (3 March 2026)
+Added: optional "per_page" on /products.
+```
+
+Notice what it gives you: **when** each change happened, **what** changed, and which ones will **break** your code. Versions often follow the **semantic versioning** you met with packages: a bump in the first number (1.x to 2.0) means breaking changes, a bump in the second (1.3 to 1.4) means additions.
+
+The changelog is the first thing to read when an integration suddenly fails ("did they change something last night?"), and the thing to check regularly for any API a client depends on.
 
 ## OpenAPI: a description computers can read
 
-API documentation used to be hand-written web pages, often out of date. Most modern REST APIs are also described in an **OpenAPI** file (it used to be called **Swagger**): a YAML or JSON file listing every endpoint, its parameters, its possible responses and how to authenticate. A small piece:
+### The problem
+
+API documentation used to be hand-written web pages. They drifted out of date, every company laid them out differently, and nothing could check them. Is `status` a query parameter or part of the body? Which statuses can come back? You had to hope the page was right.
+
+### The answer
+
+Most modern REST APIs are also described in an **OpenAPI** file (it used to be called **Swagger**). It's a YAML or JSON file, written to one standard layout, listing every endpoint, its parameters, its possible responses and how to authenticate. Because the layout is standard, both people and programs can read it.
+
+Here's an OpenAPI description of the practice API's v2 customer endpoint. You read YAML in *Settings files*, so take it top-down:
 
 ```yaml
+openapi: 3.0.3
+info:
+  title: Groundwork practice API
+  version: 2.0.0
+servers:
+  - url: http://localhost:4314
 paths:
-  /invoices:
+  /v2/customers/{id}:
     get:
-      summary: List invoices
+      summary: Get one customer
       parameters:
-        - name: status
-          in: query
-          schema: { type: string, enum: [draft, sent, paid, overdue] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
       responses:
-        "200": { description: A page of invoices }
-        "401": { description: Missing or invalid API key }
+        "200":
+          description: The customer, inside "data"
+        "404":
+          description: No customer with that id
 ```
 
-Read it top-down, like any YAML from *Settings files*: under `paths`, the address `/invoices`, then the method `get`, then its `parameters` (`status`, in the query string, one of four values) and its `responses`, keyed by status code. `enum` means "one of these values".
+| Line | Means |
+| --- | --- |
+| `openapi: 3.0.3` | Which version of the OpenAPI standard this file follows |
+| `info:` | The API's name, and **its** version: 2.0.0 |
+| `servers:` / `url:` | The **base URL**: every path below goes after this |
+| `paths:` | The list of addresses |
+| `/v2/customers/{id}:` | One address. `{id}` is a placeholder for part of the path |
+| `get:` | The method. This is what GET on that address does |
+| `summary:` | A short, human description |
+| `parameters:` | What you can send. Here one, called `id` |
+| `in: path` | Where it goes: in the path (the `{id}`). Other options are `query`, `header` and `cookie` |
+| `required: true` | You must send it |
+| `schema: { type: integer }` | What kind of value: a whole number |
+| `responses:` | What can come back, keyed by status code |
+| `"200":`, `"404":` | Each possible status, with a description. The codes are in quotes so YAML treats them as text |
 
-Because it's machine-readable, tools can do a lot with it:
+So this file says: "GET `http://localhost:4314/v2/customers/1` gives a customer, or a 404". Exactly what you'll see in the task.
 
-- **Swagger UI** turns it into interactive documentation, where you can read each endpoint and send test requests from the page.
-- Postman can import it as a ready-made collection of requests.
-- Code generators can produce an **SDK**: a library in your language that wraps each request in an ordinary function, like `client.invoices.list(status="overdue")`.
+Real OpenAPI files go further: they describe every field in each response (its name and type), the request bodies, and security, like this from the second task:
 
-You'll read a real-looking extract in the second task.
+```yaml
+components:
+  securitySchemes:
+    apiKey: { type: apiKey, in: header, name: X-Invoicely-Key }
+security:
+  - apiKey: []
+```
+
+That says: "every request needs an API key, in a header called `X-Invoicely-Key`". And `enum: [draft, sent, paid, overdue]` on a parameter means "one of these values only".
+
+<details>
+<summary>Quick check: a parameter says `in: query` and `name: status`. How do you send it?</summary>
+
+In the query string, after a `?` in the address, like `/invoices?status=overdue`.
+</details>
+
+## Swagger UI: docs you can try
+
+Because an OpenAPI file is machine-readable, tools can do a lot with it. The most visible is **Swagger UI**: a tool that turns the file into an interactive documentation web page.
+
+On a typical Swagger UI page (many APIs host one, often at an address like `/docs`), you'd see:
+
+- Every endpoint listed down the page, grouped and color-coded by method: GET in blue, POST in green, DELETE in red.
+- Click one, and it opens to show its parameters, an example request body, and each possible response, with an example.
+- A **"Try it out"** button: fill in the parameters, click Execute, and the page sends a real request and shows the real status, headers and body, plus the matching curl command.
+
+(Groundwork can't show you one here, because Swagger UI loads from the internet. If you're online, the public "Swagger Petstore" demo is a good place to click around.)
+
+Because the page is generated from the file, it's always in step with it. That's the big win over hand-written pages.
+
+Other tools read the same file too: Postman can import it as a ready-made collection of requests, and test tools can check that the real API answers the way the file promises.
+
+<details>
+<summary>Quick check: why is Swagger UI less likely to be out of date than hand-written docs?</summary>
+
+It's generated from the OpenAPI file every time. If the file is updated, the page is too. And many teams generate the file from their code, so all three stay in step.
+</details>
+
+## SDKs: the API as ordinary functions
+
+### The problem
+
+Calling an API directly means, for every request: building the address, adding the auth header, setting a timeout, checking the status, reading the error body, following pages. Do that across fifty endpoints and you've written the same code fifty times.
+
+### What an SDK is
+
+An **SDK** (software development kit) is a ready-made library, in your language, that wraps each API request in an ordinary function. Instead of building a POST yourself, you call something like:
+
+```python
+stripe.Customer.create(email="ada@example.com")
+```
+
+(Illustrative: that's Stripe's Python SDK. It isn't installed in Groundwork.)
+
+Underneath, it's exactly the requests you already know. Here's a tiny hand-made "SDK" for the practice API, with two functions:
+
+```python
+def get_customer(customer_id):
+    response = requests.get(BASE + "/v2/customers/" + str(customer_id), timeout=5)
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    return response.json()["data"]
+
+
+def list_customers():
+    response = requests.get(BASE + "/v2/customers", timeout=5)
+    response.raise_for_status()
+    return response.json()["data"]
+
+
+print(get_customer(2)["email"])
+print(get_customer(99))
+print(len(list_customers()), "customers")
+```
+
+Real output:
+
+```text
+grace.hopper@example.com
+None
+4 customers
+```
+
+The calling code never sees an address, a status code or the `data` wrapper. A real SDK is the same idea, for every endpoint, written and kept up to date by the API's makers, and installed as a package. Many are generated automatically from the OpenAPI file.
+
+### The trade-off
+
+- **For**: much less code, auth and errors and paging handled for you, and a new API version is often just an SDK update.
+- **Against**: it's one more package to keep updated, it can hide what's really being sent (which makes debugging harder), and it may lag behind new API features.
+
+<details>
+<summary>Quick check: an API's SDK has a function `client.invoices.list(status="overdue")`. What request does it probably send?</summary>
+
+Something like `GET /invoices?status=overdue`, with the auth header added, then it reads the JSON and returns the invoices.
+</details>
 
 ## Reading any API's docs: a checklist
 
-Whether it's an OpenAPI file or a set of web pages, look for these, in roughly this order:
+Whether it's an OpenAPI file, a Swagger UI page or a set of web pages, look for these, in roughly this order:
 
 1. **Base URL and version.** Where requests go, and which version you're on.
 2. **Authentication.** Keys, tokens or OAuth? Which header? How are credentials obtained and rotated?
 3. **The endpoints you need**, with their parameters, request bodies and responses.
 4. **Errors.** The error body's format, and what each status means for this API.
 5. **Rate limits and quotas.** Per minute, per day, and on which plan.
-6. **Pagination.** Pages or cursors?
+6. **Pagination.** Pages or cursors? What marks the last page?
 7. **A sandbox or test mode**, so you can try things without real money or real customers.
 8. **The changelog and deprecation policy.** How much warning do they give before breaking changes?
+
+Here's the checklist filled in for Groundwork's own practice API, from everything you've used in this module:
+
+| Item | Practice API |
+| --- | --- |
+| Base URL and version | `http://localhost:4314`. Customers have `/v1/` (deprecated) and `/v2/` |
+| Authentication | `X-API-Key` for changing orders. Bearer tokens from `/oauth/token` for reports |
+| Endpoints | `/orders`, `/orders/{id}`, `/products`, `/v2/customers/{id}`, `/reports/sales`... |
+| Errors | JSON bodies, but in several shapes (`error` text, `error` object, `errors` list) |
+| Rate limits | `/limited`: 5 per minute per `X-Client-Id`, with `X-RateLimit-*` headers |
+| Pagination | Page numbers with a `next` link, null on the last page |
+| Sandbox | It's all a sandbox: nothing is real, and it resets when Groundwork restarts |
+| Changelog | None. Only the deprecation headers on v1. A real client would ask about that |
 
 If a vendor can't answer most of these, that's important information for your client.
 
@@ -395,11 +758,13 @@ If a vendor can't answer most of these, that's important information for your cl
 
 | Word | Meaning |
 | --- | --- |
-| **Breaking change** | A change that makes existing callers fail, like renaming a field |
+| **Breaking change** | A change that makes existing callers fail, like renaming or moving a field |
+| **Non-breaking change** | Usually an addition, like a new optional field or endpoint |
 | **API versioning** | Releasing breaking changes as a new version, while the old one keeps working |
-| **Deprecation / Sunset** | "On its way out" / the date it stops working |
+| **Deprecation / Sunset** | "Still works, but on its way out" / the date it stops working |
+| **`Link: ...; rel="successor-version"`** | A header pointing at the replacement version |
 | **Changelog** | A dated list of changes, with breaking ones marked |
 | **OpenAPI** | A machine-readable YAML or JSON description of a REST API |
-| **Swagger UI** | Interactive docs generated from an OpenAPI file |
+| **Swagger UI** | Interactive docs generated from an OpenAPI file, with "Try it out" |
 | **SDK** | A ready-made library wrapping an API's requests in functions |
 | **API docs checklist** | Base URL, auth, endpoints, errors, limits, paging, sandbox, changelog |

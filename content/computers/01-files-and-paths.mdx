@@ -3,14 +3,14 @@ id: files-and-paths
 title: Files, folders and paths
 order: 1
 topic: how-computers-run-software
-minutes: 60
+minutes: 75
 summary: How a computer organizes files, how to write down exactly where one is, and your first steps moving around in a terminal.
 connectivity: offline
 prerequisites:
   - id: ai-as-a-tutor
     need: helpful
     why: How to use AI to get unstuck without it doing the work for you.
-revision: 2
+revision: 3
 teaches: [file, folder, drive, home-folder, path, absolute-path, relative-path, dot-paths, file-extension, terminal, powershell, command, current-directory, practice-folder]
 uses: []
 predict:
@@ -34,9 +34,11 @@ tasks:
       Nothing here can harm your computer. Everything happens inside your practice folder.
     steps:
       - text: Press the **Windows key**, type `powershell`, and press Enter.
-      - text: Go to your practice folder. `cd` means "change directory", and directory is another word for folder.
+      - text: "Ask PowerShell for your home folder. `$HOME` is a short name for it. It prints something like `C:\\Users\\sam`, with your own user name."
+        command: $HOME
+      - text: Go to your practice folder, which is inside your home folder. `cd` means "change directory", and directory is another word for folder. Notice the prompt changes to show the new folder.
         command: cd $HOME\Groundwork-Practice
-      - text: Ask where you are. PowerShell prints the full path of the folder you're in.
+      - text: Ask where you are. PowerShell prints the full path of the folder you're in, under the heading Path.
         command: Get-Location
       - text: Make a new folder for this lesson, then go into it.
         command: mkdir files-lesson; cd files-lesson
@@ -50,6 +52,20 @@ tasks:
         command: Move-Item notes.txt plan.txt
       - text: "List everything, including inside the archive folder, and save that list to a file. `-Recurse` means \"look inside folders too\". The `|` symbol hands the list to `Out-File`, which saves it into `tree.txt` instead of showing it. You'll learn `|` properly in the next lesson."
         command: Get-ChildItem -Recurse | Out-File tree.txt
+      - text: "Now see relative and absolute paths at work. First go up one level with `..`, to the parent folder, and check where you are. You're back in Groundwork-Practice."
+        command: cd ..; Get-Location
+      - text: "Ask for `plan.txt` by its relative path. You get red text saying it `Cannot find path`, and it shows the full path it tried: plan.txt in Groundwork-Practice. A relative path starts from where you are, and plan.txt isn't here."
+        command: Get-Content plan.txt
+      - text: "Give a relative path that starts from here: into files-lesson, then plan.txt. This time it works."
+        command: Get-Content files-lesson\plan.txt
+      - text: "Now the absolute path. It starts from your home folder, so it works from anywhere at all, even from the top of the C drive. Try it from there."
+        command: cd C:\; Get-Content $HOME\Groundwork-Practice\files-lesson\plan.txt
+      - text: Go back into the lesson folder.
+        command: cd $HOME\Groundwork-Practice\files-lesson
+      - text: "Extensions: make a text file, then copy it to a second file with exactly the same text inside, but ending in `.html`, the extension for web pages."
+        command: Set-Content hello.txt "Same text, different extension"; Copy-Item hello.txt hello.html
+      - text: "Open each one, as if you'd double-clicked it. `Invoke-Item` opens a file with whichever program Windows links to its extension. The `.txt` file opens in Notepad. The `.html` file opens in your web browser. Same text inside, different program, chosen only by the extension. Close both windows when you've looked."
+        command: Invoke-Item hello.txt; Invoke-Item hello.html
       - text: "Open this folder in File Explorer to see that the terminal and the mouse are two views of the same files. The dot means \"the folder I'm in\"."
         command: explorer .
     checks:
@@ -62,6 +78,9 @@ tasks:
       - path: files-lesson/tree.txt
         contains: notes-copy.txt
         hint: This is created by the `Get-ChildItem -Recurse | Out-File tree.txt` step.
+      - path: files-lesson/hello.html
+        contains: Same text
+        hint: "This is created by the `Set-Content hello.txt ...; Copy-Item hello.txt hello.html` step. Run `cd $HOME\\Groundwork-Practice\\files-lesson` first, so you're in the right folder."
 recall:
   - id: r1
     type: mcq
@@ -92,6 +111,56 @@ recall:
     prompt: Which PowerShell command shows the folder you're currently in?
     accept: ['get-location', '\bpwd\b']
     answerText: Get-Location (or its short name, pwd)
+  - id: r5
+    type: mcq
+    prompt: 'You''re in `C:\Users\sam`, and you type `Get-Content plan.txt`. The file is really in `C:\Users\sam\Documents`. What happens?'
+    options:
+      - PowerShell searches the whole computer and finds it
+      - An error saying it cannot find `C:\Users\sam\plan.txt`, because a relative path starts from the folder you're in
+      - It creates an empty plan.txt
+      - It opens the Documents folder
+    answer: 1
+    why: The terminal only looks where you point it. Either `cd Documents` first, or give the path from where you are, `Documents\plan.txt`, or give the absolute path.
+  - id: r6
+    type: mcq
+    prompt: You copy `notes.txt` to `notes.html` without changing the text inside. What changes when you open each one?
+    options:
+      - Nothing, they open the same way
+      - The program Windows uses to open it. .txt opens in Notepad, .html in a web browser
+      - The .html file is now a program
+      - The text inside is translated
+    answer: 1
+    why: The extension is just part of the name, but Windows uses it to choose which program opens the file. The contents don't change.
+  - id: r7
+    type: mcq
+    prompt: 'What is `C:` in `C:\Users\sam`?'
+    options:
+      - The computer's name
+      - The drive, a whole storage device, here the computer's main disk
+      - The user's name
+      - A folder called C
+    answer: 1
+    why: Windows names each drive with a letter and a colon. C is almost always the main disk inside the computer.
+  - id: r8
+    type: mcq
+    prompt: 'Your PowerShell prompt says `PS C:\Users\sam\Groundwork-Practice>`. What does the path in it tell you?'
+    options:
+      - Where PowerShell is installed
+      - The current directory, the folder you're in right now, where relative paths start from
+      - Your last command
+      - Where your files are backed up
+    answer: 1
+    why: The prompt always shows the current directory. When it changes, you've moved.
+  - id: r9
+    type: mcq
+    prompt: What's the difference between the terminal and File Explorer?
+    options:
+      - They show different files
+      - They show the same files. The terminal uses typed commands instead of clicks
+      - The terminal can only show system files
+      - File Explorer is newer
+    answer: 1
+    why: Both are views of the same files and folders. The terminal is text-only, and its commands can be saved and repeated exactly.
 cards:
   - id: path
     front: What is a path?
@@ -105,6 +174,15 @@ cards:
   - id: basic-cmds
     front: "PowerShell: where am I, what's here, go into a folder, make a folder?"
     back: "`Get-Location` (pwd), `Get-ChildItem` (ls), `cd name`, `mkdir name`. `cd ..` goes up one."
+  - id: extension
+    front: What does a file extension do?
+    back: The letters after the last dot (.txt, .pdf, .exe) tell Windows what kind of file it is, and so which program opens it. Only the last one counts, so invoice.pdf.exe is a program.
+  - id: drive-home
+    front: What are a drive and a home folder?
+    back: A drive is a whole storage device, named with a letter like C. Your home folder is your own folder on it, C:\Users\your-name, also written $HOME or ~.
+  - id: terminal-words
+    front: Terminal, PowerShell, command, prompt, current directory?
+    back: The terminal is the typing window. PowerShell is the one Windows uses. A command is one instruction. The prompt (PS C:\...>) says it's ready, and shows the current directory, the folder you're in.
 testOut:
   - id: t1
     type: mcq
@@ -133,17 +211,23 @@ videos: []
 ## In this lesson
 
 - What files, folders and drives are, and how they fit together.
-- How to write down exactly where a file is, called its **path**.
-- What file extensions are, and why you should always be able to see them.
+- Where your own files live: your **home folder**.
+- How to write down exactly where a file is, called its **path**, in two different ways.
+- What `.` and `..` mean in a path.
+- What file extensions are, what they decide, and why you should always be able to see them.
 - What a **terminal** is, and your first commands typed into one.
 
 You don't need any experience. If you've ever saved a document or a photo on a computer, you know enough to start.
 
 ## Everything is a file in a folder
 
-Everything on your computer that you can save, open or run is a **file**: a photo, a document, a song, and every program, including Groundwork itself. A file is a named chunk of information stored on the computer's disk.
+### Files
 
-Files live in **folders**. A folder is a named container that holds files, and it can also hold other folders. Folders are also called **directories**. The two words mean exactly the same thing, and you'll see both.
+Everything on your computer that you can save, open or run is a **file**: a photo, a document, a song, and every program, including Groundwork itself. A file is a named chunk of information stored on the computer's disk. It stays there when the computer is switched off.
+
+### Folders
+
+A computer holds hundreds of thousands of files. If they were all in one heap, you'd never find anything. So files live in **folders**. A folder is a named container that holds files, and it can also hold other folders. Folders are also called **directories**. The two words mean exactly the same thing, and you'll see both.
 
 Because folders can hold folders, everything forms a tree shape, branching out from the top:
 
@@ -161,9 +245,7 @@ C:
 └── Windows
 ```
 
-At the very top is a **drive**. A drive is a whole storage device, like the disk inside your laptop or a USB stick. On Windows, drives are named with a letter and a colon. The main one is almost always `C:`. A USB stick might show up as `D:` or `E:`.
-
-Each person who uses a Windows computer has a **home folder**: `C:\Users\` followed by their user name. That's where your Documents, Downloads and Pictures folders live. If your user name is sam, your home folder is `C:\Users\sam`.
+Read it from the top. `C:` holds three folders: Program Files, Users and Windows. Users holds sam. sam holds Documents, Downloads and Pictures. Documents holds one file, `cv.docx`.
 
 <details>
 <summary>Quick check: what's the difference between a folder and a directory?</summary>
@@ -171,7 +253,47 @@ Each person who uses a Windows computer has a **home folder**: `C:\Users\` follo
 Nothing. They're two names for the same thing.
 </details>
 
+### Drives
+
+At the very top of the tree is a **drive**. A drive is a whole storage device, like the disk inside your laptop or a USB stick. Everything on it, every folder and file, hangs from it.
+
+On Windows, drives are named with a letter and a colon. The main one, the disk inside the computer, is almost always `C:`. Plug in a USB stick and it might show up as `D:` or `E:`, with its own separate tree of folders.
+
+You can see your drives in File Explorer, under **This PC**. PowerShell can list them too. Here's a laptop with one drive:
+
+```text
+Name           Used (GB)     Free (GB) Provider      Root
+----           ---------     --------- --------      ----
+C                 321.89        153.93 FileSystem    C:\
+```
+
+One drive, called C, with about 322 GB used and 154 GB free.
+
+<details>
+<summary>Quick check: you plug in a USB stick and it appears as `E:`. Is it inside a folder on C?</summary>
+
+No. It's a separate drive, with its own tree of folders, starting at `E:\`.
+</details>
+
+### Your home folder
+
+Each person who uses a Windows computer gets their own folder for their own things. That's their **home folder**: `C:\Users\` followed by their user name. If your user name is sam, your home folder is `C:\Users\sam`.
+
+Your Documents, Downloads, Desktop and Pictures folders all live inside it. Someone else with an account on the same laptop has their own home folder next to yours, like `C:\Users\alex`.
+
+Because it's used so much, PowerShell has a short name for it: **`$HOME`**. Type `$HOME` in PowerShell and it prints your home folder's path. So `$HOME\Documents` means "the Documents folder in my home folder", whoever you are. You'll use it in the task.
+
+<details>
+<summary>Quick check: two people share a laptop, sam and alex. Where is alex's Downloads folder?</summary>
+
+`C:\Users\alex\Downloads`, inside alex's home folder. Each user has their own.
+</details>
+
 ## Paths are addresses
+
+### The problem
+
+When you need a file, you click through folders until you find it. But how do you tell someone else, or a program, where it is? "It's in Documents somewhere" isn't good enough. A computer needs the exact route.
 
 A **path** writes down exactly where a file or folder is, one folder at a time, from the top. It's like a street address, but for files:
 
@@ -184,7 +306,7 @@ C:\Users\sam\Documents\cv.docx
 └── the C drive
 ```
 
-Read it left to right as directions: start at drive C, go into Users, then into sam, then into Documents, and there's the file `cv.docx`.
+Read it left to right as directions: start at drive C, go into Users, then into sam, then into Documents, and there's the file `cv.docx`. Compare it with the tree above: the path is just the route down the tree.
 
 On Windows, the folders in a path are separated by a **backslash** `\`. On Mac and Linux computers, and in web addresses, they're separated by a **forward slash** `/`, like `/home/sam/cv.docx`. You'll see both all the time, so it's worth noticing which way the slash leans.
 
@@ -194,11 +316,36 @@ There are two ways to write a path.
 
 An **absolute path** starts from the drive, like `C:\Users\sam\Documents\cv.docx`. It's a complete address. It works from anywhere, like a full postal address with the country and city.
 
-A **relative path** starts from wherever you are right now. It's like saying "two doors down": it only makes sense if you know where you're standing. If you're already in `C:\Users\sam`, then the relative path `Documents\cv.docx` points to the same file as the absolute path above.
+A **relative path** starts from wherever you are right now. It's like saying "two doors down": it only makes sense if you know where you're standing. If you're already in `C:\Users\sam`, then the relative path `Documents\cv.docx` points to the same file as the absolute path above. You can tell them apart at a glance: an absolute path starts with a drive letter, and a relative one doesn't.
 
-### Shortcuts in paths
+Here's the same file, reached three ways, from different places:
 
-A few short symbols appear in paths all the time:
+| You're in | Path you type | Works? |
+| --- | --- | --- |
+| `C:\Users\sam\Documents` | `cv.docx` (relative) | Yes, it's right here |
+| `C:\Users\sam` | `Documents\cv.docx` (relative) | Yes, down one folder, then the file |
+| `C:\Users\sam` | `cv.docx` (relative) | **No.** It looks for `C:\Users\sam\cv.docx`, which doesn't exist |
+| Anywhere at all | `C:\Users\sam\Documents\cv.docx` (absolute) | Yes, always |
+
+The third row is the mistake everyone makes. A relative path is always joined onto the folder you're in. If you're in the wrong folder, the joined-up address points at nothing, and you get an error like this:
+
+```text
+Get-Content : Cannot find path 'C:\Users\sam\cv.docx' because it does not exist.
+```
+
+Notice that the error shows the **full** path it tried. That's your clue: compare it with where the file really is. You'll make this exact error on purpose in the task, then fix it both ways.
+
+So why not always use absolute paths? Because they're long, and they include your user name, so they break on anyone else's computer. Relative paths are short, and they keep working when a whole project folder is copied somewhere else. You'll use both.
+
+<details>
+<summary>Quick check: a friend sends you the instruction "open `reports\march.txt`". Is that absolute or relative, and what do you need to know?</summary>
+
+Relative: it doesn't start with a drive. You need to know which folder it starts from. Usually it's the project's main folder.
+</details>
+
+### `.` and `..`
+
+Two tiny symbols appear in paths all the time:
 
 | Symbol | Means | Example |
 | --- | --- | --- |
@@ -206,7 +353,18 @@ A few short symbols appear in paths all the time:
 | `..` | The folder one level up, called the **parent** | From `C:\Users\sam\Documents`, `..` is `C:\Users\sam` |
 | `$HOME` or `~` | My home folder | `$HOME\Documents` is `C:\Users\sam\Documents` for sam |
 
-You can chain them. From `C:\Users\sam\Documents`, the path `..\Pictures` means "go up to sam, then into Pictures".
+`..` is how you go **up** the tree, towards the drive. `cd ..` means "move to the parent folder". Watch the prompt when you do it:
+
+```text
+PS C:\Users\sam\Groundwork-Practice\files-lesson> cd ..
+PS C:\Users\sam\Groundwork-Practice>
+```
+
+The last folder dropped off the end. You went up one level.
+
+You can chain them. From `C:\Users\sam\Documents`, the path `..\Pictures` means "go up to sam, then into Pictures". And `..\..` goes up two levels.
+
+`.` seems pointless at first: why say "here"? You'll need it when running programs, in a later lesson, and you'll use it in the task to open "this folder" in File Explorer.
 
 <details>
 <summary>Quick check: you're in `C:\Projects\shop`. Where does `..\blog` point?</summary>
@@ -220,15 +378,40 @@ Some folder names have spaces, like `C:\Program Files`. When you type a path wit
 
 ## File extensions
 
-Most file names end with a dot and a few letters, like `.docx`, `.txt`, `.jpg` or `.exe`. That ending is the **extension**. It tells Windows what kind of file it is, and so which program should open it:
+### What they are
+
+Most file names end with a dot and a few letters, like `.docx`, `.txt`, `.jpg` or `.exe`. That ending is the **extension**. It tells Windows what kind of file it is, and so which program should open it when you double-click:
 
 | Extension | Kind of file | Opened by |
 | --- | --- | --- |
 | `.txt` | Plain text | Notepad |
+| `.html` | A web page | A web browser |
 | `.docx` | Word document | Microsoft Word |
 | `.jpg`, `.png` | Picture | The Photos app |
 | `.pdf` | Document for reading and printing | A browser or PDF reader |
 | `.exe` | A program | Nothing. Windows **runs** it. |
+
+### The extension decides, not the contents
+
+Here's the part that surprises people: the extension is just part of the **name**. Windows doesn't look inside the file to decide what it is. It goes by the name.
+
+In the task, you'll make a file `hello.txt`, then copy it to `hello.html`. The two files contain exactly the same text:
+
+```text
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        11/22/2026   6:06 PM             32 hello.html
+-a----        11/22/2026   6:06 PM             32 hello.txt
+```
+
+Same size, same text. But open them and `hello.txt` opens in Notepad, while `hello.html` opens in your web browser. Only the extension changed.
+
+That has two consequences:
+
+- Renaming `photo.jpg` to `photo.txt` doesn't turn a photo into text. It just confuses Windows, which now opens it in Notepad and shows gibberish.
+- A file can **pretend** to be something it isn't, just by its name. That's the trick in the warning below.
+
+### Turn them on
 
 Windows hides extensions by default, which is unhelpful. Turn them on now: open File Explorer (the yellow folder icon), click **View** at the top, then **Show**, then tick **File name extensions**. You'll need to see them for the rest of this course.
 
@@ -236,11 +419,19 @@ Windows hides extensions by default, which is unhelpful. Turn them on now: open 
 Only the **last** extension counts. A file called `invoice.pdf.exe` is a program, not a PDF. With extensions hidden, Windows shows it as `invoice.pdf`, so it looks like a harmless document. This is a classic trick used to spread harmful programs. Seeing extensions helps you spot it.
 </Callout>
 
+<details>
+<summary>Quick check: you rename `budget.xlsx` to `budget.txt`. Is it now a text file?</summary>
+
+No. The contents are still a spreadsheet. Windows will just try to open it with Notepad, and you'll see gibberish. Rename it back and it opens in Excel again.
+</details>
+
 ## The terminal
+
+### What it is
 
 So far you've only moved files around with the mouse, in File Explorer. There's another way: typing instructions.
 
-A **terminal** is a window where you type instructions for the computer and it types back the results. It's text only: no icons and no mouse clicks. Each instruction you type is called a **command**. You type a command, press **Enter**, and the computer carries it out.
+A **terminal** is a window where you type instructions for the computer and it types back the results. It's text only: no icons and no mouse clicks. Each instruction you type is called a **command**. You type a command, press **Enter**, and the computer carries it out, then shows you the result, if there is one.
 
 On Windows, the terminal program you'll use is called **PowerShell**. To open it, press the **Windows key**, type `powershell`, and press **Enter**. You'll see a mostly empty window with something like this:
 
@@ -248,21 +439,47 @@ On Windows, the terminal program you'll use is called **PowerShell**. To open it
 PS C:\Users\sam>
 ```
 
-That line is the **prompt**. It's the terminal saying "I'm ready, type a command". (Yes, it's the same word as an AI prompt, with a similar meaning: it's where the conversation happens.) The path in it tells you which folder you're currently in.
+That line is the **prompt**. It's the terminal saying "I'm ready, type a command". (Yes, it's the same word as an AI prompt, with a similar meaning: it's where the conversation happens.) The `PS` means PowerShell, and the path tells you which folder you're currently in.
 
 ### Why bother, when there's a mouse?
 
-File Explorer and the terminal show the **same files**. The terminal just uses typing instead of clicking. Developers use it because:
+File Explorer and the terminal show the **same files**. The terminal just uses typing instead of clicking. You'll prove that at the end of the task, by opening the folder you made in File Explorer. Developers use the terminal because:
 
 - It's faster for many jobs once you know the commands.
 - It can be repeated exactly. A list of commands can be saved and run again, but a sequence of mouse clicks can't.
 - Instructions for software are almost always written as terminal commands. Being comfortable here means you can follow any setup guide.
+- On many computers, especially the ones that run websites, there is no mouse at all.
+
+<details>
+<summary>Quick check: you make a folder by typing a command. Will it show up in File Explorer?</summary>
+
+Yes. They're two views of the same files. Anything you do in one appears in the other.
+</details>
 
 ### The current directory
 
-At any moment, the terminal is "in" one folder. That folder is the **current directory**, and the prompt shows it. When you type a relative path, it starts from there.
+At any moment, the terminal is "in" one folder. That folder is the **current directory**, and the prompt shows it. Two things depend on it:
 
-When PowerShell opens, you're usually in your home folder. You move around with `cd`, which stands for "change directory".
+- **Relative paths start from it.** `Get-Content plan.txt` looks for plan.txt in the current directory, and nowhere else.
+- **New files go into it.** If you create a file without giving a path, it's made in the current directory.
+
+When PowerShell opens, you're usually in your home folder. You move around with `cd`, which stands for "change directory". To check where you are, `Get-Location` prints it:
+
+```text
+Path
+----
+C:\Users\sam\Groundwork-Practice
+```
+
+(`Path` is a heading, and the dashes underline it. The answer is the line below.)
+
+Most "file not found" problems in a terminal come down to this: you're in a different folder from the one you think. `Get-Location` is how you find out.
+
+<details>
+<summary>Quick check: you're in `C:\Users\sam` and you create `todo.txt` without giving a path. Where does it go?</summary>
+
+`C:\Users\sam\todo.txt`. New files go into the current directory.
+</details>
 
 ### Your first commands
 
@@ -275,9 +492,29 @@ Each command has a name, and usually some extra words after it that say what to 
 | `mkdir` | Make a new folder | `mkdir notes` |
 | `Get-ChildItem` | List what's in the current folder (also called `ls`) | `Get-ChildItem` |
 | `Set-Content` | Create a file with some text in it | `Set-Content hi.txt "Hello"` |
+| `Get-Content` | Show what's in a file | `Get-Content hi.txt` |
 | `Copy-Item` | Copy a file | `Copy-Item hi.txt copy.txt` |
 | `Move-Item` | Move or rename a file | `Move-Item hi.txt hello.txt` |
+| `Invoke-Item` | Open a file, as if you'd double-clicked it | `Invoke-Item hi.txt` |
 | `explorer .` | Open the current folder in File Explorer | `explorer .` |
+
+Here's what `Get-ChildItem` prints in the task's folder, after you've made a few things:
+
+```text
+    Directory: C:\Users\sam\Groundwork-Practice\files-lesson
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        11/22/2026   5:55 PM                archive
+-a----        11/22/2026   5:55 PM             39 plan.txt
+```
+
+- **Directory** at the top is the folder being listed.
+- **Mode**: a `d` at the start means it's a folder (directory). A file has a dash there instead.
+- **LastWriteTime**: when it was last changed.
+- **Length**: a file's size, in bytes. One byte is roughly one letter, so plan.txt holds about 39 characters. Folders have no length.
+- **Name**: the file or folder name, extension included.
 
 Notice how the extra words follow the command, separated by spaces. That's why a path with a space needs quotes. Without them, `cd C:\Program Files` looks like `cd` followed by two separate things, `C:\Program` and `Files`.
 
@@ -286,21 +523,21 @@ You can run two commands on one line by putting a semicolon `;` between them: `m
 <details>
 <summary>Quick check: you type `cd ..`. What happens?</summary>
 
-The terminal moves up one level, into the parent of the current folder. The prompt shows the new path.
+The terminal moves up one level, into the parent of the current folder. The prompt shows the new path, with the last folder dropped off the end.
 </details>
 
 ## Your practice folder
 
-Groundwork made a folder called `Groundwork-Practice` inside your home folder: `C:\Users\your-name\Groundwork-Practice`. Every terminal task in this course happens inside it. That way nothing you try can affect your own documents.
+Groundwork made a folder called `Groundwork-Practice` inside your home folder: `C:\Users\your-name\Groundwork-Practice`, or `$HOME\Groundwork-Practice` for short. Every terminal task in this course happens inside it. That way nothing you try can affect your own documents.
 
-When you click **Check my work** on a task, Groundwork looks inside this folder for the files the task should have made. It only ever looks in there, and it only reads.
+When you click **Check my work** on a task, Groundwork looks inside this folder for the files the task should have made. It only ever looks in there, and it only reads. That's why each task starts by going into the practice folder, and why the hints often ask whether you were in the right folder: a file made somewhere else can't be found.
 
 How to do the task below:
 
 1. Click the **Copy** button next to a command.
 2. Click inside the PowerShell window, then **right-click** to paste. (Right-click means paste in PowerShell.)
 3. Press **Enter**.
-4. Read what comes back before moving on.
+4. Read what comes back before moving on. Some steps make red error text on purpose, and say so.
 
 <ConsultantNote>
 "I can't find the file" and "it says the file doesn't exist" are some of the most common problems you'll help people with. Nine times out of ten, the program is looking in a different folder from the one the person thinks. Asking "what's the full path?" solves a lot.
@@ -313,13 +550,15 @@ How to do the task below:
 | **File** | A named chunk of information on the disk: a document, photo, program, and so on |
 | **Folder / directory** | A named container for files and other folders |
 | **Drive** | A whole storage device, named with a letter, like `C:` |
-| **Home folder** | Your own folder, `C:\Users\your-name` |
+| **Home folder** | Your own folder, `C:\Users\your-name`. `$HOME` for short. |
 | **Path** | The address of a file or folder, written folder by folder |
 | **Absolute path** | A path that starts at the drive. Works from anywhere. |
 | **Relative path** | A path that starts from the folder you're in |
 | **`.` and `..`** | This folder, and the folder one level up (the parent) |
-| **Extension** | The letters after the last dot in a file name, saying what kind of file it is |
+| **Extension** | The letters after the last dot in a file name. Decides which program opens the file. |
 | **Terminal** | A window where you type commands and see the results |
 | **PowerShell** | The terminal program used on Windows in this course |
 | **Command** | One instruction typed into a terminal |
-| **Current directory** | The folder the terminal is in right now |
+| **Prompt** | The `PS C:\...>` line that says the terminal is ready, and shows where you are |
+| **Current directory** | The folder the terminal is in right now. Relative paths and new files start from it. |
+| **Practice folder** | `Groundwork-Practice` in your home folder, where every task happens and gets checked |

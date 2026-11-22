@@ -3,55 +3,68 @@ id: kinds-of-programs
 title: "Code, languages, and the programs that run them"
 order: 4
 topic: how-computers-run-software
-minutes: 60
-summary: What a programming language is, how code becomes something a computer can run, what Python, JavaScript and Node.js are, and why some files run when you double-click them while others need help.
+minutes: 85
+summary: What a programming language is, how code becomes something a computer can run, what Python, JavaScript and Node.js are, and why some files run when you double-click them while others need help or get blocked.
 connectivity: offline
 prerequisites:
   - id: the-terminal
     need: essential
-    why: You'll run programs from PowerShell, using redirect (>) to save their output.
+    why: You'll run programs from PowerShell, using redirect (>) to save their output, and read their errors.
   - id: bash-basics
     need: helpful
-    why: Introduces scripts on servers and the .sh file type.
-revision: 2
+    why: Introduces servers, scripts and the .sh file type.
+revision: 3
 teaches: [programming-language, source-code, machine-code, compiler, interpreter, python-lang, javascript-lang, browser, browser-runs-js, nodejs, console-log, file-types, call-operator, batch-file, execution-policy, npm-cmd-workaround, smartscreen]
-uses: [code, script, file-extension, terminal, powershell, command, redirect, path, absolute-path, practice-folder, shell, comment]
+uses: [code, script, file-extension, terminal, powershell, command, command-parts, redirect, pipe, reading-errors, shell, path, absolute-path, relative-path, dot-paths, practice-folder, comment, server-computer, operating-system, wildcard]
 predict:
   id: p1
   type: mcq
   prompt: You double-click a file called `hello.js` on a Windows laptop that doesn't have Node installed. What happens?
   options:
-    - The JavaScript runs
-    - It opens in a text editor or asks which app to use, because Windows has no program to run JavaScript files
+    - The JavaScript runs, just as it would with Node
+    - It doesn't run as intended. Windows hands it to whichever program is linked to .js, often an old Microsoft tool that shows an error, or a text editor
     - Windows downloads Node automatically
     - The file is deleted
   answer: 1
-  why: A `.js` file is a script, just text. It needs an **interpreter**, Node, to run it. A `.exe` is different, because it already contains instructions the computer can run directly.
+  why: A `.js` file is a script, just text. It needs the right **interpreter**, Node, to run it. On most Windows laptops, double-clicking it starts an old tool called Windows Script Host, which can't understand it and shows an error. A `.exe` is different, because it already contains instructions the computer can run directly.
 tasks:
   - id: run-scripts
     type: terminal
-    title: Write a program, then run it two ways
+    title: Write a program, run it the right way and the wrong ways
     instructions: |
-      You'll write a one-line JavaScript program, run it with Node, then wrap it in a `.bat` file, just like `start.bat` wraps Groundwork.
+      You'll write a one-line JavaScript program, look inside a real program for comparison, run your script with the wrong program and then the right one, wrap it in a `.bat` file just like `start.bat` wraps Groundwork, and meet the safety setting that blocks `.ps1` scripts.
 
-      Groundwork came with its own copy of Node, so nothing needs installing. Its folder isn't one Windows searches automatically yet (that's the lesson after next), so for now you'll give its full path each time.
+      Groundwork came with its own copy of Node, so nothing needs installing. Its folder isn't one Windows searches automatically yet (that's the lesson after next), so for now you'll give its full path each time. The Copy buttons fill in the real path for you.
     steps:
       - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
         command: cd $HOME\Groundwork-Practice; mkdir programs-lesson; cd programs-lesson
       - text: "Write a JavaScript program. It's one line of text in a file. `console.log(...)` is JavaScript for \"print this\"."
         command: Set-Content hello.js 'console.log("Hello from JavaScript, run by Node")'
-      - text: "Look at the file. It's plain text: nothing has run yet."
+      - text: "Look at the file. It's plain text, readable by you: nothing has run yet. This is source code."
         command: Get-Content hello.js
-      - text: "Run it. `&` means \"run the program at this path\". `node.exe` is the interpreter, and `hello.js` is the script it reads and runs."
+      - text: "For comparison, look at the first 16 pieces of Node itself, `node.exe`, a compiled program. `-Encoding Byte` shows each piece as a number, and `-TotalCount 16` stops after 16. You get a column of numbers starting 77, 90. That's what machine code and compiled programs are made of: numbers, not words."
+        command: Get-Content "{{nodeDir}}\node.exe" -Encoding Byte -TotalCount 16
+      - text: "Now run your script with the **wrong** program. `Invoke-Item` opens a file as if you'd double-clicked it. On most Windows computers, an error box from **Windows Script Host** appears, saying `'console' is undefined`: an old Microsoft tool tried to run your file and didn't understand it. (If an editor opens instead, that's the program your computer links to .js. Either way, it didn't run as Node would.) Close the box or window."
+        command: Invoke-Item hello.js
+      - text: "Try running Node by its path **without** `&`. You get red text: `Unexpected token 'hello.js'`. PowerShell saw a piece of text in quotes, not a program to run, and didn't know what to do with the word after it."
+        command: '"{{nodeDir}}\node.exe" hello.js'
+      - text: "Now the right way. `&` means \"run the program at this path\". `node.exe` is the interpreter, and `hello.js` is the script it reads and runs. It prints your message."
         command: '& "{{nodeDir}}\node.exe" hello.js'
-      - text: Run it again, saving what it prints with `>`, the redirect from the terminal lesson.
-        command: '& "{{nodeDir}}\node.exe" hello.js > from-node.txt'
-      - text: "Now write a `.bat` file: a list of commands for the older Windows shell, cmd. This one runs your script with the same Node."
+      - text: Run it again, saving what it prints with `>`, the redirect from the terminal lesson, and show the file.
+        command: '& "{{nodeDir}}\node.exe" hello.js > from-node.txt; Get-Content from-node.txt'
+      - text: "Now write a `.bat` file: a list of commands for cmd, the older Windows shell. This one runs your script with the same Node."
         command: Set-Content run-hello.bat '"{{nodeDir}}\node.exe" hello.js > from-bat.txt'
-      - text: "Run the `.bat` file. `.\\` means \"the file right here, in this folder\"."
-        command: .\run-hello.bat
-      - text: Look at what's in the folder. You've got a script, its output twice, and a batch file.
+      - text: "Run the `.bat` file. `.\\` means \"the file right here, in this folder\". cmd prints the command it's about to run, starting with the folder path and a `>`. That's normal for batch files. Then show what it saved."
+        command: .\run-hello.bat; Get-Content from-bat.txt
+      - text: "Now a PowerShell script, a `.ps1` file. Make one and try to run it. Most likely you get red text: `cannot be loaded because running scripts is disabled on this system`. That's the execution policy at work. (If it prints the greeting instead, your computer already allows scripts. Nothing is wrong.)"
+        command: Set-Content hello.ps1 'Write-Output "Hello from a PowerShell script"'; .\hello.ps1
+      - text: "Ask Windows what the policy is. On a new Windows laptop it's usually `Restricted`, meaning no `.ps1` scripts at all. The `.bat` file ran fine, because the policy only covers `.ps1`."
+        command: Get-ExecutionPolicy
+      - text: "Look at npm, the tool that comes with Node, in Groundwork's Node folder. There are three files: `npm` (for Bash), `npm.cmd` (a batch file) and `npm.ps1` (a PowerShell script). Save the list and show it. The `.ps1` one is what the execution policy blocks, which is why later lessons type `npm.cmd`."
+        command: Get-ChildItem "{{nodeDir}}\npm*" | Out-File npm-files.txt; Get-Content npm-files.txt
+      - text: Look at what's in the folder. You've got a script, its output twice, a batch file, a blocked PowerShell script and a list.
         command: Get-ChildItem
+      - text: "Optional, in your browser: press **F12** on any web page (this one works) to open the developer tools, click the **Console** tab, type `console.log(\"Hello from the browser\")` and press Enter. The browser's own JavaScript interpreter prints your message. It also prints `undefined` on the next line, which just means \"that line didn't produce a value\". Press F12 again to close it."
     checks:
       - path: programs-lesson/from-node.txt
         contains: Hello from JavaScript
@@ -59,6 +72,9 @@ tasks:
       - path: programs-lesson/from-bat.txt
         contains: Hello from JavaScript
         hint: Create run-hello.bat with the `Set-Content run-hello.bat ...` step, then run `.\run-hello.bat` in the same folder.
+      - path: programs-lesson/npm-files.txt
+        contains: npm.cmd
+        hint: "This is created by the `Get-ChildItem \"...\\npm*\" | Out-File npm-files.txt` step. Use the Copy button so the path to Groundwork's Node is filled in."
   - id: suspicious-attachment
     type: case
     title: The invoice attachment
@@ -126,6 +142,76 @@ recall:
       - Only inside Groundwork
     answer: 1
     why: JavaScript was made for web pages, so every browser can run it. Node.js lets the same language run anywhere else, such as in the terminal or on a server.
+  - id: r5
+    type: mcq
+    prompt: What's the difference between source code and machine code?
+    options:
+      - They're the same thing
+      - Source code is the text people write in a programming language. Machine code is the numbers a processor actually runs
+      - Machine code is for servers, source code for laptops
+      - Source code is secret, machine code is public
+    answer: 1
+    why: You saw both in the task. hello.js is readable text. node.exe starts with a column of numbers.
+  - id: r6
+    type: mcq
+    prompt: 'You type `"C:\Groundwork\.runtime\node\node.exe" hello.js` and get "Unexpected token ''hello.js''". What''s missing?'
+    options:
+      - Node isn't installed
+      - The & at the start. Without it, PowerShell treats the quoted path as plain text, not a program to run
+      - hello.js is broken
+      - The path needs forward slashes
+    answer: 1
+    why: '`& "path\to\program.exe"` tells PowerShell to run the program at that path. The quotes alone just make a piece of text.'
+  - id: r7
+    type: mcq
+    prompt: 'A `.ps1` script fails with "running scripts is disabled on this system", but a `.bat` file in the same folder runs fine. Why?'
+    options:
+      - The .ps1 file is broken
+      - Windows' execution policy blocks PowerShell scripts by default. It doesn't cover .bat files
+      - .bat files are newer
+      - You need the internet
+    answer: 1
+    why: The execution policy is a safety setting for .ps1 files only. That's why later lessons type npm.cmd, the batch version of npm, instead of npm, which can pick npm.ps1.
+  - id: r8
+    type: mcq
+    prompt: What is a batch file?
+    options:
+      - A compiled program
+      - A .bat or .cmd file listing commands for cmd, the older Windows shell, which runs them in order
+      - A zip of many files
+      - A JavaScript file
+    answer: 1
+    why: Groundwork's start.bat is one. Double-click it and cmd runs its commands, top to bottom.
+  - id: r9
+    type: mcq
+    prompt: 'A blue box says "Windows protected your PC" when you open a program you just downloaded. What should you do?'
+    options:
+      - Always click Run anyway
+      - Stop and think. Click More info, then Run anyway, only if you know exactly where the file came from and trust it
+      - Restart the computer
+      - Delete Windows
+    answer: 1
+    why: SmartScreen warns about programs Windows doesn't recognize. Most are harmless, but that's exactly how harmful ones arrive too.
+  - id: r10
+    type: mcq
+    prompt: Where does the text from `console.log("Hi")` appear?
+    options:
+      - In a pop-up window
+      - In the terminal, when Node runs it, or in the browser's Console panel, when a web page runs it
+      - In a file called console.txt
+      - Nowhere
+    answer: 1
+    why: console.log prints to wherever the JavaScript is running. With `>` you can redirect Node's output into a file, as in the task.
+  - id: r11
+    type: mcq
+    prompt: What is a programming language?
+    options:
+      - A spoken language computers understand
+      - Words and strict rules for writing instructions that people can read and a computer can follow, after translation
+      - A kind of file
+      - A program that runs other programs
+    answer: 1
+    why: Python and JavaScript are programming languages. The text written in them is source code, which an interpreter or compiler turns into something the processor can run.
 cards:
   - id: compiled-interpreted
     front: What's the difference between compiled and interpreted?
@@ -135,10 +221,22 @@ cards:
     back: ".exe is a Windows program. .bat is a cmd script. .ps1 is a PowerShell script. .sh is a Bash script. .py is Python and .js is JavaScript, which need their interpreters."
   - id: ps1-policy
     front: Why might a `.ps1` script refuse to run on Windows?
-    back: Windows' execution policy blocks PowerShell scripts by default, as a safety measure. `.bat` and `.cmd` files aren't blocked the same way.
+    back: Windows' execution policy blocks PowerShell scripts by default, as a safety measure. `.bat` and `.cmd` files aren't blocked the same way. That's why we type npm.cmd, not npm.
   - id: node
     front: What is Node.js?
     back: A program that runs JavaScript outside a web browser, for example in the terminal or on a server. Groundwork itself runs on Node.
+  - id: source-machine
+    front: Source code, machine code, programming language?
+    back: A programming language is words and rules for writing instructions. What people write in it is source code, as text. Machine code is the numbers the processor actually runs.
+  - id: call-op
+    front: What does `&` do in `& "C:\path\node.exe" hello.js`?
+    back: "It's PowerShell's call operator: \"run the program at this path\". Without it, the quoted path is just text, and you get Unexpected token."
+  - id: browser-js
+    front: What does a browser have to do with JavaScript?
+    back: Every browser (Chrome, Edge, Firefox) has a JavaScript interpreter built in. Web pages send JavaScript along, and the browser runs it to make the page interactive. F12, then Console, lets you type some yourself.
+  - id: smartscreen
+    front: What is SmartScreen?
+    back: The blue "Windows protected your PC" box for downloaded programs Windows doesn't recognize. More info, then Run anyway, only if you trust where it came from.
 testOut:
   - id: t1
     type: mcq
@@ -159,23 +257,74 @@ docs:
     url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies
   - title: "MDN: What is JavaScript?"
     url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/What_is_JavaScript
+  - title: "Microsoft: about Operators (the call operator &)"
+    url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_operators
 videos: []
 ---
 
 ## In this lesson
 
 - What a **programming language** is, and why there are so many.
-- How the code people write becomes something a computer can actually run.
+- How the code people write, **source code**, becomes **machine code** a computer can actually run, with a **compiler** or an **interpreter**.
 - What **Python**, **JavaScript** and **Node.js** are. You'll see these names in nearly every lesson from here on.
-- Which kinds of files run on their own, and which need another program to run them.
+- How a **browser** runs JavaScript, and how `console.log` prints.
+- Which kinds of files run on their own, which need another program, and which Windows blocks.
+- How to run a program by its path, what batch files are, and the warnings Windows shows about scripts and downloads.
 
 ## Code is text. Computers need numbers.
 
-In the first lesson of the course you saw that **code** is instructions for a computer, written as text. Here's the catch: a computer's processor, the chip that does the actual work, can't read text at all. It only understands **machine code**: long strings of numbers, each one a tiny instruction like "add these two numbers" or "copy this value over there".
+### Machine code
 
-Writing machine code by hand would be unbearably slow, and almost nobody does it. Instead, people write code in a **programming language**: a set of words and punctuation rules designed to be readable by humans *and* precise enough for a computer. The text people write is called **source code**.
+In the first lesson of the course you saw that **code** is instructions for a computer, written as text. Here's the catch: a computer's **processor**, the chip that does the actual work, can't read text at all. It only understands **machine code**: long strings of numbers, each one a tiny instruction like "add these two numbers" or "copy this value over there".
+
+You can see this for yourself. A program like `node.exe` is mostly machine code. In the task, you'll ask PowerShell to show the first 16 pieces of it as numbers, and get this:
+
+```text
+77
+90
+120
+0
+1
+0
+0
+0
+4
+0
+0
+0
+0
+0
+0
+0
+```
+
+That's what's inside a program: numbers, millions of them. (Each piece is a **byte**, a number from 0 to 255. These first few are a label that tells Windows "this is a program". The instructions themselves come later in the file.) Nobody can read that, and nobody wants to write it.
+
+### Programming languages
+
+So instead of writing numbers, people write code in a **programming language**: a set of words and punctuation rules designed to be readable by humans *and* precise enough for a computer.
+
+"Precise" is the important word. A spoken language is forgiving: say "pritn hello" to a friend and they'll understand. A programming language isn't. Every word and symbol has one exact meaning, and a single typo usually stops the whole thing with an error. That strictness is what lets a program turn the text into exact instructions, with no guessing.
+
+There are hundreds of languages because they're designed for different jobs: some for web pages, some for data, some for very fast programs, some to be easy to learn.
+
+### Source code
+
+The text people write in a programming language is called **source code**: the "source" that everything else is made from. Here's the source code of the program you'll write in the task, all of it:
+
+```javascript
+console.log("Hello from JavaScript, run by Node");
+```
+
+You can open source code in Notepad and read it. When people say "the code" of an app, they usually mean its source code. Programs you install usually don't include it: you get the finished, runnable version, and the source code stays with the people who made it.
 
 Then some program has to turn that source code into machine code. There are two main ways it happens.
+
+<details>
+<summary>Quick check: you open a file in Notepad and see readable words like `print` and `if`. Is it source code or machine code?</summary>
+
+Source code. Machine code is numbers, and looks like gibberish if you open it in Notepad.
+</details>
 
 ## Two ways to run code
 
@@ -183,25 +332,40 @@ Then some program has to turn that source code into machine code. There are two 
 
 A tool called a **compiler** reads the whole program once, ahead of time, and translates it into machine code. The result is a new file, like `app.exe`, that the computer can run directly.
 
+```text
+source code  →  compiler (once)  →  app.exe (machine code)  →  run it, any time
+```
+
 It's like translating a whole book into another language before publishing it. Readers get a translated book and never see the original.
 
 - **Good:** fast to run, and the person running it doesn't need any extra software.
 - **Bad:** after every change to the source code, you have to compile again.
 
-Languages usually compiled this way include C, C++, Go, Rust and C#.
+`node.exe` itself was made this way. Its source code was compiled, and you got the result. Languages usually compiled like this include C, C++, Go, Rust and C#.
 
 ### Interpreted
 
 The source code stays as a text file, a **script**. Each time you want to run it, a program called an **interpreter** reads the script and carries out its instructions as it goes.
 
+```text
+hello.js (source code)  →  interpreter reads it, every time  →  it runs
+```
+
 It's like having a live interpreter at a meeting, translating each sentence as it's spoken. The original is still there, and changes take effect immediately.
 
 - **Good:** change the script, run it again, and you see the change straight away.
-- **Bad:** whoever runs it needs the interpreter installed.
+- **Bad:** whoever runs it needs the interpreter installed, and the **right** one.
 
 **Python** and **JavaScript** are usually run this way.
 
-Real life is blurrier than this. Some interpreters secretly compile parts of the code while it runs, to make it faster. But the practical question is always the same: **can this file run by itself, or does it need another program?**
+### What goes wrong
+
+Two failures you'll meet, and the task shows the second:
+
+- **No interpreter at all.** Try to run a Python script on a computer without Python, and the command for it is "not recognized".
+- **The wrong program.** Double-click `hello.js` on most Windows laptops, and Windows hands it to an old Microsoft tool called **Windows Script Host**. It reads the file, doesn't understand `console`, and shows an error box saying `'console' is undefined`. The file is fine. The program running it is wrong.
+
+Real life is blurrier than this. Some interpreters secretly compile parts of the code while it runs, to make it faster. But the practical question is always the same: **can this file run by itself, or does it need another program, and which one?**
 
 <details>
 <summary>Quick check: a friend sends you `tool.exe` and `tool.py`. Which one needs extra software to run?</summary>
@@ -213,21 +377,61 @@ Real life is blurrier than this. Some interpreters secretly compile parts of the
 
 There are hundreds of programming languages. You'll mostly use two.
 
-**Python** is known for being easy to read. It's used for automating boring jobs, working with data, science, and AI. A line of Python:
+### Python
+
+**Python** is known for being easy to read. It's used for automating boring jobs, working with data, science, and AI. Python files end in `.py`, and they need the Python interpreter, which you'll install yourself later in this module. A line of Python:
 
 ```python
 print("Hello")
 ```
 
-**JavaScript** is the language of the web. Every web browser, like Chrome or Edge, has a JavaScript interpreter built in. That's how websites become interactive: when you click a button and something changes without the page reloading, that's usually JavaScript running in your browser. A line of JavaScript:
+`print` is Python's word for "show this". The text to show goes in quotes, inside the brackets.
+
+### JavaScript
+
+**JavaScript** is the language of the web. JavaScript files end in `.js`. A line of JavaScript:
 
 ```javascript
 console.log("Hello");
 ```
 
-`console.log(...)` is JavaScript's way of printing something. You'll see it in this lesson's task.
+That does the same job as the Python line: it prints `Hello`. Same idea, different words and punctuation. Every language has its own.
 
-You'll learn to read and write both properly in the *Reading code* module. For now, just recognize their names and their file extensions: `.py` for Python, `.js` for JavaScript.
+You'll learn to read and write both properly in the *Reading code* module. For now, recognize their names and their file extensions.
+
+<details>
+<summary>Quick check: you see a file called `report.py`. Which language is it in, and what runs it?</summary>
+
+Python. It needs the Python interpreter to run.
+</details>
+
+## JavaScript in the browser
+
+### Browsers
+
+A **browser** is the program you use to view websites: Chrome, Edge, Firefox or Safari. When you visit a website, the browser downloads the page's files and shows them to you.
+
+### Every browser is a JavaScript interpreter
+
+A plain web page just sits there. But click a button on a modern website and things happen without the page reloading: a menu opens, a basket count goes up, a message appears. Something on **your** computer is doing that.
+
+It's JavaScript. Websites send JavaScript code along with the page, and every browser has a JavaScript interpreter built in, which runs it. That's how websites become interactive. You don't install anything: the interpreter comes with the browser.
+
+You can talk to that interpreter directly. In any browser, press **F12** to open the **developer tools**, and click the **Console** tab. Type a line of JavaScript there and press Enter, and the browser runs it:
+
+```text
+> console.log("Hello from the browser")
+  Hello from the browser
+  undefined
+```
+
+Your message appears. The `undefined` underneath is the console adding "and that line didn't produce a value", which you can ignore. That's the last, optional step of the task.
+
+<details>
+<summary>Quick check: a friend's laptop has never had Node installed. Can it run JavaScript at all?</summary>
+
+Yes, in its web browser. Every browser has a JavaScript interpreter built in. It just can't run `.js` files from the terminal without Node.
+</details>
 
 ## Node.js: JavaScript outside the browser
 
@@ -237,9 +441,9 @@ For years, JavaScript could **only** run inside web browsers. Then **Node.js**, 
 node hello.js
 ```
 
-That made JavaScript useful for things that have nothing to do with web pages, like scripts, tools, and **servers**, the always-on programs you met in the Bash lesson.
+That made JavaScript useful for things that have nothing to do with web pages, like scripts, tools, and **servers**, the always-on computers and programs you met in the Bash lesson.
 
-**Groundwork itself is written in JavaScript and run by Node.** The black window you keep open while you study is Node, running Groundwork's code. And Groundwork brought its own copy of Node with it, in a folder inside the app, which is what you'll use in the task.
+**Groundwork itself is written in JavaScript and run by Node.** The black window you keep open while you study is Node, running Groundwork's code. Groundwork brought its own copy of Node with it, in a folder inside the app (`.runtime\node`), which is what you'll use in the task.
 
 <details>
 <summary>Quick check: what's the difference between JavaScript and Node.js?</summary>
@@ -247,19 +451,73 @@ That made JavaScript useful for things that have nothing to do with web pages, l
 JavaScript is a programming language. Node.js is a program, an interpreter, that runs JavaScript outside a web browser.
 </details>
 
+## Printing with `console.log`
+
+Programs need a way to show you something: a result, a message, a sign of progress. In JavaScript, that's **`console.log`**.
+
+```javascript
+console.log("Hello from JavaScript, run by Node");
+```
+
+| Part | Meaning |
+| --- | --- |
+| `console` | The place messages go. |
+| `.log` | "Write a line there." |
+| `( ... )` | What to write goes inside the brackets. |
+| `"Hello from ..."` | The text itself, in quotes so JavaScript knows it's text, not code. |
+| `;` | The end of the instruction. |
+
+Where the text appears depends on what's running the JavaScript:
+
+- **Node** prints it in the terminal, like any command's output. So `>` can redirect it into a file, which you'll do in the task.
+- **A browser** prints it in the Console tab of the developer tools.
+
+This is how most programmers first check what their code is doing: print it and look.
+
+<details>
+<summary>Quick check: you run `node hello.js > out.txt` and nothing appears on screen. Did console.log fail?</summary>
+
+No. `>` sent Node's output into out.txt instead of the screen. `Get-Content out.txt` shows the message.
+</details>
+
 ## Running a program by its path
 
-Normally, to run a program from the terminal, you type its name, like `node`. That only works if Windows knows where to find it. How Windows searches for programs is the topic of the lesson after next. Until then, you can always run a program by giving its **full path**:
+### The problem
+
+Normally, to run a program from the terminal, you type its name, like `node`. That only works if Windows knows where to find it. How Windows searches for programs is the topic of the lesson after next. Until then, you can always run a program by giving its **full path**.
+
+### The call operator `&`
 
 ```powershell
 & "C:\Groundwork\.runtime\node\node.exe" hello.js
 ```
 
-- The path is in quotes, in case it has spaces.
-- `&`, the **call operator**, tells PowerShell "run the program at this path", rather than treating the quoted text as just some text.
-- `hello.js` after it is an argument: the script for Node to run.
+| Part | Meaning |
+| --- | --- |
+| `&` | The **call operator**: "run the program at this path". |
+| `"C:\...\node.exe"` | The full path to the program, in quotes in case it has spaces. |
+| `hello.js` | An argument for Node: the script to run. It's a relative path, so Node looks for it in the current folder. |
 
-In the task, the Copy button fills in the real path to Groundwork's Node for you.
+Why is `&` needed? In PowerShell, something in quotes is just a piece of **text**. Type a quoted path on its own and PowerShell simply prints the text back. Put a word after it, and PowerShell doesn't know what to do:
+
+```text
+At line:1 char:40
++ "C:\Groundwork\.runtime\node\node.exe" hello.js
++                                        ~~~~~~~~
+Unexpected token 'hello.js' in expression or statement.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : UnexpectedToken
+```
+
+This error is laid out a little differently from the ones in the terminal lesson: PowerShell couldn't even understand the line, so it never ran any command. "Unexpected token" means "I didn't expect this word here". `char:40` and the `~~~~` point at the word it choked on. The `&` changes the meaning: "this text is a program: run it, with these arguments".
+
+In the task, the Copy button fills in the real path to Groundwork's Node for you. You'll make this error on purpose first.
+
+<details>
+<summary>Quick check: the path to a program has no spaces in it. Do you still need `&`?</summary>
+
+If you put it in quotes, yes. Without quotes and with no spaces, PowerShell will often run it anyway, but `&` with quotes always works, so it's the safe habit.
+</details>
 
 ## The file types you'll meet
 
@@ -272,17 +530,117 @@ In the task, the Copy button fills in the real path to Groundwork's Node for you
 | `.py` | A Python script | The Python interpreter |
 | `.js` | A JavaScript script | Node.js, or a browser |
 
-`start.bat`, the file you double-clicked to start Groundwork, is a batch file. It checks a few things, then asks Node to run Groundwork's JavaScript. In the task you'll make a tiny batch file that does the same thing with your own script.
+The extension is how you tell, before you run anything, whether a file is a program or a script, and if it's a script, what it needs.
+
+## Batch files
+
+A **batch file** is a text file, ending in `.bat` or `.cmd`, that lists commands for cmd. Run it, and cmd carries out the commands in order, top to bottom. It's the oldest kind of script on Windows, and it still works everywhere.
+
+`start.bat`, the file you double-clicked to start Groundwork, is a batch file. Here are its last few working lines:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\get-node.ps1"
+if errorlevel 1 goto failed
+
+".runtime\node\node.exe" "scripts\launch.mjs"
+```
+
+You don't need to follow all of it. The last line is the important one: it asks Groundwork's own Node to run Groundwork's JavaScript. (Notice that cmd doesn't need `&`. That's a PowerShell rule.)
+
+In the task you'll make a one-line batch file that does the same with your script:
+
+```bat
+"C:\Groundwork\.runtime\node\node.exe" hello.js > from-bat.txt
+```
+
+When you run it, cmd first prints each command before running it, after the folder it's in and a `>`:
+
+```text
+C:\Users\sam\Groundwork-Practice\programs-lesson>"C:\Groundwork\.runtime\node\node.exe" hello.js  1>from-bat.txt
+```
+
+That's not an error. It's cmd showing its working. (The `1>` is cmd's way of writing `>`.) Real batch files usually start with `@echo off` to hide this.
+
+<details>
+<summary>Quick check: why can a `.bat` file run Node when you double-click it, but a `.js` file can't?</summary>
+
+Windows knows to run `.bat` files with cmd, and the batch file itself says to use Node. A `.js` file, double-clicked, goes to whatever program Windows links to `.js`, which usually isn't Node.
+</details>
 
 ## Why .ps1 files are blocked
 
-By default, Windows won't run PowerShell script files (`.ps1`). Try, and you get an error mentioning "running scripts is disabled on this system". That setting is called the **execution policy**, and it exists to stop people being tricked into running harmful scripts.
+### The execution policy
 
-You'll meet one practical effect of this soon. Some tools, like **npm** (a tool that comes with Node, covered in the *Packages* lesson), install two versions of their command: a `.ps1` one and a `.cmd` one. In PowerShell, typing `npm` can pick the `.ps1` version and hit the block. Typing `npm.cmd` picks the batch version, which isn't blocked. That's why later lessons say `npm.cmd`.
+PowerShell scripts, `.ps1` files, can do anything you can do in PowerShell, including deleting files. Harmful ones arrive by email and download. So by default, Windows won't run them at all. That safety setting is called the **execution policy**.
 
-<Callout kind="warn" title="'Windows protected your PC'">
-That blue box is Windows **SmartScreen**. It appears for programs downloaded from the internet that Windows doesn't recognize. It's right to make you stop and think. Click **Run anyway** only when you know exactly where the file came from.
+Try to run one, as you will in the task, and you get this:
+
+```text
+.\hello.ps1 : File C:\Users\sam\Groundwork-Practice\programs-lesson\hello.ps1 cannot be loaded because running
+scripts is disabled on this system. For more information, see about_Execution_Policies at
+https:/go.microsoft.com/fwlink/?LinkID=135170.
+At line:1 char:1
++ .\hello.ps1
++ ~~~~~~~~~~~
+    + CategoryInfo          : SecurityError: (:) [], PSSecurityException
+    + FullyQualifiedErrorId : UnauthorizedAccess
+```
+
+As with every PowerShell error, the first lines say it all: which file, and why: "running scripts is disabled on this system". `Get-ExecutionPolicy` shows the setting. On a new laptop it says `Restricted`, meaning no scripts. Some computers have it set to `RemoteSigned` instead, which allows scripts made on the computer itself, so the task's script may run for you. Either is fine.
+
+Typing commands one at a time is never blocked. Only `.ps1` files are, and only `.ps1` files: the `.bat` file in the task runs without a problem.
+
+### npm and `npm.cmd`
+
+You'll meet one practical effect of this soon. **npm** is a tool that comes with Node (it's the subject of the *Packages* lesson). It installs three versions of its command side by side, and in the task you'll list them:
+
+```text
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----         11/7/2024   3:34 PM           2073 npm
+-a----         11/7/2024   3:34 PM            538 npm.cmd
+-a----         9/24/2025   6:03 AM           1700 npm.ps1
+```
+
+- `npm`, with no extension, is for Bash.
+- `npm.cmd` is a batch file.
+- `npm.ps1` is a PowerShell script.
+
+When you type plain `npm` in PowerShell, PowerShell prefers the `.ps1` version, and the execution policy blocks it, with the error above. Typing **`npm.cmd`** asks for the batch version by name, which isn't blocked. All three do exactly the same job. That's why later lessons say `npm.cmd`.
+
+<details>
+<summary>Quick check: a guide says to run `npm install`, and PowerShell says "running scripts is disabled". What do you type instead?</summary>
+
+`npm.cmd install`. It's the same command, using the batch file version of npm, which the execution policy doesn't block.
+</details>
+
+## "Windows protected your PC"
+
+The execution policy guards scripts. A different guard watches programs you download. Open a `.exe` that came from the internet and that Windows doesn't recognize, and a blue box appears:
+
+```text
+Windows protected your PC
+
+Microsoft Defender SmartScreen prevented an unrecognized app from starting.
+Running this app might put your PC at risk.
+More info
+                                                        [Don't run]
+```
+
+That's Windows **SmartScreen**. It doesn't mean the program is harmful. It means Windows hasn't seen enough people run it to know. Small, honest tools trigger it all the time. So do harmful ones, which is the point.
+
+- **Don't run** is the safe choice, and the default.
+- **More info** shows the file's name and publisher, and adds a **Run anyway** button.
+
+<Callout kind="warn" title="Before you click Run anyway">
+Ask: where exactly did this file come from? An official website you typed yourself, or a link in an email? Does the publisher shown under More info match who you expected? If you can't answer both, don't run it.
 </Callout>
+
+<details>
+<summary>Quick check: a client says "it showed a blue warning, so I clicked Run anyway, like always". What's the risk?</summary>
+
+That habit lets harmful programs through. SmartScreen only warns. Clicking past it every time removes the one moment to check where the file came from.
+</details>
 
 <ConsultantNote>
 "What language is it written in, and what does it need to run?" is one of the first questions to ask about any client system. A Python app needs Python on the server, in the right version. A compiled app might need a particular version of Windows. Missing pieces like these cause many failed launches.
@@ -292,16 +650,20 @@ That blue box is Windows **SmartScreen**. It appears for programs downloaded fro
 
 | Word | Meaning |
 | --- | --- |
+| **Processor** | The chip that does a computer's actual work |
 | **Machine code** | The numbers a processor actually runs |
-| **Programming language** | Words and rules for writing instructions humans can read and computers can follow |
+| **Programming language** | Words and strict rules for writing instructions humans can read and computers can follow |
 | **Source code** | The code people write, as text |
 | **Compiler** | Translates source code into machine code ahead of time, making a program like a `.exe` |
 | **Interpreter** | Reads a script and runs it, each time |
 | **Python** | A readable language for scripts, data and automation. Files end in `.py`. |
 | **JavaScript** | The language of the web. Runs in every browser. Files end in `.js`. |
+| **Browser** | The program you view websites with. Has a JavaScript interpreter built in. |
+| **Developer tools (F12)** | A browser's tools for programmers, including the Console |
 | **Node.js (Node)** | A program that runs JavaScript outside the browser |
 | **`console.log`** | JavaScript for "print this" |
 | **Call operator `&`** | PowerShell's way to run the program at a given path |
 | **Batch file** | A `.bat` or `.cmd` file of commands for cmd |
 | **Execution policy** | The Windows setting that blocks `.ps1` scripts by default |
-| **SmartScreen** | The "Windows protected your PC" warning for unknown downloads |
+| **`npm.cmd`** | The batch version of npm, which the execution policy doesn't block |
+| **SmartScreen** | The "Windows protected your PC" warning for unrecognized downloads |

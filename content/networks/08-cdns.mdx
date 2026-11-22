@@ -3,8 +3,8 @@ id: cdns
 title: "CDNs: copies close to everyone"
 order: 8
 topic: networks-and-the-web
-minutes: 55
-summary: How content delivery networks put copies of a site near every visitor. Covers what they should and must not cache, how to push out changes, and why they also soak up attacks.
+minutes: 85
+summary: How content delivery networks put copies of a site near every visitor. Covers hits and misses, what they should and must not cache, how to push out changes, and why they also soak up attacks. You'll read the caching rules a CDN would follow, and find Groundwork's own versioned file names.
 connectivity: offline
 prerequisites:
   - id: faster-http
@@ -16,9 +16,15 @@ prerequisites:
   - id: proxies
     need: helpful
     why: A CDN is a giant reverse proxy.
-revision: 1
+  - id: cookies-and-sessions
+    need: helpful
+    why: The task logs in with curl's cookie jar again.
+  - id: npm-run-dev
+    need: helpful
+    why: Versioned file names come from the build step and the dist folder.
+revision: 2
 teaches: [cdn, edge-server, origin-server, cache-hit-miss, hit-ratio, cache-purge, versioned-filenames, shared-cache-danger, ddos-intro]
-uses: [latency, round-trip, cache-control, etag, browser-cache, reverse-proxy, tls-termination, dns, http, http-header, cookie, session, server-program, static-site, build-step, function, return-statement, dictionary, dict-change, dict-key-access, in-operator, for-loop, if-statement, comparison-operators, arithmetic, express-intro, middleware, server-route, reviewing-ai-code]
+uses: [latency, round-trip, cache-control, etag, browser-cache, reverse-proxy, tls-termination, dns, cname-record, http, http-header, status-code, cookie, session, set-cookie-header, cookie-jar, server-program, static-site, build-step, dist-folder, vite, function, return-statement, dictionary, dict-change, dict-key-access, in-operator, for-loop, if-statement, comparison-operators, arithmetic, express-intro, middleware, server-route, reviewing-ai-code, curl, curl-dump-headers, curl-output-file, redirect, terminal, powershell, practice-folder, ip-address]
 predict:
   id: p1
   type: mcq
@@ -31,6 +37,38 @@ predict:
   answer: 1
   why: Sydney to London and back is around 250ms per round trip, and a page needs many of them. Copies near the visitor cut each trip to a few milliseconds. That's what a CDN does.
 tasks:
+  - id: cdn-rules
+    type: terminal
+    title: Read the rules a CDN would follow
+    instructions: |
+      A CDN decides what to keep by reading the origin's response headers. You'll read them yourself: one public file, one personal page, and Groundwork's own versioned file names.
+
+      You'll use curl's `-D`, `-o`, `-c`, `-b` and `-d` (from *Cookies and sessions* and *Faster HTTP*). Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir cdn-lesson; cd cdn-lesson
+      - text: "Fetch the practice catalog and save its headers. Find `cache-control: public, max-age=60`: any cache, including a CDN's edge, may keep this for 60 seconds and hand it to everyone."
+        command: curl.exe -s -D catalog-headers.txt -o NUL http://localhost:4314/catalog; Get-Content catalog-headers.txt
+      - text: Log in as ada, keeping the session cookie in a cookie jar. This prints nothing.
+        command: curl.exe -s -c cookies.txt -o NUL -d "username=ada&password=practice-password" http://localhost:4314/login
+      - text: "Fetch ada's personal page with her cookie, and save its headers too. Look for a cache-control line. There isn't one. The Learn section explains why that's a risk behind a CDN."
+        command: curl.exe -s -D me-headers.txt -b cookies.txt -o me.json http://localhost:4314/me; Get-Content me-headers.txt; Get-Content me.json
+      - text: "Download the page Groundwork itself sends your browser (it listens on port 4310), then pick out the lines that mention its asset files. `Select-String` finds lines containing some text, like Find in an editor. Notice the random-looking letters in each name."
+        command: curl.exe -s -o groundwork-page.html http://localhost:4310/; Select-String "assets/" groundwork-page.html > asset-names.txt; Get-Content asset-names.txt
+      - text: "Optional, only if you're online: run `curl.exe -sI https://www.cloudflare.com` twice and look for headers like `cf-cache-status` (HIT or MISS) and `age` (how many seconds the edge has held its copy). There's nothing to check for this step."
+    checks:
+      - path: cdn-lesson/catalog-headers.txt
+        contains: "public, max-age=60"
+        hint: Run the /catalog step with `-D catalog-headers.txt`, with Groundwork running.
+      - path: cdn-lesson/me.json
+        contains: Hello ada
+        hint: Run the login step first, then the /me step with `-b cookies.txt`. If it says not logged in, log in again.
+      - path: cdn-lesson/me-headers.txt
+        contains: "200 OK"
+        hint: Save the /me headers with `-D me-headers.txt`, after logging in.
+      - path: cdn-lesson/asset-names.txt
+        contains: /assets/index-
+        hint: Run the step that downloads http://localhost:4310/ and uses Select-String, with Groundwork running.
   - id: edge-sim
     type: python
     title: Simulate an edge server's cache
@@ -168,6 +206,51 @@ recall:
     type: self
     prompt: Why must a page showing a logged-in user's details never be cached as public by a CDN?
     modelAnswer: A CDN is a shared cache. It stores one copy and serves it to everyone who asks for that address. If it stores Ada's account page, the next person to request /account gets Ada's details. Personalized responses need Cache-Control private or no-store.
+  - id: r5
+    type: mcq
+    prompt: A site is put behind a CDN. What changes in its DNS?
+    options:
+      - The name now points at the CDN (often with a CNAME), so visitors reach the nearest edge server instead of the origin
+      - Nothing, the CDN works without DNS
+      - The origin gets a new domain name that visitors type
+      - Visitors must change their DNS server setting
+    answer: 0
+    why: DNS is how visitors find the CDN. The CDN then sends each visitor to an edge server near them, and only the edges talk to the origin.
+  - id: r6
+    type: mcq
+    prompt: You purge /app.js from the CDN, but some visitors still see the old version. Why?
+    options:
+      - A purge empties the CDN's edges, but not the copies already saved in visitors' own browser caches
+      - The purge failed
+      - CDNs can't purge JavaScript
+      - The origin still has the old file
+    answer: 0
+    why: Browsers keep their own copies, following the same max-age. Only a new file name reaches every cache at once.
+  - id: r7
+    type: mcq
+    prompt: Which change would raise a CDN's hit ratio for a site's logo?
+    options:
+      - A longer max-age, so each edge keeps its copy longer before going back to the origin
+      - Cache-Control no-store
+      - Purging the CDN every hour
+      - Adding a random number to the logo's address on every page load
+    answer: 0
+    why: Every expiry, purge or new address means another miss. A long max-age on a file that rarely changes means almost every request is a hit.
+  - id: r8
+    type: mcq
+    prompt: An attacker can't knock a site over through its CDN, so they send their flood straight to the origin server's own IP address. What prevents that?
+    options:
+      - Keeping the origin's address private and letting it accept traffic only from the CDN
+      - A bigger origin server
+      - A longer max-age
+      - Versioned file names
+    answer: 0
+    why: The CDN only protects what's behind it. If the origin answers anyone directly, an attacker who finds its address can go round the CDN.
+  - id: r9
+    type: short
+    prompt: An edge server gets a request for a file it has never stored. What's that called?
+    accept: ['miss']
+    answerText: A cache miss
 cards:
   - id: cdn
     front: What does a CDN do, in one sentence?
@@ -181,6 +264,18 @@ cards:
   - id: ddos
     front: How does a CDN help against a DDoS attack?
     back: A flood of traffic from many machines lands on the CDN's huge network, which can absorb and filter it, instead of on the origin server.
+  - id: edge-origin
+    front: Edge server vs. origin server?
+    back: "Edge: a CDN server near the visitor, keeping copies and answering most requests. Origin: the site's own server behind the CDN, the source of truth, asked only when an edge misses."
+  - id: hit-miss
+    front: What happens on a cache hit, and on a miss?
+    back: "Hit: the edge has a fresh copy and answers in a few milliseconds, without the origin. Miss: the edge fetches from the origin (the long trip), keeps a copy for next time, then answers."
+  - id: hit-ratio-card
+    front: What lowers a CDN's hit ratio?
+    back: Short max-ages, frequent purges, many different addresses for the same thing (like random bits added to the address), and responses marked private or no-store.
+  - id: no-header
+    front: A personal page is sent with no Cache-Control header at all. Is that safe behind a CDN?
+    back: "Not reliably. With no rule, the CDN falls back on its own settings, and a \"cache everything\" setting would share it. Say it explicitly: Cache-Control: private, no-store."
 testOut:
   - id: t1
     type: mcq
@@ -210,80 +305,249 @@ videos: []
 
 ## In this lesson
 
-Two lessons ago you saw that distance costs time on every round trip. Last lesson you saw how caching headers let a browser reuse a file. A **CDN** combines the two at a worldwide scale:
+In *TCP and UDP* you saw that distance costs time on every round trip. In *Faster HTTP* you saw how caching headers let a browser reuse a file. A **CDN** combines the two at a worldwide scale:
 
-- What a CDN is: **edge servers** near visitors, and an **origin** behind them.
+- The problem a CDN solves: far-away visitors, and an origin server that answers everyone.
+- What a CDN is: **edge servers** near visitors, and an **origin** behind them, and how a visitor ends up at the right one.
 - **Cache hits and misses**, and the **hit ratio**.
-- Getting changes out: **purging**, and **versioned file names**.
+- How the edge decides what to keep: your **Cache-Control** headers, which you'll read for real.
+- Getting changes out: **purging**, and **versioned file names**, which Groundwork itself uses.
 - The one thing a CDN must **never** cache.
 - How CDNs also absorb **DDoS** attacks.
 
-## Copies near everyone
+## The problem: one server, far away
 
-A **CDN** (content delivery network) is a company with servers in hundreds of cities around the world. Each of these is an **edge server**. When you put a site behind a CDN, its DNS points at the CDN, which sends each visitor to the nearest edge. The site's own server, now called the **origin**, sits behind it all.
+A small clothing shop in London runs its website on one server in London. It sells worldwide. Two things go wrong as it grows.
 
-Step through what happens:
+**Distance.** A visitor in Sydney is about 17,000 km away. A round trip from Sydney to London and back takes around 250ms, and no amount of money changes that, because it's limited by the speed of light in fiber. In *TCP and UDP* you saw that loading a page takes many round trips: DNS, the TCP handshake, the TLS handshake, the page, then its images, styles and scripts. Say 8 trips one after another. From Sydney that's 8 × 250ms, two full seconds of pure waiting. From a server in Sydney it would be 8 × 5ms, which is 40ms.
+
+**Everyone hits the same server.** Every visitor, everywhere, downloads every image from that one London server. The shop's homepage has 30 images. A thousand visitors an hour is 30,000 image downloads an hour, all from one machine, all identical.
+
+The browser cache from *Faster HTTP* doesn't fix either. It only helps the **second** visit by the **same** person. The first visit from Sydney still goes to London, and the London server still sends the logo to every new visitor.
+
+What would fix both: copies of the shop's files kept on servers close to each visitor, shared between all the visitors in that area.
+
+## What a CDN is
+
+A **CDN** (content delivery network) is a company that runs servers in hundreds of cities around the world, and keeps copies of its customers' files on them. Well-known CDNs include Cloudflare, Amazon CloudFront, Akamai, Fastly and Azure Front Door. GitHub Pages, which you used in Stage 1, sits behind one too.
+
+A CDN is a giant reverse proxy, the kind from *Proxies*: visitors talk to it, and it talks to the site's own server behind it. It has two kinds of machine in the story.
+
+### Edge servers: near the visitor
+
+An **edge server** is one of the CDN's servers, close to visitors: one in Sydney, one in Frankfurt, one in São Paulo, and hundreds more. "Edge" because they sit at the edge of the CDN's network, nearest the people using it. Each one keeps its own copies of files and answers visitors in its area.
+
+### The origin server: the source of truth
+
+The site's own server, the one in London, is now called the **origin server**, or just the **origin**: where the content originally comes from. It still runs the site's code and holds the real files. But visitors no longer talk to it. Only the edges do, and only when they need something they don't have.
+
+### How a visitor reaches the nearest edge
+
+Putting a site behind a CDN is mostly a DNS change, using the records from *Domains in practice*:
+
+1. The shop changes its DNS so `www.shop.example` points at the CDN, often with a CNAME like `www.shop.example.cdn-provider.example`. (Some CDNs become the domain's DNS host instead.)
+2. A visitor in Sydney asks DNS for `www.shop.example`. The CDN's DNS answers with the address of its **Sydney** edge. A visitor in Frankfurt asking the same question gets the **Frankfurt** edge's address.
+3. The visitor's browser connects to that edge, does the TLS handshake there (TLS termination, at the edge), and sends its request.
+4. The edge answers from its copy if it can. If not, it asks the origin, as you'll see next.
+
+The visitor never connects to the origin. Its address isn't in DNS any more.
+
+<details>
+<summary>Quick check: after a site moves behind a CDN, which machine does a visitor's browser actually connect to?</summary>
+
+The nearest edge server. DNS now points at the CDN, which hands out the address of an edge close to the visitor. Only the edges talk to the origin.
+</details>
+
+## Cache hits and misses
+
+Step through what happens at the edge:
 
 <Viz name="cdn-cache" />
 
-- On a **cache miss**, the edge doesn't have the file yet (or its copy has expired). It fetches it from the origin, keeps a copy, and answers.
-- On a **cache hit**, the edge already has a fresh copy and answers straight away. The origin isn't involved.
+When a request reaches an edge, there are two possible stories.
 
-The share of requests that are hits is the **hit ratio**. At 95%, only 1 in 20 requests ever reaches the origin. Visitors get files from a few miles away instead of an ocean away, and the origin handles a fraction of the traffic.
+**A cache miss**: the edge has no copy of that file, or its copy has expired.
 
-Well-known CDNs include Cloudflare, Amazon CloudFront, Akamai, Fastly and Azure Front Door. GitHub Pages, which you used in Stage 1, sits behind one too.
+1. Ada in Sydney asks the Sydney edge for `/logo.png`.
+2. The edge has no copy. It sends its own request to the origin in London: the long trip, 250ms.
+3. The origin answers with the logo and its headers.
+4. The edge **keeps a copy**, along with the time it was stored, then sends the logo on to Ada.
+
+**A cache hit**: the edge already has a fresh copy.
+
+1. Five minutes later, Sam, also in Sydney, asks the Sydney edge for `/logo.png`.
+2. The edge has a copy that's still fresh. It answers straight away, in a few milliseconds.
+3. The origin isn't involved at all. It doesn't even know Sam visited.
+
+Notice that the **first** visitor in each city pays for the miss, and everyone after them benefits. That's the difference from a browser cache, which only ever helps one person.
+
+Many CDNs tell you which story happened in a response header. The names vary by company: Cloudflare sends `cf-cache-status` (with values like `HIT` or `MISS`), CloudFront sends `x-cache`, and many send `age`, the number of seconds the edge has held its copy. If you're online, the task has an optional step to look for them.
 
 <details>
-<summary>Quick check: what happens on a cache miss?</summary>
+<summary>Quick check: Ada causes a miss for /logo.png at the Sydney edge. A minute later, Ben in Frankfurt asks for /logo.png. Hit or miss?</summary>
 
-The edge server doesn't have a fresh copy, so it fetches the file from the origin, keeps a copy for next time, and sends it on to the visitor.
+A miss. Each edge keeps its own copies. The Frankfurt edge has never stored the logo, so it fetches it from the origin too. Ben's colleagues in Frankfurt then get hits.
+</details>
+
+## The hit ratio
+
+The **hit ratio** is the share of requests an edge (or the whole CDN) answered from its copies. If 1,000 requests came in and 950 were hits, the hit ratio is 95%.
+
+Turn it around and it says how much work reaches the origin. At 95%, only 50 of those 1,000 requests reached London: one in twenty. At 50%, the origin still handles half the traffic and half the visitors still wait for the long trip.
+
+What drives it down:
+
+- **Short max-ages.** A copy that expires after 10 seconds is fetched again constantly.
+- **Too many different addresses.** `/logo.png?x=1` and `/logo.png?x=2` are different addresses to a cache, so each is a separate miss.
+- **Frequent purges** (coming up), which throw copies away.
+- **Personal responses**, which must not be cached at all, so every one is a miss by design.
+
+You'll measure hits and misses yourself in the Python task, and see how fast the hits add up once popular files are cached. That's why a busy site's hit ratio can be well over 90%.
+
+<details>
+<summary>Quick check: a CDN reports a 60% hit ratio. Out of 1,000 requests, how many reached the origin?</summary>
+
+400. The 600 hits were answered by edges, and the other 40% were misses that went on to the origin.
 </details>
 
 ## The CDN follows your headers
 
-How long does the edge keep a copy? Mostly, as long as the origin's **Cache-Control** header allows, the same header you met in *Faster HTTP*. `max-age=86400` means a day. (CDNs often let you override this in their settings, and some read a separate `s-maxage` meant just for shared caches.)
+How does an edge know how long its copy stays fresh? Mostly, it reads the same **Cache-Control** header you met in *Faster HTTP*, sent by the origin. You'll fetch this in the task, from Groundwork's practice API:
 
-That's why caching headers matter even more with a CDN. A browser's cache only affects one person. A CDN's cache affects **everyone**.
+```text
+HTTP/1.1 200 OK
+cache-control: public, max-age=60
+content-type: application/json
+etag: "catalog-v1"
+x-lab: groundwork-practice-api
+content-length: 288
+```
+
+Read as a CDN would:
+
+- `cache-control: public` means **shared** caches, like a CDN's edges, may keep a copy and hand it to anyone. (`private` would mean "only the visitor's own browser".)
+- `max-age=60` means a copy is fresh for 60 seconds. For a minute, every request at that edge is a hit. After that, the next request is a miss and the edge asks the origin again.
+- `etag: "catalog-v1"` lets the edge revalidate instead of downloading everything again, exactly like the browser did in *Faster HTTP*: it sends `If-None-Match`, and if nothing changed the origin answers a tiny 304.
+
+CDNs often let you override this in their own settings, and some also read `s-maxage`, a max-age meant just for shared caches. But the headers are the starting point.
+
+That's why caching headers matter even more with a CDN. A browser's cache affects one person. A CDN's cache affects **everyone**.
 
 ## Getting changes out
 
-Caching has an obvious downside: you fix a typo in your site's script, and visitors keep getting the old copy until it expires. Two ways out:
+Caching has an obvious downside. You fix a typo in `app.js` on the origin. The Sydney edge still has the old copy, with `max-age=86400`, a day. Everyone in Sydney keeps getting the typo until tomorrow. And every visitor who already loaded the page has the old copy in their own browser cache too. Two ways out.
 
-1. **Purging.** CDNs let you tell every edge "throw away your copy of `/app.js` now". It's useful in an emergency, but it doesn't reach copies already in visitors' browsers.
-2. **Versioned file names.** Put a fingerprint of the file's contents in its name: `app.3f9a1c.js`. When the file changes, so does its name, and so does the page's link to it. No cache anywhere has ever seen the new name, so everyone gets the new file at once. The old one is simply never asked for again.
+### Purging: throw the copies away
 
-Versioned names let you set huge max-ages (a year is common) on files, while the HTML page that links to them is cached briefly or not at all. Build tools like Vite do this automatically during `npm run build`. Look in a project's `dist` folder and you'll see names like `index-B3kL9xQa.js`. That's this.
+**Purging** means telling the CDN "throw away your copy of `/app.js`, everywhere, now". Every CDN has a button or a command for it. The next request at each edge is a miss, which fetches the fixed file from the origin.
+
+It's useful in an emergency, but it has limits:
+
+- It only reaches the **CDN's** copies. Visitors' **browsers** still hold the old copy until their max-age runs out. You can't purge someone's laptop.
+- Right after a purge, every edge misses at once, so the origin briefly gets a rush of traffic.
+- Someone has to remember to do it after every change.
+
+<details>
+<summary>Quick check: you purge /app.js. Ada, who visited an hour ago, still sees the typo. Why?</summary>
+
+Her browser kept its own copy, and its max-age hasn't run out. A purge only clears the CDN's edges, not visitors' browser caches.
+</details>
+
+### Versioned file names: never reuse a name
+
+The better fix is to make sure a changed file never has the same name as the old one. Put a fingerprint of the file's contents in its name: `app.3f9a1c.js`. Change one letter in the file, and the fingerprint, so the name, changes too: `app.8b20e7.js`. The page's link changes to the new name.
+
+Now nothing needs throwing away. No cache anywhere has ever seen `app.8b20e7.js`, so every cache, the CDN's and every browser's, misses once and fetches the new file. The old name is simply never asked for again, and its copies quietly expire. These are **versioned file names**.
+
+They let you set huge max-ages (a year is common) on the files, while the HTML page that links to them is cached briefly or not at all, so visitors always get the latest list of names.
+
+You don't do this by hand. Build tools like Vite do it during `npm run build`, which you met in *What "npm run dev" actually does*. Groundwork was built that way, and you'll see its own names in the task:
+
+```text
+groundwork-page.html:8:    <script type="module" crossorigin src="/assets/index-m3HwLc4d.js"></script>
+groundwork-page.html:9:    <link rel="stylesheet" crossorigin href="/assets/index-kXxvENq4.css">
+```
+
+`Select-String` printed the file name, the line number, then the line itself. Line 8 loads Groundwork's JavaScript, and line 9 its styles. The letters after `index-` are the fingerprint: your copy may show different ones, because each version of Groundwork gets its own. When Groundwork is updated, those names change, and your browser fetches the new files without anyone clearing anything.
+
+<details>
+<summary>Quick check: why can a file called app.3f9a1c.js safely be cached for a whole year?</summary>
+
+Because that name will only ever mean those exact contents. If the file changes, it gets a new name, and the page links to the new name instead.
+</details>
 
 ## What a CDN must never cache
 
-A CDN is a **shared cache**: one copy, served to everyone who asks for that address. That's wonderful for a logo and a disaster for a page that's different for each person.
+A CDN is a **shared cache**: it keeps **one** copy per address and serves it to everyone who asks for that address. That's wonderful for a logo and a disaster for a page that's different for each person.
 
-If Ada's account page is cached at `/account`, the next visitor who asks for `/account` gets **Ada's page**. This has happened to real companies, exposing customers' names, addresses and orders. Anything personalized needs:
+Follow it through:
+
+1. Ada logs in and visits `/account`. Her browser sends her session cookie. The origin builds a page with her name, address and orders.
+2. The response says `Cache-Control: public, max-age=86400`, perhaps because someone set "cache everything". The edge keeps a copy under the address `/account`.
+3. Ben visits `/account`. The edge has a fresh copy of `/account`, so it's a **hit**. It answers straight away, without asking the origin. Ben sees **Ada's** page.
+
+The edge did exactly what it was told. It doesn't know what a login is. It only knows the address. This has happened to real companies, exposing customers' names, addresses and orders. The flaw task shows the line of code that causes it.
+
+### Saying nothing isn't safe either
+
+In the task you'll fetch ada's personal page, `/me`, from the practice API. Its headers look like this:
+
+```text
+HTTP/1.1 200 OK
+content-type: application/json
+x-lab: groundwork-practice-api
+content-length: 80
+```
+
+There's no `cache-control` line at all. For the practice API that's fine: it's never behind a CDN, and it only answers your own computer. On a real site behind a CDN, though, "no rule" means the CDN falls back on its **own** settings. Many won't cache a response like this by default, but one "cache everything" switch in the CDN's dashboard, and they will. Personal responses should say so explicitly:
 
 ```text
 Cache-Control: private, no-store
 ```
 
-`private` means only the user's own browser may keep it, and `no-store` means nothing should. The flaw task shows exactly how this goes wrong.
+`private` means only the user's own browser may keep it, never a shared cache, and `no-store` means nothing should keep it at all.
 
 <Callout kind="warn" title="A rule of thumb">
-If a response depends on who's logged in, a shared cache must not store it. Cache public files hard, and personal pages not at all.
+If a response depends on who's logged in, a shared cache must not store it, and the response should say so. Cache public files hard, and personal pages not at all.
 </Callout>
 
-## More than speed
+<details>
+<summary>Quick check: a page says "Hello, Ada" at the top but is otherwise the same for everyone. Can a CDN cache it publicly?</summary>
 
-Because all traffic arrives at the CDN first, it's a natural place for other jobs:
+No. Anything that changes with who's logged in, even one word, is personal. The next visitor would see "Hello, Ada". Either keep the page private, or leave the greeting out of it and fill it in from a separate, private request.
+</details>
 
-- **TLS termination**: the CDN handles HTTPS and certificates at the edge.
-- **DDoS protection**: in a **DDoS** (distributed denial of service) attack, thousands of hijacked machines flood a site with traffic to knock it offline. A single origin server can't survive that, but a CDN's network is enormous, so it can absorb the flood and filter out the junk before it reaches the origin.
-- **Firewall rules**: blocking obvious attacks and abusive visitors at the edge. You'll meet this as a "WAF" in the Stage 4 security lessons.
+## DDoS attacks, and why CDNs absorb them
+
+Because all of a site's traffic arrives at the CDN first, it's a natural place for protection, and the biggest threat it handles is a DDoS.
+
+**The problem.** A **DoS** (denial of service) attack tries to knock a site offline by sending it more traffic than it can handle, the Black Friday problem from *Load balancers*, on purpose. A **DDoS** (distributed denial of service) sends it from thousands or millions of machines at once, usually ordinary computers, cameras and routers that have been hijacked without their owners knowing. The shop normally sees 50 requests a second. During an attack it might see 2 million, from addresses all over the world.
+
+**Why the origin can't survive it alone.** One server, or even ten, can't answer 2 million requests a second, and its internet connection fills up before its processor does. Blocking the attackers' addresses doesn't work either, because there are too many of them and they look like normal visitors.
+
+**What the CDN does:**
+
+1. The flood is aimed at the site's name, so DNS sends it to the CDN's edges, spread over hundreds of cities. Each edge gets a slice it can handle. The CDN's total capacity is enormous, because it's shared between all its customers.
+2. The edges filter: traffic that looks like an attack (the same request millions of times, odd patterns, known bad addresses) is dropped there.
+3. Cached files are answered from the edge anyway, so even real-looking requests rarely reach the origin.
+4. Only a trickle of genuine misses reaches the origin, which carries on as normal.
+
+There's one condition: the origin must **only** accept traffic from the CDN. If its own IP address is still public and answering anyone, an attacker who finds it can go round the CDN and flood the origin directly. That's a firewall rule, which is where the next lesson starts.
+
+CDNs also handle other jobs at the edge: TLS termination, as you saw, and rules that block obvious attacks on the site's code. You'll meet those as a "WAF" in the Stage 4 security lessons.
+
+<details>
+<summary>Quick check: why can a CDN survive a flood that would knock over the origin?</summary>
+
+Because the flood is spread across the CDN's servers in hundreds of cities, with far more total capacity than one origin, and the edges filter out attack traffic before it reaches the origin.
+</details>
 
 ## The simulation task
 
-In the task you'll write the heart of an edge server: a dictionary from path to the time the copy was stored, and the hit-or-miss decision for each request. Notice how quickly the hits add up once popular files are cached. That's why a busy site's hit ratio can be well over 90%.
+In the Python task you'll write the heart of an edge server: a dictionary from path to the time the copy was stored, and the hit-or-miss decision for each request. A copy younger than the `ttl` (the max-age) is a hit, and anything else is a miss that refreshes the copy. Notice how quickly the hits add up once popular files are cached.
 
 <ConsultantNote>
-A CDN is often the single biggest, cheapest performance win for a client with visitors far from their server, and many have a free tier. But the most common way to break one is "cache everything" with nothing excluded. When you set one up, list what may be cached publicly, check that every logged-in page sends `private` or `no-store`, and test it by logging in as two different users.
+A CDN is often the single biggest, cheapest performance win for a client with visitors far from their server, and many have a free tier. But the most common way to break one is "cache everything" with nothing excluded. When you set one up, list what may be cached publicly, check that every logged-in page sends `private` or `no-store`, make sure the origin only accepts traffic from the CDN, and test it by logging in as two different users.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -292,10 +556,11 @@ A CDN is often the single biggest, cheapest performance win for a client with vi
 | --- | --- |
 | **CDN** | A worldwide network of servers keeping copies of a site's files near visitors |
 | **Edge server** | A CDN server close to the visitor |
-| **Origin server** | The site's real server, behind the CDN |
+| **Origin server** | The site's real server, behind the CDN, asked only on a miss |
 | **Cache hit / miss** | The edge had a fresh copy / had to fetch from the origin |
 | **Hit ratio** | The share of requests answered from the CDN's copies |
-| **Purging** | Telling the CDN to throw away its copy now |
+| **Purging** | Telling the CDN to throw away its copy now. It doesn't reach browsers |
 | **Versioned file names** | Names like app.3f9a1c.js that change when the content does |
 | **Shared cache danger** | A personalized page cached publicly gets shown to other people |
-| **DDoS** | A flood of traffic from many machines, meant to knock a site offline |
+| **DDoS** | A flood of traffic from many hijacked machines, meant to knock a site offline |
+| **`Select-String`** | PowerShell's way to find the lines in a file that contain some text |

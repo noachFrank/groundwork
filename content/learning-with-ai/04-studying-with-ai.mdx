@@ -3,22 +3,22 @@ id: studying-with-ai
 title: "Studying with AI: quizzes, explaining back, and knowing when you're stuck"
 order: 4
 topic: learning-with-ai
-minutes: 45
+minutes: 65
 summary: Turn an AI assistant into a study partner that tests you, finds the holes in your understanding, and explains things a different way, plus what to do when you've been stuck too long.
 connectivity: offline
 prerequisites:
   - id: ai-as-a-tutor
     need: essential
-    why: Introduces the tutor routine that this lesson builds on.
+    why: Introduces the tutor routine and the learning loop that this lesson builds on.
   - id: when-ai-is-wrong
     need: essential
     why: You'll check AI's explanations against the lesson, because AI can be wrong.
   - id: asking-good-questions
-    need: helpful
-    why: Good questions make every technique here work better.
-revision: 1
+    need: essential
+    why: Good questions, copied error messages and rubber duck debugging all come back in this lesson.
+revision: 2
 teaches: [retrieval-practice, ai-quiz-prompt, explain-back, interleaving, another-angle, learning-log, stuck-rule]
-uses: [ai-assistant, prompt, tutor-not-ghostwriter, learning-loop, ai-hallucination, official-docs, good-question]
+uses: [ai-assistant, prompt, tutor-not-ghostwriter, learning-loop, ai-hallucination, official-docs, good-question, error-message, rubber-duck]
 predict:
   id: p1
   type: mcq
@@ -96,6 +96,32 @@ tasks:
 
       My prompt:
       {{ANSWER}}
+  - id: explain-it-back
+    type: explain
+    title: Explain it back
+    instructions: |
+      Time to try explaining back on something real, from two lessons ago. **Don't look back at that lesson** while you write: this is retrieval practice too. Write as if to a friend who has never used an AI assistant. When you've finished, compare with the checklist and the model answer. Wherever you were vague is the part to go back and re-read. If you have an AI assistant, paste in the feedback prompt too: its follow-up questions are the most useful part.
+    prompt: |
+      Explain to a friend why an AI assistant can be completely wrong while sounding completely sure, and what they should do about it.
+    rubric:
+      - Says how AI writes its answers (predicting likely-sounding text), not just "it makes mistakes"
+      - Explains why that means a wrong answer can sound just as confident as a right one
+      - Says why asking the AI "are you sure?" isn't a real check
+      - Gives a check from outside the AI, such as the official documentation or testing somewhere safe
+    minScore: 3
+    modelAnswer: |
+      An AI assistant doesn't look facts up as it writes. It writes what an answer to your question would most likely say, a word or so at a time, based on all the text it learned from. Usually that's right. But a made-up answer can sound just as likely as a true one, so it comes out in exactly the same confident tone. The AI has no reliable alarm that tells it it's making something up.
+
+      Asking "are you sure?" doesn't help, because the same machine just predicts a likely reply, which is usually a confident "yes".
+
+      So check anything that matters from outside the AI: look it up in the official documentation, written by the people who made the tool, or try it somewhere safe, like a test folder, and see what really happens.
+    gradingPrompt: |
+      I'm a beginner learning to code. I'm practising "explaining back": I've explained an idea in my own words, without looking at my notes. Please point out anything I got wrong or left vague, then ask me two follow-up questions, one at a time, that test whether I really understand it. Don't give me the answers to your questions until I've replied.
+
+      The idea: why an AI assistant can be completely wrong while sounding completely sure, and what to do about it.
+
+      My explanation:
+      {{ANSWER}}
 recall:
   - id: r1
     type: mcq
@@ -127,6 +153,36 @@ recall:
     accept: ['lesson', 'official', 'doc', 'source']
     answerText: Check it against the lesson, or the official documentation
     why: AI can be confidently wrong. The lesson and the official documentation are the sources to trust.
+  - id: r5
+    type: mcq
+    prompt: A quiz has ten questions, all about the lesson you just read. What's the weakness that interleaving fixes?
+    options:
+      - It's too long
+      - You always know which idea each question is about, so you never practise choosing the right one, and older topics get no practice
+      - The questions are too hard
+      - There's no weakness
+    answer: 1
+    why: Mixing in older topics makes you work out which idea applies, as real problems do, and keeps those older ideas from fading.
+  - id: r6
+    type: mcq
+    prompt: Which learning log entry will be most useful next week?
+    options:
+      - '"Did the questions lesson. Good."'
+      - '"Placeholders: swap the real password for YOUR_PASSWORD_HERE in the copy I share. Still unsure: is an email address private data?"'
+      - A copy of the lesson's Words table
+      - '"Studied for 45 minutes."'
+    answer: 1
+    why: It's in your own words, which is retrieval practice, and the "still unsure" line tells you exactly what to ask next time.
+  - id: r7
+    type: mcq
+    prompt: You've been stuck for 35 minutes, but in the last ten you found two new clues. Is it time for the stuck rule?
+    options:
+      - Yes. 30 minutes is a hard limit
+      - Not yet. You're still making progress. The rule is about 30 minutes with no progress
+      - Yes, give up on the exercise
+      - No. You should never ask for help
+    answer: 1
+    why: Progress, even slow progress, is productive struggle. The stuck rule kicks in when you're going round in circles.
 cards:
   - id: retrieval
     front: What's the most effective thing to do right after a lesson?
@@ -140,6 +196,15 @@ cards:
   - id: another-angle
     front: A lesson's explanation doesn't click. How can AI help?
     back: Ask for a different explanation, such as an everyday example or a simpler version, then check it against the lesson in case the AI is wrong.
+  - id: quiz-prompt
+    front: What are the rules of a good quiz-me prompt?
+    back: Say your level and the topic. One question at a time, answer held back until you've replied. Explain why. Start easy, get harder. Re-ask the ones you got wrong, worded differently.
+  - id: interleaving
+    front: What is interleaving, and why do it?
+    back: Mixing older topics into your practice. It keeps them from fading, and makes you work out which idea a question needs, like real problems do.
+  - id: learning-log
+    front: What goes in a learning log entry?
+    back: A few lines in your own words after each session, what you learned, and what you're still unsure about.
 testOut:
   - id: t1
     type: mcq
@@ -176,6 +241,7 @@ The first lesson gave you the routine for when you're stuck: try it yourself, as
 You'll learn:
 
 - Why answering questions from memory beats re-reading, and how to get an AI to quiz you properly.
+- Why mixing older topics into your practice, called **interleaving**, helps.
 - **Explaining back**: the fastest way to find the holes in your own understanding.
 - How to ask for a **different explanation** when a lesson doesn't click, and why you still check it.
 - Keeping a short **learning log**.
@@ -183,63 +249,185 @@ You'll learn:
 
 ## Remembering is a workout
 
-Think about the last time you read something, nodded along, and then couldn't remember it a week later. That's normal. Reading puts ideas in front of you, but it doesn't make you **use** them.
+### The problem
 
-What does work is pulling an idea **out** of your memory: answering a question with the lesson closed. It feels harder than re-reading, and that's the point. Every time you dig an idea out of memory, it gets easier to find the next time, a bit like a path through grass that gets clearer each time someone walks it. This is called **retrieval practice**, and it's one of the best-proven ways to learn anything.
+Think about the last time you read something, nodded along, and then couldn't remember it a week later. That's normal. Memories that aren't used fade, and they fade fastest in the first few days.
 
-You've already been doing it. Groundwork's **Recall** step, where you answer from memory with no notes, is retrieval practice. So are the review cards that come back days later. An AI assistant lets you do more of it, on anything, whenever you want.
+The usual fix people reach for is re-reading. It feels productive: every sentence looks familiar, so it feels like you know it. But in the first lesson you met the **illusion of fluency**: recognizing something isn't the same as being able to produce it. Re-reading builds recognition. It's like practising for a driving test by watching someone else drive.
+
+### What works instead
+
+What does work is pulling an idea **out** of your memory: answering a question with the lesson closed. This is called **retrieval practice**, and it's one of the best-proven ways to learn anything.
+
+Here's the picture. Every time you dig an idea out of memory, the route to it gets stronger, a bit like a path through grass that gets clearer each time someone walks it. Re-reading is like looking at a photo of the path. It doesn't wear the path in at all.
+
+That's also why it feels harder than re-reading. The effort of remembering, the "oh, what was it...", is the part that does the work. A question you have to think about for ten seconds helps more than one you answer instantly.
+
+### Where you're already doing it
+
+You've been doing retrieval practice since the first lesson:
+
+| In Groundwork | Why it's retrieval practice |
+| --- | --- |
+| **Recall** step | You answer from memory. Your notes are hidden. |
+| **Reviews** page | Key ideas come back as cards days and weeks later, so you dig them out again |
+| **Predict** question | Not quite retrieval, but the same idea: you commit to an answer before you see it |
+
+An AI assistant lets you do more of it, on anything, whenever you want.
 
 <details>
-<summary>Quick check: re-reading a lesson or answering questions about it with the lesson closed. Which builds memory better?</summary>
+<summary>Quick check: you try to remember an idea, struggle, and get it wrong. Was that wasted effort?</summary>
 
-Answering with the lesson closed. Re-reading makes ideas feel familiar, but pulling them out of memory is what makes them stick.
+No. The struggle to remember is what strengthens the memory, and the correct answer sticks much better after a real attempt. Getting it wrong also tells you exactly what to go back to.
 </details>
 
 ## Getting an AI to quiz you properly
 
-Asking "quiz me on DNS" usually gets you a list of ten questions with the answers right underneath. That's re-reading with extra steps: your eyes slide to the answer before your brain has done any work.
+### The problem with "quiz me"
 
-A good quiz prompt sets a few rules:
+Asking "quiz me on asking good questions" usually gets you something like this. (These conversations are examples written to show the pattern, not copied from a real chat.)
 
 ```text
-I'm a beginner and I've just finished a lesson on files and folders.
+You: Quiz me on asking good questions.
+AI:  Sure! Here are 5 questions:
+     1. What should a good question include? Answer: Your goal, the
+        exact error, what you've tried and your setup.
+     2. What is a placeholder? Answer: An obviously fake stand-in...
+     3. ...
+```
+
+The answers are right underneath the questions. Your eyes slide to them before your brain has done any work. That's re-reading with extra steps.
+
+### A prompt that sets the rules
+
+A good **quiz-me prompt** sets a few rules:
+
+```text
+I'm a beginner and I've just finished a lesson on asking good questions.
 Quiz me on it. Ask ONE question at a time and wait for my answer.
 Don't show the answer until I've replied. Then tell me if I was
 right and explain why in a sentence or two. Start easy, get harder.
 At the end, ask me again about the ones I got wrong, worded differently.
 ```
 
-Each line has a job:
+Each part has a job:
 
-- **"I'm a beginner … a lesson on files and folders"** keeps the questions at the right level and on the right topic. You can paste in the lesson's "Words in this lesson" table to keep it focused.
-- **"One question at a time … don't show the answer"** forces you to remember instead of recognize.
-- **"Explain why"** turns a wrong answer into a mini-lesson, not just a red cross.
-- **"Ask again … worded differently"** makes sure you understood the idea, not just memorized one sentence.
+| Part | Its job |
+| --- | --- |
+| "I'm a beginner ... a lesson on asking good questions" | Keeps the questions at your level and on the right topic. You can paste in the lesson's "Words in this lesson" table to keep it focused. |
+| "ONE question at a time ... wait for my answer" | Forces you to remember instead of recognize |
+| "Don't show the answer until I've replied" | Stops it giving answers away, which AI tends to do to be helpful |
+| "Explain why" | Turns a wrong answer into a mini-lesson, not just a red cross |
+| "Start easy, get harder" | Builds up instead of starting with something you can't answer |
+| "Ask again ... worded differently" | Checks you understood the idea, not just memorized one sentence |
 
-### Mix in older topics
+With those rules, the conversation looks quite different:
 
-Add one more line: *"Also include one question about something I learned last week, like the terminal."* Ideas you never revisit fade. Mixing topics also makes you work out **which** idea a question needs, which is exactly what real problems ask of you. Mixing topics like this is called **interleaving**.
+```text
+AI:  Question 1: why should you copy an error message instead of
+     retyping it?
+You: I think so it looks neater?
+AI:  Not quite. It's because every word is a clue: retyping or
+     summarizing loses details, and the exact words can be searched
+     for. Question 2: ...
+```
+
+That wrong answer, corrected straight away, is exactly where the learning happens.
 
 <Callout title="Answer for real">
 Type your actual answer, even if you're unsure. "I think it's something about the folder above?" is a perfectly good answer. A guess that's wrong, then corrected, sticks better than no guess at all. That's also why every Groundwork lesson starts with Predict.
 </Callout>
 
-## Explaining back
+<Callout kind="warn" title="Check the quiz's answers too">
+The AI marking your answers is still an AI, and it can be confidently wrong. If its "correct answer" disagrees with the lesson, trust the lesson.
+</Callout>
 
-Here's a test of whether you really understand something: can you explain it in plain words to someone who's never heard of it? Wherever you get vague, wave your hands or say "it just sort of works", there's a hole in your understanding.
+<details>
+<summary>Quick check: the AI gives you five questions with the answers hidden further down the page. Is that good enough?</summary>
 
-AI is a great audience for this, because it can push back. Try:
+Not really. It's too easy to glance down. Ask for one question at a time, with each answer held back until you've replied.
+</details>
+
+## Interleaving: mix in older topics
+
+### The problem
+
+Imagine every quiz you take is only about the lesson you just finished. Two things go wrong.
+
+First, the older lessons never come up, so they fade. By the time you're learning about websites, the first few lessons are fuzzy.
+
+Second, and less obviously, you never have to work out **which** idea a question needs. If the quiz is about placeholders, the answer is about placeholders. But real problems don't come labelled. When something goes wrong at work, nobody tells you "this one's about checking the official docs". Part of the skill is recognizing which idea applies.
+
+### The fix
+
+**Interleaving** means mixing different topics together in your practice, instead of doing all of one, then all of the next. It feels harder and messier than practising one topic at a time. That's a good sign: you're doing the "which idea is this?" work that real problems need.
+
+Compare two quizzes after the lesson on asking good questions:
+
+| One topic at a time | Interleaved |
+| --- | --- |
+| 1. What goes into a good question? | 1. What goes into a good question? |
+| 2. Why copy an error message exactly? | 2. Why can't you judge an AI answer by its tone? *(older lesson)* |
+| 3. What is a placeholder? | 3. What is a placeholder? |
+| 4. What is a minimal example? | 4. Why does every lesson start with Predict? *(much older)* |
+
+In the second quiz, you can't coast. Each question makes you stop and think: which lesson, which idea?
+
+To do it with an AI, add one line to your quiz-me prompt:
 
 ```text
-I'm going to explain what a file path is, in my own words, as if to a
-friend who doesn't use computers much. Then point out anything I got
+Also include one or two questions about earlier topics, such as
+checking AI answers, or the tutor routine, mixed in among the others.
+```
+
+Groundwork's Reviews page does this for you, too: cards from different lessons come back mixed together.
+
+<details>
+<summary>Quick check: why does an interleaved quiz feel harder, and is that a problem?</summary>
+
+It's harder because you have to work out which idea each question is about, and remember older material. That's not a problem: that extra effort is exactly what makes it work.
+</details>
+
+## Explaining back
+
+### The problem it solves
+
+Here's a test of whether you really understand something: can you explain it in plain words to someone who's never heard of it? Not repeat the lesson's sentences, but explain it?
+
+Wherever you get vague, wave your hands or say "it just sort of works", there's a hole in your understanding. The trouble is that you can't see those holes by reading. They only show up when you try to explain.
+
+### How to do it
+
+**Explaining back** is explaining an idea in your own words, then letting someone find the gaps. AI is a great audience for this, because it can push back. Try:
+
+```text
+I'm going to explain what a placeholder is, in my own words, as if to
+a friend who doesn't use computers much. Then point out anything I got
 wrong or left vague, and ask me two follow-up questions that test
 whether I really understand it.
 ```
 
-Then write your explanation **without looking at the lesson**. The follow-up questions are the valuable part: they find the edge of what you know. When you hit a question you can't answer, you've found exactly what to go back and re-read. This is **explaining back**.
+Then write your explanation **without looking at the lesson**.
 
-Some Groundwork lessons have an "Explain it to a client" task that works the same way: you write an explanation, score it against a checklist, and you can paste it into an AI for feedback. Being able to explain technical ideas simply is a big part of a consultant's job, so this is practice for the work itself, not just for learning.
+### What it looks like
+
+Here's an example of how it can go (written to show the pattern):
+
+```text
+You: A placeholder is when you take the password out of your code
+     before you show it to someone, so they can't see it.
+AI:  Good start: keeping the password private is the point. But "take
+     it out" is a bit vague. Two questions:
+     1. Why replace the password with something, instead of just
+        deleting the line?
+     2. Why use YOUR_PASSWORD_HERE rather than some random letters?
+```
+
+The follow-up questions are the valuable part: they find the edge of what you know. If you can't answer question 1, you've found exactly what to go back and re-read. That's far more useful than a vague feeling that you "sort of get placeholders".
+
+It's the same idea as rubber duck debugging, from the last lesson, aimed at your understanding instead of your code: saying every step out loud shows up the step you'd been skipping.
+
+Some Groundwork lessons have an "Explain it to a client" task that works the same way: you write an explanation, score it against a checklist, and you can paste it into an AI for feedback. Being able to explain technical ideas simply is a big part of a consultant's job, so this is practice for the work itself, not just for learning. You'll try it in the **Explain it back** task in this lesson.
 
 <details>
 <summary>Quick check: when you're explaining back, which part shows you what to study next?</summary>
@@ -249,12 +437,18 @@ The places where you get vague or stuck, and the follow-up questions you can't a
 
 ## When a lesson doesn't click: ask for another angle
 
-Sometimes you read an explanation twice and it still doesn't land. That's not a sign you can't learn this. Often the explanation just isn't the right one **for you**. A different example, a different comparison or a simpler version can make it click.
+### The problem
 
-AI is very good at this:
+Sometimes you read an explanation twice and it still doesn't land. That's not a sign you can't learn this. Often the explanation just isn't the right one **for you**. Maybe the comparison it uses is about something you've never done, or it skips a step that's obvious to the writer but not to you.
+
+A different example, a different comparison or a simpler version can make it click. Asking for a fresh explanation like this is getting **another angle**.
+
+### How to ask
+
+AI is very good at this, because it can produce as many explanations as you like:
 
 ```text
-I'm learning about relative paths. This paragraph from my course doesn't
+I'm learning about API keys. This paragraph from my course doesn't
 make sense to me: [paste the paragraph]. Can you explain the same idea
 a different way, with an everyday example? Keep it short.
 ```
@@ -264,43 +458,91 @@ Other useful versions:
 - *"Explain it as if I'm 12."*
 - *"Give me three different examples, from simple to realistic."*
 - *"What's the most common misunderstanding about this?"*
+- *"Which part of this paragraph is the key idea, and which parts are detail?"*
 
-Asking for a fresh explanation like this is getting **another angle**.
+The same idea can come back very differently. For API keys, you might get "it's like a hotel key card: the door doesn't care who you are, only that you're holding the card", or "it's like a company bank card that a program carries around". Both point at the same thing: whoever holds it gets in, as you. If the first comparison doesn't help, ask for another.
+
+### Then check it
 
 <Callout kind="warn" title="Then check it against the lesson">
-A different explanation is still an AI answer, and AI can be confidently wrong. Read the lesson again after the new explanation. If they seem to disagree, trust the lesson or the official documentation, not the AI, and maybe flag the lesson so it can be improved.
+A different explanation is still an AI answer, and AI can be confidently wrong. Read the lesson again after the new explanation. If they seem to disagree, trust the lesson or the official documentation, not the AI, and flag the lesson so it can be improved.
 </Callout>
 
+Re-reading the lesson after a fresh explanation is also a good test in itself. If the paragraph that confused you now makes sense, the new angle worked. If it still doesn't, ask a more specific question about the exact sentence that loses you.
+
+<details>
+<summary>Quick check: the AI's new explanation is really clear, but it says something the lesson doesn't. What do you do?</summary>
+
+Check it against the lesson and, if it matters, the official documentation. A clear explanation can still be wrong. If the lesson seems wrong or unclear, flag it.
+</details>
+
 ## Keep a learning log
+
+### The problem
+
+Two things are easy to lose when studying alone. One is the small "I'm still not sure about..." thoughts you have at the end of a session, which are gone by the next day. The other is any sense of progress: on a slow day, it can feel like you've learned nothing for weeks.
+
+### What it is
 
 A **learning log** is a few lines you write after each study session, in your own words. Nothing fancy:
 
 ```text
-Tue: Relative paths. ".." means the folder above. Finally get it:
-it's like directions from where you're standing, not a full address.
-Still unsure: when do I need the full path instead?
+Tue: Asking good questions. Copy the error exactly, every word is a
+clue. Placeholders: swap the password for YOUR_PASSWORD_HERE in the
+copy I share, so the line still makes sense. Still unsure: is an
+email address private data, or only names and phone numbers?
 ```
+
+That entry has three parts: what you studied, what it means in your own words, and what you're still unsure about. Compare it with an entry like "Did the questions lesson. Good." That one takes no effort to write, and tells you nothing next week.
 
 It takes two minutes and does three jobs:
 
-1. Writing it is itself retrieval practice.
+1. Writing it, without looking, is itself retrieval practice.
 2. The "still unsure" line tells you, or your AI tutor, exactly what to ask next time.
 3. Weeks later, you can see how far you've come, which helps a lot on the days it feels slow.
 
-Every Groundwork lesson has a **notes** box, which is a good place for this. You can also paste your log into an AI and ask it to quiz you on everything from the past week.
+Every Groundwork lesson has a **My notes** box at the side, which is a good place for this. You can also paste your log into an AI and ask it to quiz you on everything from the past week, which is interleaving for free.
+
+<details>
+<summary>Quick check: is copying the lesson's Words table into your notes a good learning log?</summary>
+
+Not really. Copying isn't retrieval, and it's not in your own words. Write what you remember and understood, then add what you're still unsure about.
+</details>
 
 ## Knowing when you're stuck too long
 
-Some struggle is good. It's how you find out where your understanding ends. But past a certain point, struggling stops teaching you anything and just eats your evening.
+### Good struggle and bad struggle
+
+Some struggle is good. It's how you find out where your understanding ends, and working something out for yourself makes it stick. The routine in the first lesson depends on it.
+
+But there's a difference between struggling and being stuck:
+
+| Productive struggle | Being stuck |
+| --- | --- |
+| You're trying new things | You're trying the same thing again and again |
+| Each attempt teaches you something, even if it fails | You can't say what you've learned in the last half hour |
+| You're focused | You're frustrated, or reading the same lines without taking them in |
+
+Past a certain point, struggling stops teaching you anything and just eats your evening.
+
+### The stuck rule
 
 A simple rule: **if you've made no progress for about 30 minutes, change something.** In order:
 
-1. **Write down exactly what you tried** and what happened. Surprisingly often, the answer appears while you're writing it out.
-2. **Ask your AI tutor for a bigger hint**, pasting in what you wrote.
+1. **Write down exactly what you tried** and what happened, including any error message, copied. Surprisingly often, the answer appears while you're writing it out. It's rubber duck debugging again.
+2. **Ask your AI tutor for a bigger hint**, pasting in what you wrote. What you wrote is most of a good question already.
 3. **Take a break.** A walk really does help. Your brain keeps working on it.
-4. **Ask a person**, and **flag the lesson**. In Groundwork, the "How clear was this?" question and the problem button are there for exactly this. If something is confusing you, it's probably confusing other people too, and the lesson can be fixed.
+4. **Ask a person**, and **flag the lesson**. In Groundwork, use **Something unclear or wrong?** at the side of the lesson to write a note, and answer **How clear was it?**. If something is confusing you, it's probably confusing other people too, and the lesson can be fixed. You can also mark it **Come back later** and move on.
+
+Note that the 30 minutes is **without progress**. If you're slowly getting somewhere, keep going.
 
 This **stuck rule** isn't giving up. Professional developers follow it too: they ask a colleague after half an hour, because an hour lost to something a teammate could explain in a minute is a waste.
+
+<details>
+<summary>Quick check: you've been stuck for 40 minutes, trying the same fix over and over. What's the first step of the stuck rule?</summary>
+
+Write down exactly what you tried and what happened. That often shows you the answer. If it doesn't, it's ready to paste in when you ask for a bigger hint.
+</details>
 
 <ConsultantNote>
 These habits don't stop when the course ends. Consultants constantly learn new tools on the job, often under time pressure: a client uses a system you've never seen, and you need to understand it by Thursday. Quizzing yourself, explaining things back and knowing when to ask for help are how you get up to speed fast, and how you avoid confidently telling a client something you only half understand.
@@ -312,8 +554,9 @@ These habits don't stop when the course ends. Consultants constantly learn new t
 | --- | --- |
 | **Retrieval practice** | Answering from memory, with nothing to look at, which makes ideas stick |
 | **Quiz-me prompt** | A prompt that makes an AI ask one question at a time and hold the answer back until you've tried |
-| **Interleaving** | Mixing older topics into practice so they don't fade |
+| **Interleaving** | Mixing older topics into practice, so they don't fade and you learn to pick the right idea |
 | **Explaining back** | Explaining an idea in your own words and letting the AI find the gaps |
-| **Another angle** | A different explanation or example when the first one doesn't click |
-| **Learning log** | A few lines in your own words after each study session |
+| **Another angle** | A different explanation or example when the first one doesn't click, checked against the lesson |
+| **Learning log** | A few lines in your own words after each study session, including what you're still unsure about |
+| **Productive struggle** | Working at something hard while still making progress. Different from being stuck. |
 | **The stuck rule** | No progress for about 30 minutes? Write it down, ask for a bigger hint, take a break, ask a person |

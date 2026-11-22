@@ -3,8 +3,8 @@ id: api-gateways
 title: "API gateways: one front door for many services"
 order: 4
 topic: software-talking
-minutes: 55
-summary: Why systems made of many services put one gateway in front of them. Covers what it handles once for everyone (keys, rate limits, routing, logging), how it differs from a reverse proxy, and the trap of piling too much into it.
+minutes: 85
+summary: Why systems made of many services put one gateway in front of them. Covers what it handles once for everyone (keys, rate limits, routing, logging), how it differs from a reverse proxy and a load balancer, backends for frontends, managed gateways, and the trap of piling too much into it. You'll write a gateway's core, then run a real one in front of the practice API.
 connectivity: offline
 prerequisites:
   - id: pub-sub-and-events
@@ -16,9 +16,12 @@ prerequisites:
   - id: paging-and-rate-limits
     need: essential
     why: Rate limits and 429 are one of a gateway's main jobs.
-revision: 1
+  - id: webhooks
+    need: essential
+    why: The gateway you'll run is a small Node server, like the webhook receiver.
+revision: 2
 teaches: [api-gateway, gateway-jobs, backend-for-frontend, gateway-vs-proxy, managed-gateway, gateway-overreach]
-uses: [service, reverse-proxy, load-balancer, tls-termination, api-key, api-key-header, access-token, authentication-vs-authorization, rate-limit, status-429, status-401-403, cors, api-versioning, graphql, single-point-of-failure, architecture-diagram, js-function, const-let, js-object, js-dot-access, js-array, for-of, js-string-methods, nullish-coalescing, triple-equals, js-logic-operators, js-null-undefined, run-and-check]
+uses: [service, reverse-proxy, load-balancer, tls-termination, api-key, api-key-header, access-token, authentication-vs-authorization, rate-limit, status-429, status-401-403, cors, api-versioning, graphql, single-point-of-failure, horizontal-scaling, architecture-diagram, node-http-server, node-require, fs-module, fetch-fn, async-function, await-keyword, curl, curl-output-file, terminal, powershell, practice-folder, path-variable, set-content-lines, ctrl-c, js-function, const-let, js-object, js-dot-access, js-array, for-of, find-method, arrow-function, js-string-methods, nullish-coalescing, triple-equals, js-logic-operators, js-null-undefined, json, run-and-check]
 predict:
   id: p1
   type: mcq
@@ -135,6 +138,64 @@ tasks:
         }
         return { status: 404 };
       }
+  - id: run-a-gateway
+    type: terminal
+    title: Run a real gateway in front of the practice API
+    instructions: |
+      Now the same logic, running for real. You'll write a small gateway in Node, run it on port 4395, and send requests **through** it to Groundwork's practice API, which plays two services: orders and products. You'll be refused at the door without a key, let through with one, stopped by the rate limit, and then you'll read the gateway's one log of everything.
+
+      You'll need **two** PowerShell windows, as in *Webhooks*. The gateway's code is explained line by line in the Learn section, under "A real gateway, in Node". Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: In the first window, go to your practice folder and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir gateway-lesson; cd gateway-lesson
+      - text: Put Groundwork's Node on PATH for this window.
+        command: $env:PATH = "{{nodeDir}};" + $env:PATH
+      - text: Write the gateway. Each quoted piece becomes one line of gateway.js.
+        command: >-
+          Set-Content gateway.js 'const http = require("http");', 'const fs = require("fs");', '', 'const keys = { "key-mobile": "mobile-app", "key-partner": "partner-co" };', 'const routes = [', '  { prefix: "/orders", target: "http://localhost:4314" },', '  { prefix: "/products", target: "http://localhost:4314" },', '];', 'const counts = {};', 'const LIMIT = 3;', '', 'http.createServer(async (req, res) => {', '  const client = keys[req.headers["x-api-key"]] ?? "unknown";', '  const send = (status, text) => {', '    fs.appendFileSync("gateway-log.txt", client + " " + req.url + " " + status + "\n");', '    res.writeHead(status);', '    res.end(text);', '  };', '  if (client === "unknown") return send(401, "Unknown API key\n");', '  counts[client] = (counts[client] ?? 0) + 1;', '  if (counts[client] > LIMIT) return send(429, "Too many requests from " + client + "\n");', '  const route = routes.find((r) => req.url.startsWith(r.prefix));', '  if (!route) return send(404, "No service handles " + req.url + "\n");', '  const reply = await fetch(route.target + req.url);', '  send(reply.status, await reply.text());', '}).listen(4395, "127.0.0.1", () => console.log("Gateway on http://localhost:4395"));'
+      - text: Start it. The window says "Gateway on http://localhost:4395" and stays busy. Leave it running.
+        command: node gateway.js
+      - text: "In a **second** PowerShell window, go to the same folder."
+        command: cd $HOME\Groundwork-Practice\gateway-lesson
+      - text: "Ask the gateway for order 101 **without** an API key. The gateway refuses at the door: `401 Unauthorized`. The orders service never even hears about it."
+        command: curl.exe -s -i -o no-key.txt http://localhost:4395/orders/101; Get-Content no-key.txt
+      - text: "The same request **with** the mobile app's key, in an `X-Api-Key` header. The gateway checks the key, counts the request, finds the route for `/orders`, and passes it on. The order comes back from the practice API, through the gateway."
+        command: >-
+          curl.exe -s -o order.txt -H "X-Api-Key: key-mobile" http://localhost:4395/orders/101; Get-Content order.txt
+      - text: "A different path, `/products`, goes by a different route, to the \"products service\"."
+        command: >-
+          curl.exe -s -H "X-Api-Key: key-mobile" "http://localhost:4395/products?per_page=2"
+      - text: "A path no route matches. The gateway answers `404` itself. (This is the mobile app's third request, and the limit is 3.)"
+        command: >-
+          curl.exe -s -H "X-Api-Key: key-mobile" http://localhost:4395/admin
+      - text: "A fourth request from the mobile app. It's over the limit, so the gateway answers `429 Too Many Requests`, again without bothering any service."
+        command: >-
+          curl.exe -s -i -o limited.txt -H "X-Api-Key: key-mobile" http://localhost:4395/orders/101; Get-Content limited.txt
+      - text: "Now the partner's key. The partner has its own count, so it's let through, even though the mobile app is blocked."
+        command: >-
+          curl.exe -s -o partner.txt -H "X-Api-Key: key-partner" http://localhost:4395/orders/102; Get-Content partner.txt
+      - text: "Read the gateway's log: every request, from every client, to every service, in one place, with who sent it and what happened."
+        command: Get-Content gateway-log.txt
+      - text: Go back to the first window and press **Ctrl+C** to stop the gateway.
+    checks:
+      - path: gateway-lesson/gateway.js
+        contains: "4395"
+        hint: Run the `Set-Content gateway.js ...` step in the gateway-lesson folder. Copy the whole line.
+      - path: gateway-lesson/no-key.txt
+        contains: "401"
+        hint: Start the gateway with `node gateway.js` in one window, then send the request without a key from a second window.
+      - path: gateway-lesson/order.txt
+        contains: Keyboard
+        hint: 'Send the request with `-H "X-Api-Key: key-mobile"` while the gateway (and Groundwork) are running.'
+      - path: gateway-lesson/limited.txt
+        contains: "429"
+        hint: The fourth request from key-mobile should be over the limit. Run the steps in order, without restarting the gateway in between.
+      - path: gateway-lesson/partner.txt
+        contains: Monitor
+        hint: 'Send the request with `-H "X-Api-Key: key-partner"` while the gateway is running.'
+      - path: gateway-lesson/gateway-log.txt
+        contains: partner-co
+        hint: The gateway writes this file for every request. Is it running, in the gateway-lesson folder?
   - id: gateway-case
     type: case
     title: "\"Should we get an API gateway?\""
@@ -208,6 +269,42 @@ recall:
     type: self
     prompt: Why should an API gateway stay "thin"?
     modelAnswer: Every request passes through it, and every team depends on it. Business logic in the gateway means every change needs the gateway changed and redeployed, it becomes a bottleneck and a single point of failure, and logic ends up split between the gateway and the services. Keep it to shared jobs like auth, limits, routing and logging.
+  - id: r5
+    type: mcq
+    prompt: In the gateway you ran, a request arrives with no API key. Which part answers it, and with what?
+    options:
+      - The gateway, with 401, before any service hears about it
+      - The orders service, with 401
+      - The gateway passes it on, and the orders service answers 200
+      - Nobody. It times out
+    answer: 0
+    why: Refusing at the door is the point. The services behind never see requests that fail the shared checks.
+  - id: r6
+    type: mcq
+    prompt: A mobile app's home screen needs the user's name, their last three orders and some recommended products, from three services. Over a slow phone connection, what does a backend for frontend do?
+    options:
+      - The app makes one request to the mobile BFF, which calls the three services inside the data centre and returns exactly what the screen needs
+      - The app calls each service directly, three times
+      - The gateway calculates the recommendations
+      - It stores the data on the phone
+    answer: 0
+    why: Calls between services in the data centre are fast. One round trip from a phone is far quicker than three, and the BFF can shape the answer for that one screen.
+  - id: r7
+    type: mcq
+    prompt: A company on Azure wants a gateway with a portal where partners sign up for API keys, without running any servers themselves. What fits?
+    options:
+      - A managed gateway, like Azure API Management
+      - Writing their own gateway in Node
+      - A load balancer
+      - Kafka
+    answer: 0
+    why: Managed gateways are run by the cloud provider, and come with key management, usage plans and a developer portal.
+  - id: r8
+    type: mcq
+    prompt: Which part shares requests between several identical copies of one service?
+    options: [A load balancer, An API gateway, A backend for frontend, A topic]
+    answer: 0
+    why: A load balancer spreads load over copies. A reverse proxy routes to different apps. A gateway also knows API clients. Real systems often use all three.
 cards:
   - id: gateway
     front: What is an API gateway?
@@ -221,6 +318,12 @@ cards:
   - id: products
     front: Name some managed API gateways.
     back: Amazon API Gateway, Azure API Management, Google Apigee, and Kong (which you can also run yourself).
+  - id: jobs
+    front: What are a gateway's cross-cutting jobs?
+    back: Checking keys or tokens, rate limiting per client, routing by path, logging every request, TLS and CORS, versioning, and light reshaping of headers. Jobs every service needs, but that aren't any service's real purpose.
+  - id: overreach
+    front: What is gateway overreach, and why is it a problem?
+    back: Business logic (discounts, validation, per-app reshaping) creeping into the gateway. It becomes a bottleneck every team must change and redeploy, and a single point where more can break. Keep it thin.
 testOut:
   - id: t1
     type: mcq
@@ -249,6 +352,8 @@ docs:
     url: https://aws.amazon.com/what-is/api-gateway/
   - title: "Microsoft Learn: Backends for Frontends pattern"
     url: https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends
+  - title: "Azure API Management: overview"
+    url: https://learn.microsoft.com/en-us/azure/api-management/api-management-key-concepts
 videos: []
 ---
 
@@ -258,13 +363,21 @@ The last few lessons have been about services talking to each other behind the s
 
 - What an **API gateway** is, and the **jobs** it does once for everyone.
 - How it differs from a **reverse proxy** and a **load balancer**.
-- **Backends for frontends**.
+- **Backends for frontends**, for when different apps need different things.
 - **Managed gateways** from cloud providers.
 - **Gateway overreach**: the trap of putting too much in it.
 
+In the tasks you'll write the heart of a gateway in JavaScript, then run a real one in Node, in front of Groundwork's practice API, and send requests through it.
+
 ## Many services, one door
 
-As systems grow, they're often split into several **services**: orders, accounts, search, payments, each owned by a different team. Without anything in front, every outside client has to know where each service lives, and every service has to do the same chores itself:
+### The problem
+
+As systems grow, they're often split into several **services**: orders, accounts, search, payments, each owned by a different team, each its own program on its own port or machine. Without anything in front, two things go wrong.
+
+**Every client has to know where everything lives.** The mobile app needs the orders service's address, the accounts service's address, the search service's address. Move a service, or split one in two, and every app has to be updated and re-released.
+
+**Every service has to do the same chores itself.** Before doing any real work, each one has to:
 
 - check the caller's API key or token,
 - count requests and enforce rate limits,
@@ -272,25 +385,47 @@ As systems grow, they're often split into several **services**: orders, accounts
 - set CORS headers,
 - produce errors in a consistent format.
 
-Twelve services means twelve versions of each chore, slowly drifting apart. One will eventually forget to check keys at all. A real security review found exactly that, which is Client B's story in the task.
+Twelve services means twelve versions of each chore, written by twelve teams, slowly drifting apart. One logs in a different format. One counts rate limits per hour instead of per minute. And eventually one forgets to check keys at all. A real security review found exactly that, which is Client B's story in the last task.
 
-An **API gateway** is a single entry point in front of all the services that does those shared jobs **once**, the same way, for every request. Step through it:
+### The idea
+
+An **API gateway** is a single entry point in front of all the services. Every outside request goes to the gateway first. It does the shared chores **once**, the same way, for every request, and then passes the request to the right service. In order:
+
+1. A client (the mobile app, a partner's system) sends a request to the gateway's one public address: `GET https://api.shop.example/orders/101`, with its API key.
+2. The gateway checks the key. Unknown? It answers `401` itself, and stops.
+3. It counts the request against that client's rate limit. Over? It answers `429` itself, and stops.
+4. It looks at the path, `/orders/101`, and picks the service: orders.
+5. It passes the request on to the orders service, often adding a header saying which client it's from.
+6. The orders service answers the gateway, and the gateway passes the answer back to the client.
+7. It writes one log line: who, what, which service, what status.
+
+The client only ever knows one address. The services behind only ever see requests that passed the checks. Step through it:
 
 <Viz name="api-gateway" />
 
+<details>
+<summary>Quick check: the orders service is moved to a new machine with a new address. With a gateway, who has to change?</summary>
+
+Only the gateway's route for `/orders`. The apps keep using the gateway's one address, and never knew where the orders service lived.
+</details>
+
 ## What a gateway does
 
-| Job | Example |
-| --- | --- |
-| **Authentication** | Check the API key or token. A bad one gets 401 at the door |
-| **Rate limiting** | Count each client's requests. Over the limit gets 429, and no service is bothered |
-| **Routing** | `/orders/...` to the orders service, `/accounts/...` to the accounts service |
-| **Logging and analytics** | One place to see every request, per client |
-| **TLS termination and CORS** | Handled once, at the edge |
-| **Versioning** | Send `/v1/` and `/v2/` traffic to different versions of a service |
-| **Shaping requests** | Add or remove headers, or adapt formats for older clients |
+These shared chores are called **cross-cutting** jobs: every service needs them, and none of them is any service's real purpose. The usual list:
 
-These are called **cross-cutting** jobs: every service needs them, and none of them is any service's real purpose. In the task you'll write the core of a gateway: check the key, count, route.
+| Job | What it means | Example |
+| --- | --- | --- |
+| **Authentication** | Checking who's calling: the API key or token | No key, or an unknown one, gets `401` at the door |
+| **Rate limiting** | Counting each client's requests | Over the limit gets `429`, and no service is bothered |
+| **Routing** | Picking the service from the path | `/orders/...` to orders, `/products/...` to products |
+| **Logging and analytics** | One record of every request | Requests per client, per service, errors, slow answers |
+| **TLS termination and CORS** | Handling HTTPS and browser permissions once, at the edge | Services behind can use plain HTTP inside the private network |
+| **Versioning** | Sending different API versions to different places | `/v1/` to the old orders service, `/v2/` to the new one |
+| **Shaping requests** | Small changes on the way through | Adding a header saying which client it is, removing internal headers from answers |
+
+Two of these you've met from the other side. Rate limits and `429` were in *Big answers and speed limits*, where you were the client being limited. TLS termination was in *Proxies*, and CORS in *CORS: the error everyone hits*. A gateway is often where those things actually happen.
+
+The **order** of the checks matters too. Check the key first, then count: otherwise anyone, with no key at all, could use up a real client's limit. That's one of the tests in the JavaScript task.
 
 <details>
 <summary>Quick check: a request has a stolen, invalid key. Which part should refuse it: the gateway or the orders service?</summary>
@@ -298,41 +433,212 @@ These are called **cross-cutting** jobs: every service needs them, and none of t
 The gateway, with a 401, before the request reaches any service. That's one of its main jobs.
 </details>
 
+## A real gateway, in Node
+
+In the second task you'll run this gateway. It's the same logic as the JavaScript task, plus the two things that make it real: it listens for requests, and it passes them on with `fetch`.
+
+```javascript
+const http = require("http");
+const fs = require("fs");
+
+const keys = { "key-mobile": "mobile-app", "key-partner": "partner-co" };
+const routes = [
+  { prefix: "/orders", target: "http://localhost:4314" },
+  { prefix: "/products", target: "http://localhost:4314" },
+];
+const counts = {};
+const LIMIT = 3;
+
+http.createServer(async (req, res) => {
+  const client = keys[req.headers["x-api-key"]] ?? "unknown";
+  const send = (status, text) => {
+    fs.appendFileSync("gateway-log.txt", client + " " + req.url + " " + status + "\n");
+    res.writeHead(status);
+    res.end(text);
+  };
+  if (client === "unknown") return send(401, "Unknown API key\n");
+  counts[client] = (counts[client] ?? 0) + 1;
+  if (counts[client] > LIMIT) return send(429, "Too many requests from " + client + "\n");
+  const route = routes.find((r) => req.url.startsWith(r.prefix));
+  if (!route) return send(404, "No service handles " + req.url + "\n");
+  const reply = await fetch(route.target + req.url);
+  send(reply.status, await reply.text());
+}).listen(4395, "127.0.0.1", () => console.log("Gateway on http://localhost:4395"));
+```
+
+The settings at the top:
+
+- `keys` maps each API key to the client's name. A real gateway keeps these in a database, and keys come from a sign-up page.
+- `routes` maps a path prefix to the service that handles it. Here both "services" are really Groundwork's practice API on port 4314, playing two parts. In a real system each would be a different address.
+- `counts` holds each client's number of requests so far, and `LIMIT` is how many each may make. (A real gateway counts per minute or per hour and starts again. This one never resets, until you restart it, which keeps the code short.)
+
+Then, for every request:
+
+- `http.createServer(async (req, res) => { … })` makes a server, as in *Webhooks*. The arrow function is `async` because it will `await` the service's answer.
+- `keys[req.headers["x-api-key"]]` looks up the key from the `X-Api-Key` header. If there's no header, or the key isn't in `keys`, that gives `undefined`, and `?? "unknown"` turns it into `"unknown"`.
+- `send` is a small helper arrow function, so every answer is logged the same way: it adds a line to `gateway-log.txt`, sets the status with `res.writeHead(status)`, and sends the text with `res.end(text)`.
+- `return send(401, …)` answers and **stops** there: `return` leaves the function, so nothing after it runs for this request.
+- The count goes up by one, **after** the key check. Over the limit, `429`.
+- `routes.find((r) => req.url.startsWith(r.prefix))` finds the first route whose prefix the path starts with, as in *Proxies*. No match, `404`.
+- `await fetch(route.target + req.url)` is the gateway passing the request on, and waiting for the service's answer: `/orders/101` becomes `http://localhost:4314/orders/101`.
+- `send(reply.status, await reply.text())` passes the service's status and body back to the client, and logs it.
+
+Here's what came back on a real run, request by request:
+
+```text
+no key, /orders/101                    401   Unknown API key
+key-mobile, /orders/101                200   {"id":101,"customer":"Ada","item":"Keyboard","total":49,"status":"shipped"}
+key-mobile, /products?per_page=2       200   {"items":[{"id":1,"name":"Desk lamp","price":2},...
+key-mobile, /admin                     404   No service handles /admin
+key-mobile, /orders/101  (4th)         429   Too many requests from mobile-app
+key-partner, /orders/102               200   {"id":102,"customer":"Grace","item":"Monitor",...
+```
+
+And the gateway's log, the one place that saw everything:
+
+```text
+unknown /orders/101 401
+mobile-app /orders/101 200
+mobile-app /products?per_page=2 200
+mobile-app /admin 404
+mobile-app /orders/101 429
+partner-co /orders/102 200
+```
+
+Three of those six requests never reached a service at all. And the partner wasn't affected by the mobile app hitting its limit, because each client has its own count.
+
+<details>
+<summary>Quick check: in this gateway, why is the 401 check before the line that adds to counts?</summary>
+
+So requests with no key or a wrong key aren't counted against anyone. If counting came first, the count would go to "unknown", and with a shared count, strangers could use up a real client's limit. Refuse unknown callers before spending anything on them.
+</details>
+
 ## Gateway, reverse proxy, load balancer
 
-These overlap, and products often do all three, but the ideas differ:
+You've now met three things that sit in front of servers, and products often do all three, so they're easy to blur. The ideas differ:
 
-| | Main job |
-| --- | --- |
-| **Load balancer** | Share requests between identical copies of one service |
-| **Reverse proxy** | One public front that routes to different apps, and handles HTTPS |
-| **API gateway** | A reverse proxy that also understands **API clients**: their keys, limits, usage and versions |
+| | Main job | Knows about |
+| --- | --- | --- |
+| **Load balancer** | Share requests between **identical copies** of one service | Which copies are healthy |
+| **Reverse proxy** | One public front that routes to **different apps**, and handles HTTPS | Paths and addresses |
+| **API gateway** | A reverse proxy that also understands **API clients** | Their keys, limits, usage and versions |
 
-A real system might have all three: a gateway at the edge, routing to services, each of which runs several copies behind a load balancer.
+You can see the difference in the gateway you'll run. Delete the key check, the count and the log, and what's left is:
+
+```javascript
+const route = routes.find((r) => req.url.startsWith(r.prefix));
+const reply = await fetch(route.target + req.url);
+```
+
+Pick the app by path, pass the request on. That's a reverse proxy, like nginx in *Proxies*. The lines you deleted, the ones that know **who's calling**, are what make it a gateway.
+
+A real system might have all three, one after another:
+
+1. The client's request reaches the **API gateway**, which checks the key and limit and picks the orders service.
+2. The orders service runs as four identical copies, so the request goes to a **load balancer** in front of them.
+3. The load balancer picks a healthy copy, which handles it.
+
+<details>
+<summary>Quick check: a company has one web app, running as three identical copies. Requests should be spread across them. Which of the three does it need?</summary>
+
+A load balancer. There's one app, so nothing to route between, and no API clients with keys and limits. Spreading requests over identical copies is exactly a load balancer's job.
+</details>
 
 ## Backends for frontends
 
-Sometimes the mobile app and the website need quite different data from the same services. One popular pattern puts a small, separate backend behind the gateway for each kind of client, a **backend for frontend** (BFF). The mobile BFF gathers exactly what each mobile screen needs from several services and returns it in one answer. It solves the same "too many requests per screen" problem as GraphQL, in a different way. Some teams use GraphQL as their BFF.
+### The problem
+
+A shop has a website and a mobile app, both using the same services. But they need quite different things. The mobile home screen shows the customer's first name, their last three orders and four recommended products. To build it, the app would have to:
+
+1. Call the accounts service for the name.
+2. Call the orders service for recent orders.
+3. Call the recommendations service for products.
+
+Over a phone connection, each round trip can take a few hundred milliseconds, so three of them make the screen slow. And each answer is full of fields the small screen never shows, wasting the customer's mobile data.
+
+### The idea
+
+Put a small, separate backend behind the gateway, made **only for the mobile app**: a **backend for frontend**, or **BFF**. (Frontend here means "the kind of client", like the app.) Now:
+
+1. The app sends **one** request, through the gateway, to the mobile BFF: `GET /mobile/home`.
+2. The BFF calls the accounts, orders and recommendations services itself. They're all in the same data centre, so those calls take a few milliseconds each.
+3. It picks out exactly the fields the home screen shows, and returns one small answer.
+
+That answer might look like this (an example, not from a real system):
+
+```json
+{
+  "first_name": "Ada",
+  "recent_orders": [{ "id": 501, "item": "Desk lamp", "status": "shipped" }],
+  "recommended": [{ "id": 3, "name": "Fountain pen", "price": 16 }]
+}
+```
+
+The website gets its own web BFF, shaped for its pages. Each BFF is usually owned by the team that builds that app, so they can change it whenever their screens change.
+
+How it relates to the rest:
+
+- **The gateway** stays generic: the same checks for everyone, in front of everything, including the BFFs.
+- **The BFF** is specific: one kind of client, its screens, its shapes. This is where "reshape the data for the iPhone app" belongs.
+- It solves the same "too many requests per screen" problem as **GraphQL**, in a different way. Some teams use a GraphQL server as their BFF.
+
+<details>
+<summary>Quick check: the mobile team wants the home screen's answer to include a "you have 2 orders on the way" message. Gateway or BFF?</summary>
+
+The mobile BFF. It's specific to one app's screen, and the mobile team owns it. Putting it in the gateway would make every team's front door carry one app's wording.
+</details>
 
 ## Managed gateways
 
-You rarely build a gateway from scratch. Common choices:
+You rarely write a gateway yourself. The one in the task is about 25 lines because it leaves out everything a real one needs: HTTPS, keys stored safely, limits that reset, running several copies, dashboards. Teams use a product instead, usually **managed**: the cloud provider runs it, keeps it up and scales it, and you configure it and pay for use.
 
-- **Amazon API Gateway** and **Azure API Management**, managed by the cloud providers,
-- **Google Apigee**, popular with large enterprises,
-- **Kong**, open source and also sold as a managed service.
+Common choices:
 
-They come with dashboards for keys, plans and usage, and often a developer portal where partners can sign up and read the docs. These are useful if the client sells API access.
+| Product | Notes |
+| --- | --- |
+| **Amazon API Gateway** | AWS's managed gateway. Pay per request |
+| **Azure API Management** | Microsoft's. Strong on partner portals and usage plans |
+| **Google Apigee** | Popular with large enterprises that sell API access |
+| **Kong** | Open source, so you can run it yourself, and also sold as a managed service |
+
+With a managed gateway you don't write code like the gateway in the task. You fill in settings that say the same things:
+
+- **Routes:** `/orders/*` goes to this address, `/products/*` to that one.
+- **Keys and plans:** this client gets this key, on the "partner" plan, allowing 1,000 requests a day.
+- **Policies:** require a key on every route, add these headers, allow these CORS origins.
+
+They come with dashboards for keys, plans and usage, and often a **developer portal**: a website where partners sign up, get a key and read the API's documentation. That's very useful if the client sells access to its API.
+
+How to choose, in practice: if the client already uses AWS or Azure, start with that provider's gateway. Kong suits teams who want to run it themselves, or to avoid being tied to one cloud.
+
+<details>
+<summary>Quick check: what does "managed" mean in "managed gateway"?</summary>
+
+The cloud provider runs it for you: the servers, the updates, keeping it up, adding capacity. You only configure it (routes, keys, limits) and pay for what you use.
+</details>
 
 ## The trap: gateway overreach
 
-Because every request passes through the gateway, it's tempting to put more and more into it: "while we're here, let's validate orders, calculate discounts, reshape this data for the iPhone app…". Resist that. A gateway full of business logic becomes:
+Because every request passes through the gateway, it's tempting to put more and more into it. It usually happens a little at a time:
 
-- a **bottleneck** for change: every team must edit and redeploy the shared gateway,
-- a **single point of failure** for everything, as from *Load balancers*,
-- the place where logic is split confusingly between gateway and services.
+1. **Month 1:** keys, limits, routing, logging. Good.
+2. **Month 4:** "while the request's passing through, let's check the order has at least one item, so the orders service doesn't have to".
+3. **Month 7:** "the discount for partner orders is easiest to apply in the gateway, since it knows who the partner is".
+4. **Month 10:** "the iPhone app wants dates in a different format, let's reshape the answers in the gateway".
 
-Keep the gateway **thin**: cross-cutting jobs only. Business rules belong in the services. And run more than one copy, because if the front door is down, everything is.
+Each change made sense on its own day. Together, they're **gateway overreach**: business logic creeping into the shared front door. Here's what it costs:
+
+- **A bottleneck for change.** Every team now has to edit, test and redeploy the shared gateway to change their own feature, and wait for the others.
+- **A bigger single point of failure.** Every request goes through it, so a bug in the iPhone date code can break the partner API too. As in *Load balancers*, one part that everything needs can take everything down.
+- **Logic split in two.** Is an order with no items refused by the gateway or the orders service? When the discount is wrong, which code do you read? Half the rules live in one place, half in another.
+
+The rule that keeps a gateway healthy: **keep it thin**. Cross-cutting jobs only: auth, limits, routing, logging. Business rules belong in the services, and per-app shaping belongs in a BFF. And run more than one copy, because if the front door is down, everything is.
+
+<details>
+<summary>Quick check: someone proposes the gateway refuse orders over £10,000 "because it's an easy place to put it". What do you say?</summary>
+
+That's a business rule about orders, so it belongs in the orders service, which owns everything about orders. In the gateway it would be one more thing every team's changes have to work around, and the order rules would be split across two places.
+</details>
 
 <ConsultantNote>
 Gateway products are often sold hard, and many small clients don't need one: a single backend can check its own keys. The signal that a client does need one is many services with duplicated, inconsistent auth, limits and logging. When you recommend one, also recommend the rule that keeps it healthy: "the gateway does auth, limits, routing and logging, and nothing else". Write it down, because that rule erodes quietly over time.
@@ -343,8 +649,10 @@ Gateway products are often sold hard, and many small clients don't need one: a s
 | Word | Meaning |
 | --- | --- |
 | **API gateway** | One entry point in front of many services, doing shared jobs once |
-| **Gateway jobs** | Auth, rate limits, routing, logging, TLS, CORS and versioning: cross-cutting concerns |
-| **Backend for frontend (BFF)** | A small backend tailored to one kind of client |
+| **Cross-cutting job** | A chore every service needs that isn't any service's real purpose |
+| **Gateway jobs** | Auth, rate limits, routing, logging, TLS, CORS and versioning |
 | **Gateway vs. proxy vs. load balancer** | Knows API clients / routes to apps / shares load between copies |
-| **Managed gateway** | A cloud provider's gateway service, like Amazon API Gateway or Azure API Management |
+| **Backend for frontend (BFF)** | A small backend tailored to one kind of client, like the mobile app |
+| **Managed gateway** | A gateway the cloud provider runs, like Amazon API Gateway or Azure API Management |
+| **Developer portal** | A website where partners sign up for keys and read the API's docs |
 | **Gateway overreach** | Business logic creeping into the gateway. Keep it thin |

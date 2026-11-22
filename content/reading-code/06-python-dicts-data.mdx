@@ -3,7 +3,7 @@ id: python-dicts-data
 title: "Python: dictionaries and real data"
 order: 6
 topic: reading-code
-minutes: 65
+minutes: 95
 summary: Dictionaries, lists of dictionaries, and JSON. This is the shape of nearly all real data, from APIs to databases to spreadsheets.
 connectivity: offline
 prerequisites:
@@ -16,9 +16,12 @@ prerequisites:
   - id: config-files
     need: essential
     why: Introduces JSON, which this lesson turns into Python data.
-revision: 2
+  - id: install-python
+    need: helpful
+    why: Where you first met the word module, and import.
+revision: 3
 teaches: [dictionary, dict-key-access, dict-change, keyerror, dict-get, nested-data, nested-loop, best-so-far, import-module, triple-quoted-string, json-loads, api-intro]
-uses: [json, json-object, json-array, json-values, nesting, list, list-index, for-loop, running-total, build-list-pattern, append, function, return-statement, nested-calls, if-statement, comparison-operators, str-type, none-value, error-message, python-m]
+uses: [json, json-object, json-array, json-values, nesting, list, list-index, len-fn, for-loop, loop-variable, running-total, build-list-pattern, append, function, parameter, function-call, return-statement, nested-calls, if-statement, comparison-operators, str-type, int-float, bool-type, none-value, none-trap, error-message, python-m, f-string, value-types, case-sensitive]
 predict:
   id: p1
   type: mcq
@@ -27,15 +30,75 @@ predict:
   answer: 1
   why: A dictionary stores values under **keys**. Looking up the key "total" gives its value, 49. Real data, like an order from an API, almost always arrives in this shape.
 tasks:
+  - id: one-order
+    type: python
+    title: Read and change one order
+    instructions: |
+      You'll use: looking up a key, changing and adding keys, and `.get()` with a fallback, all from this lesson. There are no functions in this one, just four numbered steps.
+
+      Do the steps in order, and press Run after each one. The `print` at the bottom shows you what each variable holds.
+    starter: |
+      order = {"customer": "Ada", "city": "London", "total": 49}
+
+      # 1. Look up the customer's name in order, and store it in name.
+      #    (Square brackets and the key in quotes, like order["city"].)
+      name = None
+
+      # 2. Change the order's total to 55. Write a line of your own below.
+      #    (Same as storing a variable, but on the left goes order["total"].)
+
+
+      # 3. Add a new key, "paid", with the value True.
+
+
+      # 4. This order has no "discount" key. Look it up with .get(),
+      #    with a fallback of 0, so it doesn't crash. Store the result in discount.
+      discount = None
+
+      print(name)
+      print(order)
+      print(discount)
+    tests:
+      - name: name holds the customer
+        code: |
+          assert name == "Ada", f'Expected name to be "Ada", but it holds {name!r}. Step 1: name = order["customer"]'
+      - name: the total is now 55
+        code: |
+          assert order["total"] == 55, f'Expected order["total"] to be 55, but it is {order["total"]!r}. Step 2 should change the value inside order.'
+      - name: paid was added
+        code: |
+          assert order.get("paid") is True, f'Expected order["paid"] to be True, but order is {order!r}. Step 3: order["paid"] = True (capital T, no quotes).'
+      - name: discount uses a fallback
+        code: |
+          assert discount == 0, f'Expected discount to be 0, but it holds {discount!r}. Use .get("discount", 0): the 0 is the fallback.'
+          assert "discount" not in order, "The order shouldn't get a discount key. Look it up with .get(), don't store one."
+    solution: |
+      order = {"customer": "Ada", "city": "London", "total": 49}
+      name = order["customer"]
+      order["total"] = 55
+      order["paid"] = True
+      discount = order.get("discount", 0)
+      print(name)
+      print(order)
+      print(discount)
+    wrong: |
+      order = {"customer": "Ada", "city": "London", "total": 49}
+      name = order["customer"]
+      order["total"] = 55
+      order["paid"] = True
+      discount = order.get("discount")
+      print(name)
+      print(order)
+      print(discount)
   - id: orders-report
     type: python
     title: Report on a day's orders
     instructions: |
-      You'll use: dictionaries, nested lookups, loops inside loops and the "best so far" pattern, all from this lesson, plus `json.loads`.
+      You'll use: nested lookups, a loop inside a loop's data, and the "best so far" pattern, all from this lesson. Also the running total and building a list (from *Python: lists and loops*), and one function calling another (from *Python: functions that work together*).
 
       The data arrives as JSON text, the way it would from another program. `json.loads` turns it into Python lists and dictionaries. Each order is a dictionary with a "customer", a "city", and a list of "items". Each item is a dictionary with a "name" and a "price".
 
-      Tip: `biggest_spender` can call `order_total`, the function you wrote first.
+      Each function has its shape written out in comments. Do them one at a time, top to bottom, and press Run after each. The section "Putting it together" in Learn walks through all three.
     starter: |
       import json
 
@@ -50,35 +113,60 @@ tasks:
 
 
       def order_total(order):
-          # Add up the price of every item in this order.
+          # Add up the price of every item in this ONE order.
+          # Shape (a running total):
+          #   total = 0
+          #   for item in order["items"]:
+          #       total = total + (this item's price)
+          #   return total
           pass
 
 
       def biggest_spender(orders):
-          # Return the customer name of the order with the highest total.
+          # Return the customer NAME of the order with the highest total.
+          # Shape (best so far):
+          #   best = orders[0]
+          #   for order in orders:
+          #       if order_total(order) > order_total(best):
+          #           best = order
+          #   return (best's customer)
           pass
 
 
       def customers_in(orders, city):
           # Return a list of customer names whose city matches.
+          # Shape (building a list):
+          #   names = []
+          #   for order in orders:
+          #       if (this order's city) == city:
+          #           names.append(this order's customer)
+          #   return names
           pass
 
 
-      print(order_total(orders[0]))
-      print(biggest_spender(orders))
-      print(customers_in(orders, "London"))
+      print(order_total(orders[0]))      # should print 58
+      print(biggest_spender(orders))     # should print Grace
+      print(customers_in(orders, "London"))  # should print ['Ada', 'Linus']
     tests:
       - name: order_total adds the items
         code: |
-          assert order_total(orders[0]) == 58, f"Ada's items cost 49 + 9 = 58, but you got {order_total(orders[0])}."
-          assert order_total(orders[2]) == 57, "Linus's items cost 5 + 30 + 22 = 57."
+          got = order_total(orders[0])
+          assert got is not None, "order_total gave back None. Did you forget `return total` at the end, outside the loop?"
+          assert got == 58, f"Ada's items cost 49 + 9 = 58, but order_total gave {got!r}. If you got 49, the return is inside the loop: move it out one level."
+          got = order_total(orders[2])
+          assert got == 57, f"Linus's items cost 5 + 30 + 22 = 57, but order_total gave {got!r}. Is the return indented inside the loop?"
       - name: biggest_spender
         code: |
-          assert biggest_spender(orders) == "Grace", f"Grace's 189 order is the biggest, but you got {biggest_spender(orders)!r}. Compare totals, not the number of items."
+          got = biggest_spender(orders)
+          assert got is not None, "biggest_spender gave back None. Did you forget the return?"
+          assert not isinstance(got, dict), f"biggest_spender gave back the whole order, {got!r}. Return just its name: best[\"customer\"]."
+          assert got == "Grace", f"Grace's 189 order is the biggest, but you got {got!r}. Compare totals with order_total, not the number of items."
       - name: customers_in
         code: |
-          assert customers_in(orders, "London") == ["Ada", "Linus"], f'Expected ["Ada", "Linus"], got {customers_in(orders, "London")!r}.'
-          assert customers_in(orders, "Paris") == [], "No one is in Paris, so this should be an empty list."
+          got = customers_in(orders, "London")
+          assert got == ["Ada", "Linus"], f'Expected ["Ada", "Linus"], got {got!r}.'
+          got = customers_in(orders, "Paris")
+          assert got == [], f"No one is in Paris, so this should be an empty list, [], but you got {got!r}."
     solution: |
       import json
 
@@ -173,6 +261,76 @@ recall:
     type: self
     prompt: How do JSON's objects and arrays map onto Python?
     modelAnswer: JSON objects, in curly brackets, become Python dictionaries. JSON arrays, in square brackets, become Python lists. Strings, numbers, true, false and null become str, int or float, True, False and None.
+  - id: r5
+    type: mcq
+    prompt: '`order = {"customer": "Ada", "total": 49}`. What does `order["total"] = 55` do? And `order["city"] = "Paris"`?'
+    options:
+      - Both crash, because you can't change a dictionary
+      - The first changes the total to 55. The second adds a new key, city, with the value "Paris"
+      - The first adds a second "total" key. The second crashes, because city doesn't exist
+      - Both only change a copy
+    answer: 1
+    why: Assigning to a key that exists replaces its value. Assigning to a key that doesn't exist yet adds it. A dictionary never has the same key twice.
+  - id: r6
+    type: mcq
+    prompt: 'Some orders have a "discount" key and some don''t. Which line works for both?'
+    options:
+      - 'order["discount"]'
+      - 'order.get("discount", 0)'
+      - 'order[discount]'
+      - 'order.discount'
+    answer: 1
+    why: .get() gives the value if the key is there, and the fallback, 0, if it isn't. Square brackets would crash with KeyError on the orders with no discount.
+  - id: r7
+    type: mcq
+    prompt: 'An outer loop goes over 3 orders. Inside it, an inner loop goes over each order''s items. The orders have 2, 1 and 4 items. How many times does the inner loop''s body run in total?'
+    options: ['3', '4', '7', '12']
+    answer: 2
+    why: The inner loop runs fully for each order, once per item in that order. 2 + 1 + 4 = 7.
+  - id: r8
+    type: mcq
+    prompt: In the "best so far" pattern, what should `best` start as?
+    options:
+      - '0'
+      - The first item in the list, so there's always something real to compare against
+      - None
+      - The last item in the list
+    answer: 1
+    why: Starting with a real item means the comparison always has something of the same shape to compare. Starting with 0 and then writing best["total"] crashes, because 0 isn't a dictionary.
+  - id: r9
+    type: mcq
+    prompt: 'A script uses `json.loads(text)` and crashes with `NameError: name ''json'' is not defined`. What''s missing?'
+    options:
+      - The JSON text is broken
+      - The line `import json` at the top
+      - Python needs reinstalling
+      - json should be in quotes
+    answer: 1
+    why: json is a module that comes with Python, but you have to import it before you can use it.
+  - id: r10
+    type: mcq
+    prompt: What's special about a string written with three quote marks at each end, `"""like this"""`?
+    options:
+      - It's a comment
+      - It can run over several lines
+      - It's always JSON
+      - It can't contain numbers
+    answer: 1
+    why: An ordinary string has to end on the line it starts. A triple-quoted one can go on for many lines. Otherwise it's an ordinary string.
+  - id: r11
+    type: self
+    prompt: What's an API, in one or two sentences? What does the data from one usually look like?
+    modelAnswer: An API is the way one program offers data, or actions, to other programs. You ask it something and it answers, almost always with JSON text, which in Python you turn into lists and dictionaries with json.loads.
+  - id: r12
+    type: mcq
+    prompt: '`text = ''{"customer": "Ada"}''`. Why does `text["customer"]` crash?'
+    options:
+      - text is a string of characters, not a dictionary. It has to go through json.loads first
+      - The key should be in single quotes
+      - Dictionaries can't hold names
+      - It doesn't crash, it gives "Ada"
+    answer: 0
+    why: JSON arrives as text. Until json.loads turns it into a dictionary, it's just characters, and you can only get one by position.
 cards:
   - id: dict
     front: What's a dictionary?
@@ -183,6 +341,30 @@ cards:
   - id: json-python
     front: JSON and Python, side by side?
     back: object ↔ dict, array ↔ list, true/false ↔ True/False, null ↔ None. `json.loads` reads JSON, and `json.dumps` writes it.
+  - id: dict-change-card
+    front: 'How do you change a value in a dictionary, or add a new key?'
+    back: 'The same way: `order["total"] = 55`. If the key exists, its value is replaced. If not, the key is added.'
+  - id: keyerror-card
+    front: "`KeyError: 'Plums'`. What does it mean, and what do you check first?"
+    back: The dictionary has no key spelled exactly 'Plums'. Check the spelling and capitals of the key against the real data, and whether the key is only sometimes there (then use .get()).
+  - id: get-fallback
+    front: What do `order.get("phone")` and `order.get("discount", 0)` give if the key is missing?
+    back: None, and 0. .get() never crashes. The second value in the brackets is the fallback.
+  - id: nested-loop-card
+    front: How does a loop inside a loop run?
+    back: For each pass of the outer loop, the inner loop runs all the way through. Then the outer loop moves on.
+  - id: best-so-far-card
+    front: What's the "best so far" pattern?
+    back: Start with best = the first item. Loop over all items, and if one beats best, replace best with it. After the loop, best is the winner.
+  - id: import-card
+    front: What does `import json` do?
+    back: Makes Python's json module, a bundle of ready-made functions, available. Then you use its functions with a dot, like json.loads(...).
+  - id: triple-quote-card
+    front: What's a triple-quoted string for?
+    back: Text that runs over several lines, like a block of JSON in a script. It's written with three quote marks at each end.
+  - id: api-card
+    front: What's an API (first look)?
+    back: How one program offers data to other programs. You ask, it answers, usually with JSON.
 testOut:
   - id: t1
     type: mcq
@@ -207,46 +389,246 @@ videos: []
 ## In this lesson
 
 - **Dictionaries**: storing values by label instead of by position.
-- What happens when a label is missing, and how to handle it safely.
-- **Nested data**: lists of dictionaries holding more lists, the shape of nearly all real data.
-- How to turn **JSON** text into Python data, and loop through it.
-- The "best so far" pattern, for finding the biggest or the best.
+- How to look a value up, change it, and add new ones.
+- What happens when a label is missing (**KeyError**), and how to handle it safely with **`.get()`**.
+- **Nested data**: lists of dictionaries holding more lists, the shape of nearly all real data, and **loops inside loops** to go through it.
+- The **"best so far"** pattern, for finding the biggest or the best.
+- **Modules** and **`import`**, and how **`json.loads`** turns JSON text into Python data.
+- **Triple-quoted strings**, for text that runs over several lines.
+- Where this kind of data comes from: a first look at **APIs**.
 
 ## Values with labels
 
-A list stores values by **position**: item 0, item 1, item 2. That's fine for a list of scores. But think about one order in a shop: it has a customer, a total, and whether it's paid. Remembering that "position 1 is the total" would be awful.
+### The problem
 
-A **dictionary** stores values by **key**: a label you choose. It's written with curly braces, and each entry is a key, a colon, and a value:
+A list stores values by **position**: item 0, item 1, item 2. That's fine for a list of scores, where every item means the same kind of thing. But think about one order in a shop. It has a customer, a total, and whether it's been paid. As a list, it would look like this:
+
+```python
+order = ["Ada", 49, True]
+```
+
+To get the total you'd write `order[1]`, and you'd have to remember that "position 1 means the total". Now imagine an order with twenty facts about it. Nobody could remember which number means what, and adding a new fact in the middle would shift every position after it.
+
+### The solution: a dictionary
+
+A **dictionary** stores values by **key**: a label you choose. Here's the same order as a dictionary:
 
 ```python
 order = {"customer": "Ada", "total": 49, "paid": True}
 ```
 
-If that looks familiar, it should: it's exactly the shape of a JSON object from *Settings files*. Keys are usually strings.
+Take it apart:
 
-### Using a dictionary
-
-You get a value by putting its key in square brackets:
-
-| Code | What it does |
+| Part | What it means |
 | --- | --- |
-| `order["customer"]` | Gives `"Ada"` |
-| `order["total"] = 55` | Changes the total to 55 |
-| `order["city"] = "London"` | Adds a new key, city, with the value "London" |
-| `order.get("phone")` | Gives `None`, because there's no phone key. No crash. |
-| `order["phone"]` | **Crashes** with `KeyError: 'phone'` |
+| `{` and `}` | Curly braces: "this is a dictionary". (A list uses square brackets.) |
+| `"customer": "Ada"` | One **entry**: a key, a colon, then its value. |
+| `,` | Commas separate the entries. |
+| `"customer"`, `"total"`, `"paid"` | The **keys**: the labels. They're usually strings, so they need quotes. |
+| `"Ada"`, `49`, `True` | The **values**: any kind of value you've met, text, numbers, True or False. |
 
-**KeyError** is one of the most common errors in real code. It means "you asked for a key this dictionary doesn't have". Real data often has missing fields: a customer with no phone number, an order with no discount. When a key might be missing, `.get()` is the safe choice. You can even give it a fallback value: `order.get("discount", 0)` gives 0 if there's no discount.
+It's like a paper form: each box has a label printed next to it ("Name", "Total"), and you read a box by its label, not by counting boxes.
+
+If that looks familiar, it should: it's exactly the shape of a JSON object from *Settings files*. That's not a coincidence, as you'll see later in this lesson.
+
+Print a dictionary and Python shows it back to you, in curly braces:
+
+```python
+print(order)
+```
+
+```text
+{'customer': 'Ada', 'total': 49, 'paid': True}
+```
+
+Python prints strings with single quotes. That's just its style. `'Ada'` and `"Ada"` are the same string.
+
+Two rules:
+
+- **Keys are unique.** A dictionary can't have two "total" keys. (If you write the same key twice, the second one silently wins. It's always a mistake.)
+- **Keys need their quotes.** Forget them and Python thinks `customer` is the name of a variable:
+
+```python
+order = {customer: "Ada"}
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1, in <module>
+NameError: name 'customer' is not defined
+```
+
+That's the same NameError you met in *Python: values, variables and printing*: Python looked for a variable called `customer`, and there isn't one.
 
 <details>
-<summary>Quick check: with `person = {"name": "Grace", "age": 85}`, what's `person["age"]`? What about `person.get("email")`?</summary>
+<summary>Quick check: why is a dictionary a better fit than a list for one person's details (name, email, age)?</summary>
 
-`person["age"]` is `85`. `person.get("email")` is `None`, because there's no email key.
+Because each value means something different. With a dictionary you read `person["email"]` by its label. With a list you'd have to remember that the email is at position 1, and that breaks as soon as someone adds a field.
+</details>
+
+## Looking up a key
+
+You get a value out by putting its **key** in square brackets after the dictionary:
+
+```python
+order = {"customer": "Ada", "total": 49, "paid": True}
+print(order["customer"])
+print(order["total"])
+```
+
+```text
+Ada
+49
+```
+
+Read `order["customer"]` as "order's customer". The brackets are the same ones you used for list positions in *Python: lists and loops*. The difference is what goes inside: for a list, a **position number**. For a dictionary, a **key**.
+
+What you get back is an ordinary value, so you can use it anywhere you'd use a variable: `order["total"] + 10` is 59, and `f"Thanks, {order['customer']}"` makes a greeting. (Inside an f-string that's already in double quotes, use single quotes for the key, so Python can tell where the f-string ends.)
+
+Dictionaries don't have positions, so a number doesn't work:
+
+```python
+order = {"customer": "Ada"}
+print(order[0])
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
+KeyError: 0
+```
+
+Python looked for a key that is the number 0, and there isn't one. More on KeyError in a moment.
+
+`len()` works on dictionaries too: `len(order)` is the number of keys, 3.
+
+<details>
+<summary>Quick check: with `person = {"name": "Grace", "age": 85}`, what's `person["age"]`? What's `person["age"] + 1`?</summary>
+
+`person["age"]` is `85`. `person["age"] + 1` is `86`: the lookup gives an ordinary number, so you can do sums with it.
+</details>
+
+## Changing and adding keys
+
+To change a value, put the lookup on the **left** of `=`, just like storing a variable:
+
+```python
+order = {"customer": "Ada", "total": 49, "paid": True}
+order["total"] = 55
+print(order)
+order["city"] = "London"
+print(order)
+print(len(order))
+```
+
+```text
+{'customer': 'Ada', 'total': 55, 'paid': True}
+{'customer': 'Ada', 'total': 55, 'paid': True, 'city': 'London'}
+4
+```
+
+Line by line:
+
+1. Line 2: the key "total" already exists, so its value is **replaced**: 49 becomes 55. There's still only one "total".
+2. Line 4: the key "city" doesn't exist yet, so it's **added**, at the end. The order now has 4 keys.
+
+It's the same line for both jobs: `dictionary[key] = value`. Python decides whether to replace or add by whether the key is already there.
+
+<details>
+<summary>Quick check: `stock = {"apples": 12}`. After `stock["apples"] = 0` and then `stock["pears"] = 5`, what does `print(stock)` show?</summary>
+
+`{'apples': 0, 'pears': 5}`. The first line replaced apples' value. The second added a new key.
+</details>
+
+## When a key is missing: KeyError
+
+What if you ask for a key the dictionary doesn't have? Here, the key is spelled with a capital C by mistake:
+
+```python
+order = {"customer": "Ada", "total": 49, "paid": True}
+print(order["Customer"])
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
+KeyError: 'Customer'
+```
+
+**KeyError** means "you asked for a key this dictionary doesn't have". Read it like any error, from the last line:
+
+- `KeyError` is the kind of error: a missing key.
+- `'Customer'` is the exact key Python looked for. This is the useful part. Compare it, letter by letter, with the keys the dictionary really has. Here, the capital C is the bug: keys are case-sensitive, so "Customer" and "customer" are different keys.
+- `line 2` is where it happened.
+
+KeyError is one of the most common errors in real code, for two reasons:
+
+1. **A typo** in the key, as above. Fix the spelling.
+2. **The key is really missing sometimes.** Real data often has gaps: a customer with no phone number, an order with no discount. The code works for most records and crashes on the one that's different. For that, use `.get()`, next.
+
+(You'll also notice that looking a key up **doesn't add it**. Only `=` adds keys.)
+
+<details>
+<summary>Quick check: `KeyError: 'email '`. The dictionary has a key "email". What's wrong?</summary>
+
+Look closely at the quotes: there's a space after email. The code asked for "email " (with a space), which isn't the same key. The exact value in the error message is how you spot it.
+</details>
+
+## Looking up safely: .get()
+
+**`.get()`** looks up a key without crashing. It's written like `.upper()` from *Python: functions that work together*: a dot after the value, then the name, then round brackets. Inside the brackets goes the key:
+
+```python
+order = {"customer": "Ada", "total": 49}
+print(order.get("customer"))
+print(order.get("phone"))
+print(order.get("discount", 0))
+```
+
+```text
+Ada
+None
+0
+```
+
+1. When the key **is** there, `.get()` gives its value, just like square brackets.
+2. When it **isn't**, `.get()` gives `None` instead of crashing. (None is Python's "nothing here", from *Python: your first functions*.)
+3. You can add a second value, a **fallback**: what to give back when the key is missing. `order.get("discount", 0)` gives 0 if there's no discount. That's often more useful than None, because you can do sums with it:
+
+```python
+total = order["total"] - order.get("discount", 0)
+print(total)
+```
+
+```text
+49
+```
+
+This order has no discount, so 49 minus 0 is 49. An order with `"discount": 5` would give 44. The same line works for both.
+
+### Which one should you use?
+
+- Use **square brackets** when the key **must** be there. If it's missing, something is wrong, and a KeyError tells you straight away, at the right line.
+- Use **`.get()`** when the key is **allowed** to be missing, like an optional phone number.
+
+Don't switch everything to `.get()` just to make KeyErrors go away. A None that sneaks through can crash much later, somewhere confusing: the None trap from *Python: functions that work together*.
+
+<details>
+<summary>Quick check: what's `{"name": "Ada"}.get("age", 18)`? And `{"name": "Ada", "age": 36}.get("age", 18)`?</summary>
+
+18, then 36. The fallback is only used when the key is missing. When it's there, you get the real value.
 </details>
 
 ## The shape of real data
 
-Real data is lists and dictionaries **nested inside each other**. A day's orders might be a list, where each order is a dictionary, and each order's items are a list of more dictionaries:
+### Lists and dictionaries inside each other
+
+Real data is lists and dictionaries **nested inside each other**. That's called **nested data**. Take a shop's orders for one day:
+
+- The day has **several orders**, so that's a **list**.
+- Each order has labelled facts, so each order is a **dictionary**.
+- One of those facts is the items bought. There can be several, so that's a **list** too.
+- Each item has a name and a price, so each item is another **dictionary**.
 
 ```python
 orders = [
@@ -255,18 +637,67 @@ orders = [
 ]
 ```
 
-To reach something deep inside, chain the lookups:
+It's a list (square brackets) of two dictionaries (curly braces), and each dictionary's "items" is another list of dictionaries. It's spread over lines only to make it readable. Python doesn't mind.
+
+### Reading one step at a time
+
+To reach something deep inside, you chain lookups. Here's each step printed on its own, so you can see what each one gives:
 
 ```python
-orders[0]["items"][1]["price"]    # 9
+print(orders[0])
+print(orders[0]["items"])
+print(orders[0]["items"][1])
+print(orders[0]["items"][1]["price"])
 ```
 
-Read it **one step at a time**, left to right, like directions:
+```text
+{'customer': 'Ada', 'items': [{'name': 'Keyboard', 'price': 49}, {'name': 'Mouse', 'price': 9}]}
+[{'name': 'Keyboard', 'price': 49}, {'name': 'Mouse', 'price': 9}]
+{'name': 'Mouse', 'price': 9}
+9
+```
 
-1. `orders[0]`: the first order (Ada's).
-2. `["items"]`: its list of items.
-3. `[1]`: the second item in that list (the mouse).
-4. `["price"]`: its price, 9.
+Read the last one left to right, like directions:
+
+| Step | What you have now |
+| --- | --- |
+| `orders` | The list of all orders |
+| `[0]` | Position 0 of that list: Ada's order, a dictionary |
+| `["items"]` | That dictionary's "items" key: a list of two items |
+| `[1]` | Position 1 of that list: the mouse, a dictionary |
+| `["price"]` | That dictionary's "price" key: 9 |
+
+The rule for each step: **look at what you have so far.** If it's a list, the next step is a position number. If it's a dictionary, the next step is a key. Each step goes one level deeper.
+
+### When a step is wrong
+
+Skip a step and you get an error. Here the `["items"]` and `[1]` steps are missing:
+
+```python
+print(orders[0]["price"])
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 5, in <module>
+KeyError: 'price'
+```
+
+`orders[0]` is an **order**, and orders don't have a "price" key. Only items do. And if you use a key on a list:
+
+```python
+print(orders[0]["items"]["price"])
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 4, in <module>
+TypeError: list indices must be integers or slices, not str
+```
+
+"List indices must be integers" means "a list wants a position number here, and you gave it a string". `orders[0]["items"]` is a list, so the next step needed a number, like `[0]`, before `["price"]`.
+
+When you're lost, do what the example above does: print one step at a time, and look at what you have.
 
 <details>
 <summary>Quick check: in the orders above, what's `orders[1]["items"][0]["name"]`?</summary>
@@ -276,65 +707,422 @@ Read it **one step at a time**, left to right, like directions:
 
 ## Loops inside loops
 
-To go through every item of every order, you put one loop **inside** another:
+### The problem
+
+You want to print every item from every order. One loop over `orders` gives you each order, but each order has a **list** of items, and you need to go through that list too.
+
+### The solution: a loop in a loop
+
+Put one loop **inside** another. That's a **nested loop**:
 
 ```python
 for order in orders:
+    print("Order for", order["customer"])
     for item in order["items"]:
-        print(order["customer"], item["name"])
+        print("  ", item["name"], item["price"])
+print("Done")
 ```
-
-The outer loop runs once per order. For each order, the inner loop runs once per item in **that** order. So this prints Ada's two items, then Grace's one:
 
 ```text
-Ada Keyboard
-Ada Mouse
-Grace Monitor
+Order for Ada
+   Keyboard 49
+   Mouse 9
+Order for Grace
+   Monitor 189
+Done
 ```
 
-Watch the indentation: the inner `for` is indented inside the outer one, and its body is indented again.
+Here's exactly what happens, step by step:
+
+| Step | `order` is | `item` is | Prints |
+| --- | --- | --- | --- |
+| 1 | Ada's order | (not yet) | `Order for Ada` |
+| 2 | Ada's order | Keyboard | `Keyboard 49` |
+| 3 | Ada's order | Mouse | `Mouse 9` |
+| 4 | Grace's order | (inner loop starts again) | `Order for Grace` |
+| 5 | Grace's order | Monitor | `Monitor 189` |
+| 6 | (loop over) | | `Done` |
+
+The rule: **for each pass of the outer loop, the inner loop runs all the way through.** Then the outer loop moves on to its next item, and the inner loop starts again from the beginning, this time over **that** order's items. Ada has two items, so the inner loop runs twice for her. Grace has one, so it runs once.
+
+Notice the inner loop goes over `order["items"]`, using the outer loop's variable. That's what ties them together: "for each order, go through **this order's** items".
+
+### Indentation tells you which loop a line belongs to
+
+- `print("Order for", ...)` is indented once: it's inside the outer loop only, so it runs once per order.
+- `print("  ", item["name"], ...)` is indented twice: it's inside the inner loop, so it runs once per item.
+- `print("Done")` isn't indented: it runs once, after everything.
+
+<details>
+<summary>Quick check: three orders have 2, 1 and 3 items. How many lines does the inner print make? How many does the outer print make?</summary>
+
+The inner print runs once per item: 2 + 1 + 3 = 6 lines. The outer print runs once per order: 3 lines.
+</details>
 
 ## The "best so far" pattern
 
-To find the biggest of something, keep track of the best one you've seen so far, and replace it whenever you find a better one:
+### The problem
+
+Which order is the biggest? A person scanning a list does it without thinking: they keep the biggest one they've seen in mind, and swap it whenever they see a bigger one. Code has to do the same thing, one step at a time.
+
+### The pattern
+
+Keep a variable, `best`, holding the best one you've seen **so far**, and replace it whenever you find a better one:
 
 ```python
-best = orders[0]                  # start with the first one
+orders = [
+    {"customer": "Ada", "total": 58},
+    {"customer": "Grace", "total": 189},
+    {"customer": "Linus", "total": 57},
+]
+best = orders[0]
 for order in orders:
-    if order_total(order) > order_total(best):
-        best = order              # found a better one: remember it
-# after the loop, best is the biggest
+    print("Looking at", order["customer"], order["total"], "- best so far:", best["customer"], best["total"])
+    if order["total"] > best["total"]:
+        best = order
+print("Biggest:", best["customer"])
 ```
 
-It's the same shape as the running total: set up before the loop, update inside, use after. You'll need it in the exercise.
+The print inside the loop is just there so you can watch it work:
 
-## JSON in, Python out
+```text
+Looking at Ada 58 - best so far: Ada 58
+Looking at Grace 189 - best so far: Ada 58
+Looking at Linus 57 - best so far: Grace 189
+Biggest: Grace
+```
 
-When data travels between programs, it travels as JSON **text**. Python has a built-in module for it. A **module** is a bundle of extra functions that comes with Python, and `import` makes one available:
+1. **Before the loop**, `best` starts as the first order, Ada's. Something real to compare against.
+2. **Ada** (58) isn't bigger than best (58), so nothing changes.
+3. **Grace** (189) is bigger than best (58), so `best = order`: Grace's order is now the best so far.
+4. **Linus** (57) isn't bigger than best (now 189), so nothing changes.
+5. **After the loop**, `best` holds the biggest order. Use it: `best["customer"]` is "Grace".
+
+It's the same shape as the running total from *Python: lists and loops*: set something up before the loop, update it inside, use it after.
+
+### Two common mistakes
+
+**Starting with 0.** It's tempting to write `best = 0`, like a running total. But then `best["total"]` asks for the "total" key of the number 0:
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 7, in <module>
+TypeError: 'int' object is not subscriptable
+```
+
+"Not subscriptable" means "you can't use square brackets on this". 0 is an int, not a dictionary. Start with a real item, `orders[0]`, so best always has the same shape as the things you compare it with.
+
+**Comparing the wrong thing.** "Biggest" has to mean something specific. Comparing how many items each order has (`len(order["items"])`) finds the order with the most items, not the one that cost the most. Decide what "best" means first, then compare exactly that.
+
+### With a function
+
+In the exercise, the orders don't have a "total" key. They have items, and you work the total out. If you've already written a function that does that, call it inside the comparison, the way *Python: functions that work together* showed:
+
+```python
+if order_total(order) > order_total(best):
+    best = order
+```
+
+<details>
+<summary>Quick check: how would you change the pattern to find the smallest order instead?</summary>
+
+Flip the comparison: `if order["total"] < best["total"]:`. Everything else stays the same.
+</details>
+
+## JSON arrives as text
+
+So far you've typed dictionaries straight into Python. Real data doesn't arrive like that. When data travels between programs, through a file or across the internet, it travels as **text**: a long string of characters, in JSON format.
+
+That text looks like a dictionary, but to Python it's just characters:
+
+```python
+text = '{"customer": "Ada", "total": 49, "paid": true}'
+print(text)
+print(type(text))
+print(text[0])
+```
+
+```text
+{"customer": "Ada", "total": 49, "paid": true}
+<class 'str'>
+{
+```
+
+`type()` (from *Python: values, variables and printing*) says it's a `str`, a string. And position 0 is just the character `{`. So looking up a key doesn't work:
+
+```python
+print(text["customer"])
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
+TypeError: string indices must be integers, not 'str'
+```
+
+A string only understands positions, not keys. You need something that **reads** the JSON text and builds real Python lists and dictionaries from it. Python has that built in, in a module called json. First, what a module is.
+
+## Modules and import
+
+### The problem
+
+Python could have hundreds of functions ready the moment it starts: for JSON, for dates, for random numbers, for files. But most programs need only a few of them, and having them all loaded at once would be slow and crowded.
+
+### The solution: modules
+
+So Python keeps extra functions in **modules**: named bundles of code that come with Python, but stay on the shelf until you ask for them. You met the word in *Installing Python by hand*, where `python -m venv` ran the module called venv. One module, called `json`, knows how to read and write JSON.
+
+You take a module off the shelf with **`import`**:
+
+```python
+import json
+```
+
+That line, usually at the very top of the file, means "load the json module and let me use it". After it, the module's functions are available with the module's name, a dot, and the function's name: `json.loads(...)`, `json.dumps(...)`. The dot means "the one that lives inside json".
+
+### Forget the import
+
+Use the module without importing it, and Python has never heard of it:
+
+```python
+text = '{"customer": "Ada"}'
+order = json.loads(text)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 2, in <module>
+NameError: name 'json' is not defined. Did you forget to import 'json'?
+```
+
+Python even guesses the fix. Add `import json` at the top.
+
+`import` doesn't download anything. json comes with every Python. Packages you install with pip, like requests, are imported the same way once they're installed.
+
+<details>
+<summary>Quick check: a script starts with `import json`. What does `json.loads` mean?</summary>
+
+"The function called loads, from inside the json module." The dot connects the module and the function.
+</details>
+
+## json.loads: from JSON text to Python data
+
+**`json.loads`** reads JSON text and gives back real Python data. The name means "load from string" (the s is for string):
 
 ```python
 import json
 
 text = '{"customer": "Ada", "total": 49, "paid": true}'
-order = json.loads(text)        # now a real Python dictionary
-order["customer"]               # "Ada"
+order = json.loads(text)
+print(order)
+print(type(order))
+print(order["customer"])
+print(order["total"] + 1)
 ```
 
-`json.loads` ("load from string") turns JSON text into Python data. `json.dumps` turns Python data back into JSON text.
+```text
+{'customer': 'Ada', 'total': 49, 'paid': True}
+<class 'dict'>
+Ada
+50
+```
+
+Line by line:
+
+1. `print(order)` shows a **dictionary** now: single quotes, Python style, and look at the end: JSON's `true` has become Python's `True`.
+2. `type(order)` is `dict`, Python's short name for dictionary. Not a string anymore.
+3. `order["customer"]` works, because it's a real dictionary.
+4. `order["total"] + 1` is 50: 49 arrived as a real number, not as text.
+
+Each piece of JSON becomes its Python twin:
 
 | JSON | Python |
 | --- | --- |
 | object `{ "key": value }` | dictionary |
 | array `[ 1, 2, 3 ]` | list |
-| `true`, `false`, `null` | `True`, `False`, `None` |
+| `"text"` | str |
+| `49`, `4.99` | int, float |
+| `true`, `false` | `True`, `False` |
+| `null` | `None` |
 
-### Text over several lines
+So JSON text with an array of objects becomes a list of dictionaries, ready for the loops above.
 
-The exercise's starter code holds its JSON in a string with **three** quote marks at each end: `"""...."""`. A triple-quoted string can run over many lines, which makes long text readable. Otherwise it's an ordinary string.
+### When the JSON is broken
 
-### Where this data comes from
+json.loads is strict: the text must be real JSON. A common slip is single quotes, which JSON doesn't allow:
 
-Programs constantly ask other programs for data: a shop's website asks a payment company whether a card was accepted, a weather app asks a weather service for today's forecast. The way one program offers data to others is called an **API**, and the answers almost always come back as JSON. You'll learn how APIs work in Stage 2. The skill you're learning here, reading nested JSON data, is the same either way.
+```python
+import json
+text = "{'customer': 'Ada'}"
+order = json.loads(text)
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 3, in <module>
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+```
+
+`JSONDecodeError` means "this text isn't valid JSON". The message says what it expected, a key in **double** quotes, and where it gave up: line 1, column 2 of the text. That's the `'` straight after the `{`.
+
+### Going the other way
+
+The opposite job, turning Python data into JSON text to send somewhere, is **`json.dumps`** ("dump to string"):
+
+```python
+import json
+order = {"customer": "Ada", "total": 49, "paid": True, "note": None}
+text = json.dumps(order)
+print(text)
+print(type(text))
+```
+
+```text
+{"customer": "Ada", "total": 49, "paid": true, "note": null}
+<class 'str'>
+```
+
+Back to double quotes, `true` and `null`: proper JSON text. You won't need dumps in this lesson's exercise, but you'll see it in real code.
+
+<details>
+<summary>Quick check: what's `json.loads('[1, 2, 3]')`? And what's `len()` of it?</summary>
+
+The list `[1, 2, 3]`, a real Python list. Its `len()` is 3. (The text itself has 9 characters, so before json.loads, `len()` would have said 9.)
+</details>
+
+## Text over several lines: triple quotes
+
+### The problem
+
+JSON from another program is often long. In the exercise, it's written straight into the script so you can see it. An ordinary string has to start and end on the same line. Try to spread one over two lines and Python stops:
+
+```python
+poem = "Roses are red,
+Violets are blue."
+```
+
+```text
+Traceback (most recent call last):
+  File "my_script.py", line 1
+    poem = "Roses are red,
+           ^
+SyntaxError: unterminated string literal (detected at line 1)
+```
+
+The same "this text never ends" SyntaxError as in *Python: values, variables and printing*: Python reached the end of line 1 still inside the string.
+
+### The solution
+
+A **triple-quoted string** starts and ends with **three** quote marks, `"""`. It can run over as many lines as you like:
+
+```python
+poem = """Roses are red,
+Violets are blue."""
+print(poem)
+```
+
+```text
+Roses are red,
+Violets are blue.
+```
+
+The line break is kept, as part of the text. Otherwise it's an ordinary string: same type, same everything.
+
+That's how the exercise holds its JSON:
+
+```python
+import json
+data = """
+[
+  {"customer": "Ada", "city": "London"},
+  {"customer": "Grace", "city": "New York"}
+]
+"""
+orders = json.loads(data)
+print(type(data), type(orders), len(orders))
+print(orders[1]["city"])
+```
+
+```text
+<class 'str'> <class 'list'> 2
+New York
+```
+
+`data` is one long string. json.loads reads it and gives back a list of 2 dictionaries. Bonus: inside triple quotes you can use ordinary `"` marks freely, which JSON needs, without ending the string.
+
+<details>
+<summary>Quick check: is `"""hello"""` a different type from `"hello"`?</summary>
+
+No. Both are strings, with the same text. Triple quotes only change how you're allowed to write it: across several lines.
+</details>
+
+## Where this data comes from: APIs
+
+### The problem
+
+Programs constantly need data that lives in **other** programs. A shop's website asks a payment company whether a card was accepted. A weather app asks a weather service for today's forecast. The shop can't reach into the payment company's database. It needs a proper way to **ask**.
+
+### The idea
+
+An **API** is the way one program offers data, or actions, to other programs. Think of a restaurant: you don't walk into the kitchen. You order from a menu, and the waiter brings back what you asked for. The API is the menu and the waiter: a fixed list of things you can ask for, and a fixed shape for the answers.
+
+The answers almost always come back as **JSON text**. Groundwork itself runs a small practice API, for later lessons. Ask it for its orders, and this exact text comes back:
+
+```text
+[{"id":101,"customer":"Ada","item":"Keyboard","total":49,"status":"shipped"},{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"},{"id":103,"customer":"Ada","item":"USB cable","total":9,"status":"delivered"}]
+```
+
+No spaces or line breaks: programs don't need them. But you can read it now: an array (a list) of three objects (dictionaries), each with an id, a customer, an item, a total and a status. Put it through json.loads and loop over it:
+
+```python
+import json
+
+reply = '[{"id":101,"customer":"Ada","item":"Keyboard","total":49,"status":"shipped"},{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"},{"id":103,"customer":"Ada","item":"USB cable","total":9,"status":"delivered"}]'
+orders = json.loads(reply)
+for order in orders:
+    print(order["id"], order["customer"], order["status"])
+```
+
+```text
+101 Ada shipped
+102 Grace processing
+103 Ada delivered
+```
+
+The flow, in every program that uses an API:
+
+```text
+ask the API → JSON text comes back → json.loads → lists and dictionaries → your loops
+```
+
+How to do the asking, and how APIs work in full, comes in Stage 2. The part you're learning here, reading nested JSON data once it arrives, is the same either way.
+
+<details>
+<summary>Quick check: an API answers with JSON text. What's the first thing your Python code does with it?</summary>
+
+Turn it into Python data with `json.loads`, so you can look things up by key and loop over it. Until then it's only a string.
+</details>
+
+## Putting it together
+
+The second exercise brings everything into three functions. Here's the plan for each, so you know where you're heading.
+
+**`order_total(order)`** gets **one** order and adds up its items' prices. It's a running total, over `order["items"]`:
+
+```python
+total = 0
+for item in order["items"]:
+    total = total + item["price"]
+return total
+```
+
+The `return` must be **outside** the loop (indented less), or it gives back after the first item.
+
+**`biggest_spender(orders)`** gets the whole list and returns a **name**. It's "best so far", comparing with `order_total`, and at the end it gives back `best["customer"]`, not the whole order.
+
+**`customers_in(orders, city)`** returns a list of names. It's the building-a-list pattern: start with `names = []`, and for each order whose `order["city"] == city`, `names.append(order["customer"])`. If nobody matches, the empty list is the right answer.
+
+Do them one at a time. The prints at the bottom of the starter show what each function gives back, and a function you haven't finished yet shows `None`.
 
 <ConsultantNote>
 Most "integration" work, connecting one system to another, is exactly this: reading nested data from one system, picking out fields, and reshaping it for another. And most integration bugs are a missing key, a field that's sometimes null, or a number that arrives as text.
@@ -344,14 +1132,21 @@ Most "integration" work, connecting one system to another, is exactly this: read
 
 | Word | Meaning |
 | --- | --- |
-| **Dictionary** | Values stored by key (a label), in curly braces |
+| **Dictionary** | Values stored by key (a label), in curly braces, like `{"customer": "Ada"}` |
 | **Key** | The label for a value in a dictionary, like `"customer"` |
-| **KeyError** | The error when a key doesn't exist |
+| **Entry** | One key and its value |
+| **Looking up a key** | `order["customer"]` gives the value stored under that key |
+| **Changing a dictionary** | `order["total"] = 55` replaces a value, or adds the key if it's new |
+| **KeyError** | The error when a dictionary doesn't have the key you asked for. It shows the exact key. |
 | **`.get()`** | Looks up a key safely, giving None (or a fallback) if it's missing |
-| **Nested data** | Lists and dictionaries inside each other |
-| **Nested loop** | A loop inside another loop |
-| **Best so far** | Remember the best item seen, and replace it when a better one comes along |
-| **Module / `import`** | A bundle of extra functions, and how you make it available |
-| **`json.loads()`** | Turns JSON text into Python data |
-| **Triple-quoted string** | A string that can run over several lines |
-| **API** | How one program offers data to other programs. More in Stage 2. |
+| **Fallback** | The value `.get()` gives back when the key is missing, like the 0 in `.get("discount", 0)` |
+| **Nested data** | Lists and dictionaries inside each other, read one step at a time |
+| **Nested loop** | A loop inside another loop. The inner one runs fully for each pass of the outer one. |
+| **Best so far** | Start with the first item, and replace it whenever a better one comes along |
+| **Module** | A named bundle of extra code that comes with Python, like json |
+| **`import`** | Makes a module available, like `import json` |
+| **`json.loads()`** | Turns JSON text into Python lists and dictionaries |
+| **`json.dumps()`** | Turns Python data into JSON text |
+| **JSONDecodeError** | The error when text isn't valid JSON |
+| **Triple-quoted string** | A string in three quote marks at each end, which can run over several lines |
+| **API** | How one program offers data to other programs, usually as JSON. More in Stage 2. |

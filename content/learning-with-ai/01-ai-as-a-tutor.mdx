@@ -3,11 +3,11 @@ id: ai-as-a-tutor
 title: "AI as a tutor, not a ghostwriter"
 order: 1
 topic: learning-with-ai
-minutes: 45
-summary: Why getting answers from AI can feel like learning when it isn't, and a simple routine that makes AI genuinely teach you.
+minutes: 60
+summary: What an AI assistant is and what it's good and bad at, why getting answers from it can feel like learning when it isn't, and a simple routine that makes it genuinely teach you.
 connectivity: offline
 prerequisites: []
-revision: 2
+revision: 3
 teaches: [ai-assistant, prompt, code, tutor-not-ghostwriter, learning-loop]
 uses: []
 predict:
@@ -60,6 +60,44 @@ tasks:
             score: 0
             why: That throws away a useful tool. Working consultants use AI every day for exactly this kind of work.
     passScore: 5
+  - id: which-prompt
+    type: case
+    title: "Which prompt, and can you trust it?"
+    instructions: Each question is a moment where you're about to type something to an AI assistant, or decide what to do with its answer. Pick the best choice.
+    scenario: |
+      You've just started this course. You have an AI assistant open in another window, and you want to use it well from day one.
+    questions:
+      - prompt: You want to understand what a folder is on a computer. Which prompt will get you the most useful answer?
+        choices:
+          - text: '"folders"'
+            score: 0
+            why: The AI has to guess what you want to know and how much you already know. You might get a technical answer about file systems, written for an expert.
+          - text: '"I''m a complete beginner learning how computers work. Explain what a folder is in three or four sentences, with an everyday comparison."'
+            score: 2
+            why: It says who you are, what you want and what shape the answer should take. The AI only knows what's in the prompt, so this gives it everything it needs.
+          - text: '"Tell me everything about folders."'
+            score: 1
+            why: At least it's a question, but "everything" gets a long answer pitched at nobody in particular. Saying your level and how much you want works much better.
+      - prompt: The AI shows you this and says it prints a greeting. You've never seen code before. `print("Hello")` What's the best thing to do?
+        choices:
+          - text: Ask it to explain each part, then check you could explain it back
+            score: 2
+            why: Code is precise text, and every character has a job. Asking what each part does, then explaining it yourself, is the tutor way to use it.
+          - text: Ignore it. You'll learn code later
+            score: 1
+            why: You will learn it properly later, so this isn't wrong. But a two-minute explanation now is a cheap way to start.
+          - text: Copy it somewhere and move on, because the AI wrote it so it must be right
+            score: 0
+            why: Copying something you don't understand teaches you nothing, and AI-written code is not always right.
+      - prompt: You ask the AI which is the newest version of a program, and it answers confidently. What should you do with that answer?
+        choices:
+          - text: Trust it. It sounded sure
+            score: 0
+            why: AI assistants learned from text collected up to a certain date, and they sound just as sure when they're out of date. A confident tone tells you nothing.
+          - text: Treat it as a starting point and check the program's own website
+            score: 2
+            why: Up-to-date facts are one of the things AI is bad at. The next lesson is all about checking answers like this.
+    passScore: 5
   - id: tutor-prompt
     type: explain
     title: Write your own tutor instructions
@@ -110,6 +148,40 @@ recall:
     type: self
     prompt: Name one kind of task where it's perfectly fine to let AI do the work for you, and say why.
     modelAnswer: Anything you already understand and aren't trying to learn right now, like typing out test data, renaming lots of things, or formatting. The rule is that AI does the parts you're not learning, and you do the parts you are.
+  - id: r4
+    type: mcq
+    prompt: You start a brand-new chat and type "why doesn't it work?". Why is the answer likely to be useless?
+    options:
+      - AI assistants can't answer questions
+      - The AI only knows what's in the conversation. It can't see your screen, so it has no idea what "it" is
+      - New chats are slower
+      - The question is too short to send
+    answer: 1
+    why: The prompt is all the AI has to go on. It can't see your screen, your files or what you did a minute ago, unless you put it in the conversation.
+  - id: r5
+    type: mcq
+    prompt: 'Someone types `print("Hello"` with the closing bracket missing. What happens when the computer tries to run it?'
+    options:
+      - It prints Hello anyway, because the meaning is obvious
+      - It stops with an error message, because code must follow its language's rules exactly
+      - It prints Hello"
+      - It asks what you meant
+    answer: 1
+    why: Code is precise. A person would guess what you meant, but Python stops and reports that the bracket was never closed.
+  - id: r6
+    type: mcq
+    prompt: Why does every Groundwork lesson start with a Predict question, before it has taught you anything?
+    options:
+      - To grade you
+      - Because a guess, even a wrong one, makes you pay attention to the real answer when it comes
+      - To check you read the previous lesson
+      - To skip lessons you already know
+    answer: 1
+    why: Committing to a guess makes you curious about whether you were right. Getting it wrong is fine. It's part of how the loop works.
+  - id: r7
+    type: self
+    prompt: Name two things AI assistants are good at and two they're bad at.
+    modelAnswer: "Good at: explaining an idea in different ways, giving examples, answering follow-up questions at any hour, writing first drafts and boring repetitive text. Bad at: knowing when they're wrong, recent or up-to-date facts, and anything about your own computer or situation that you haven't told them."
 cards:
   - id: routine
     front: What's the routine for learning with AI?
@@ -120,6 +192,18 @@ cards:
   - id: when-ok
     front: When is it fine to let AI just do the work?
     back: When you already understand that part and aren't trying to learn it right now, like boilerplate, test data or formatting.
+  - id: ai-good-bad
+    front: What is an AI assistant good at, and bad at?
+    back: "Good at explaining, rephrasing, examples and drafts, at any hour. Bad at knowing when it's wrong, up-to-date facts, and anything about your situation you haven't told it."
+  - id: prompt
+    front: What is a prompt, and what makes one good?
+    back: The message you type to an AI. The AI only knows what's in the conversation, so a good prompt says who you are, what you want, and what shape the answer should take.
+  - id: code
+    front: What is code?
+    back: Precise instructions for a computer, written as text in a programming language. One missing character, like a bracket, can stop it running.
+  - id: learning-loop
+    front: What are Groundwork's five steps, and why?
+    back: "Predict (a guess makes you pay attention), Learn, Do (skills come from doing), Recall (remembering with no notes makes it stick), Review later (spacing stops forgetting)."
 testOut:
   - id: t1
     type: mcq
@@ -143,6 +227,8 @@ testOut:
 docs:
   - title: "Anthropic: Prompt engineering overview"
     url: https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview
+  - title: "The Learning Scientists: evidence-based study strategies"
+    url: https://www.learningscientists.org/
 videos: []
 ---
 
@@ -152,28 +238,145 @@ This is the very first lesson, so it assumes nothing. You don't need to know any
 
 In this lesson you'll learn:
 
-- What an AI assistant is, and what it's good and bad at.
+- What an AI assistant is, how it works underneath, and what it's good and bad at.
+- What a **prompt** is, and why the same question can get a useless answer or a great one.
+- What **code** is, with your first line of it.
 - Why getting answers from AI can **feel** like learning when it isn't.
 - A simple routine that makes AI teach you instead of doing the work for you.
+- How Groundwork's own lessons are built, and why.
 
 ## What an AI assistant is
 
-An **AI assistant** is a program you chat with by typing, like ChatGPT, Claude or Gemini. You type a message, and it types back an answer. It has read a huge amount of text, including a lot of programming help, so it can explain ideas, answer questions and write things for you.
+### The problem it solves
 
-The message you type to it is called a **prompt**. "Explain what a folder is" is a prompt. So is a long message with your own work pasted in. The better your prompt, the better the answer. There's a whole lesson on that later in this module.
+When you learn something new on your own, the hardest moments are the small ones. A word you don't know. A sentence that doesn't make sense. An error you can't read. A book can't answer a follow-up question, and there may be nobody around to ask at eleven at night.
 
-Throughout this course you'll also see the word **code**. Code is instructions for a computer, written as text in a special language that a computer can follow. A tiny example:
+An **AI assistant** fills that gap. It's a program you chat with by typing, like ChatGPT, Claude or Gemini. You type a message, and it types back an answer. You can ask it to explain something again, more simply, with a different example, as many times as you like.
+
+### What's going on underneath
+
+You don't need the details, but a rough picture will help you use it well, and spot when it goes wrong.
+
+- **It runs on another company's computers.** When you send a message, it travels over the internet to that company, gets processed there, and the answer comes back. (That matters for privacy. A later lesson in this module covers what you should never paste in.)
+- **It learned from an enormous amount of text.** Books, websites, manuals, forum answers, including a huge amount of programming help. That's why it can talk about almost anything.
+- **It writes by predicting.** It builds its answer a word or so at a time, each time choosing what's most likely to come next, given everything before it. It's a much more powerful version of the word suggestions on a phone keyboard.
+- **It usually only knows the current conversation.** It can't see your screen, your files or what you did a minute ago. Each new chat usually starts fresh. Some tools can remember a few notes about you between chats, but don't count on it.
+
+### What it's good and bad at
+
+That picture explains both its strengths and its weak spots:
+
+| Good at | Bad at |
+| --- | --- |
+| Explaining an idea, then explaining it again a different way | Knowing when it's wrong. It sounds just as sure either way. |
+| Giving examples, from simple to realistic | Recent facts. It learned from text collected up to a certain date. |
+| Answering follow-up questions, at any hour, without getting tired | Anything about your computer or your situation that you haven't told it |
+| Writing first drafts and boring, repetitive text | Telling you what you actually understand. Only you can find that out. |
+
+The first item in the right-hand column is so important that the whole next lesson is about it.
+
+<details>
+<summary>Quick check: you've been chatting with an AI about your homework. You open a new chat and ask "so was my answer right?". What will it know?</summary>
+
+Usually nothing. It can't see your screen, and a new chat usually starts fresh, so it has no idea which homework or which answer you mean. You'd need to paste the question and your answer in again.
+</details>
+
+## Prompts
+
+### Why the message matters so much
+
+The message you type to an AI assistant is called a **prompt**. "Explain what a folder is" is a prompt. So is a long message with your own work pasted in.
+
+Here's the key thing about prompts, and it follows straight from the picture above: **the prompt is all the AI has to go on.** Everything in the conversation so far counts too, but nothing else. It doesn't know you're a beginner, what course you're on, or what you already tried, unless you say so. When something's missing, it fills the gap with a guess, and the guess is usually "an average person asking this", which may be nothing like you.
+
+### The same question, two ways
+
+Compare these two prompts:
+
+```text
+folders
+```
+
+```text
+I'm a complete beginner learning how computers work. Explain what a
+folder is in three or four sentences, with an everyday comparison.
+```
+
+The first one makes the AI guess everything: what you want to know, how much you know, how long the answer should be. You might get a list of facts about file systems, pitched at an expert.
+
+The second one gives it three things:
+
+| Part of the prompt | What it tells the AI |
+| --- | --- |
+| "I'm a complete beginner learning how computers work" | **Who you are.** It pitches the answer at your level and skips the jargon. |
+| "Explain what a folder is" | **What you want.** One clear task. |
+| "in three or four sentences, with an everyday comparison" | **The shape of the answer.** Short, with something familiar to hang it on. |
+
+Those three, who you are, what you want, and what shape, turn most vague prompts into good ones. There's a whole lesson on asking good questions later in this module, including what to do when you're stuck on an error.
+
+<details>
+<summary>Quick check: is a longer prompt always a better prompt?</summary>
+
+No. Length isn't what matters. What matters is whether it contains what the AI needs: who you are, what you want, and what shape the answer should take. A short prompt with those three beats a long ramble without them.
+</details>
+
+## Code
+
+### Why computers need their own language
+
+Throughout this course you'll see the word **code**. To see why it exists, think about how you'd ask a person to greet someone: "say hi", "give them a wave", "tell them hello". A person works out what you mean.
+
+A computer can't. It does exactly what it's told, nothing more and nothing less, and it can't guess. So we give it instructions in a **programming language**: a way of writing that has strict rules, where every word and symbol means one exact thing.
+
+**Code** is instructions for a computer, written as text in a programming language.
+
+### Your first line of code
+
+Here's one line of code in a language called Python:
 
 ```python
 print("Hello")
 ```
 
-That's one line of code in a language called Python. It tells the computer to show the word Hello on the screen. You'll learn to read and write code like this later. For now, all you need to know is that code is just text: precise instructions, written for a computer.
+Taking it apart:
+
+| Part | What it means |
+| --- | --- |
+| `print` | The instruction: show something on the screen |
+| `(` and `)` | The brackets hold what the instruction should work on |
+| `"Hello"` | The text to show. The quote marks say "this is text, use it exactly as written". |
+
+When the computer runs it (you'll install Python later in the course), this appears on the screen:
+
+```text
+Hello
+```
+
+### What happens when it isn't exact
+
+Because the rules are strict, one missing character stops everything. Here's the same line with the closing bracket left off:
+
+```python
+print("Hello"
+```
+
+A person would know what you meant. Python stops and shows this instead, copied from really running it:
+
+```text
+  File "C:\Users\sam\Groundwork-Practice\hello.py", line 1
+    print("Hello"
+         ^
+SyntaxError: '(' was never closed
+```
+
+That's an **error message**: the computer telling you it couldn't do what you asked, and why. Even now you can read most of it. It says which file and which line, points at the bracket with a `^`, and says the bracket "was never closed". You'll learn much more about error messages later in this module.
+
+This is why AI writing code for you is a mixed blessing. It can produce code in seconds, but code is only useful if it's exactly right, and someone has to be able to read it and know whether it is. That's what this course trains you to do.
 
 <details>
-<summary>Quick check: what's a prompt?</summary>
+<summary>Quick check: why can't you just type "show the word Hello please" and have the computer do it?</summary>
 
-The message you type to an AI assistant.
+Because a computer can't guess what you mean. It only understands instructions written exactly to a programming language's rules, where every word and symbol has one meaning. That's what code is.
 </details>
 
 ## AI is the best tutor you've ever had, if you use it right
@@ -185,13 +388,47 @@ The difference comes down to one question: **who is doing the thinking?**
 - A **tutor** helps you think. They ask what you tried, point you in the right direction, and let you get there yourself.
 - A **ghostwriter** does the work for you and lets you put your name on it.
 
-An AI will happily be either. It's up to you which one you ask for.
+An AI will happily be either. It's up to you which one you ask for, and you ask through your prompt.
+
+### The same moment, both ways
+
+Imagine you're stuck on an exercise that asks you to make a program print your name three times. Here's how each kind of conversation tends to go. (These are examples written to show the pattern, not copied from a real chat.)
+
+**Asking for a ghostwriter:**
+
+```text
+You: Write a program that prints my name three times.
+AI:  Here you go: [a finished program, with a tidy explanation]
+You: Thanks!
+```
+
+It took ten seconds. It made sense as you read it. And tomorrow, faced with a slightly different exercise, you'd be exactly as stuck as before.
+
+**Asking for a tutor:**
+
+```text
+You: I'm learning. I need to print my name three times. I wrote
+     print("Sam") but it only prints once. Don't give me the answer.
+     What should I think about?
+AI:  Good start. How many times does that line run? What could you
+     change so the printing happens three times?
+You: Oh. Could I just write the line three times?
+AI:  Yes, that works! Try it. Later you'll learn a shorter way.
+```
+
+It took two minutes. You worked it out, so it's yours, and you'll remember it.
+
+<details>
+<summary>Quick check: is using AI to explain a word you don't know "ghostwriting"?</summary>
+
+No. Ghostwriting is when AI does the thinking you're supposed to be learning to do. Asking it to explain a word is using it as a tutor, as long as you then check you could explain the word yourself.
+</details>
 
 ## The trap
 
 When an AI hands you a finished answer, you read it, it makes sense, and you feel like you understand. That feeling is misleading.
 
-Here's why. **Following** someone else's reasoning is far easier than **producing** it yourself. It's like watching someone solve a puzzle: every step looks obvious as you watch, but that doesn't mean you could solve the next puzzle alone. Your brain mistakes "I recognize this" for "I can do this".
+Here's why. **Following** someone else's reasoning is far easier than **producing** it yourself. It's like watching someone solve a puzzle: every step looks obvious as you watch, but that doesn't mean you could solve the next puzzle alone. Your brain mistakes "I recognize this" for "I can do this". This is sometimes called the **illusion of fluency**.
 
 The test is simple. Close the answer and try the problem again tomorrow, with nothing to look at. If you can't, you didn't learn it. You watched it.
 
@@ -214,19 +451,45 @@ Use these four steps every time you're stuck, whether it's on a Groundwork exerc
 3. **Finish it yourself.** Take the hint and keep going. If you're still stuck, ask for a slightly bigger hint.
 4. **Explain it back.** Ask the AI to quiz you, or explain the solution in your own words. If you can't, you're not done.
 
-### Why Groundwork works the same way
+Look at how each step protects you from the trap. Step 1 means you've struggled a bit before seeing any answer. Steps 2 and 3 keep you doing the thinking. Step 4 is the "try it tomorrow" test, done today.
 
-Every Groundwork lesson has the same five steps, shown at the top of the page. This is the **learning loop**:
+## Groundwork's learning loop
 
-| Step | What you do | Why |
+### The problem it solves
+
+Most people learn from a course by reading it, nodding along, and moving on. A week later most of it is gone. That isn't a lack of effort or ability. It's how memory works: things you only read once fade fast, and the illusion of fluency hides it from you while you're reading.
+
+So every Groundwork lesson is built around five steps, the same ones every time. You'll see them along the top of each lesson page. This is the **learning loop**:
+
+| Step | What you do | Why it works |
 | --- | --- | --- |
-| **Predict** | Guess the answer before you're taught | A guess, even a wrong one, makes your brain pay attention to the real answer |
+| **Predict** | Answer a question before you're taught | A guess, even a wrong one, makes your brain curious about the real answer, so you pay more attention to it |
 | **Learn** | Read the lesson | This is the explanation |
-| **Do** | Complete real tasks that get checked | Doing is how skills form |
-| **Recall** | Answer from memory, with no notes | Pulling something out of memory is what makes it stick |
-| **Review later** | Key ideas come back days and weeks later | Spacing practice out stops you forgetting |
+| **Do** | Complete real tasks that get checked | Skills come from doing, not from reading about doing |
+| **Recall** | Answer questions from memory. Your notes are hidden. | Pulling something out of memory is what makes it stick |
+| **Review later** | Key ideas come back as cards days and weeks later, on the Reviews page | Practice spread out over time stops you forgetting |
 
-That's on purpose. Each step is something research on learning shows works better than just reading.
+### How it connects to the routine
+
+The loop is the routine, built into the course:
+
+- **Predict** is "try it yourself first", for ideas instead of exercises.
+- **Do** is where you get stuck, and where the routine's hints come in.
+- **Recall** and **Review later** are "explain it back", done with no notes, and done again after time has passed.
+
+### How to get the most from it
+
+- **Answer Predict for real.** Pick the answer you actually believe, even if it's a wild guess. Getting it wrong costs nothing, and makes the right answer stick better.
+- **Don't peek during Recall.** It's meant to feel a bit hard. That effort is the part that works.
+- **Do your reviews when they come up.** A few minutes a day keeps old lessons alive.
+
+The trap here is skipping Recall because the lesson "made sense". That's the illusion of fluency again. If a lesson really went in, Recall will be quick. If it didn't, you've found out now, not in three weeks.
+
+<details>
+<summary>Quick check: you got the Predict question wrong. Did you waste your time?</summary>
+
+No. That's the loop working. Having made a guess, you'll notice the real answer when the lesson reaches it, and remember it better than if you'd never guessed.
+</details>
 
 ## When to let AI just do it
 
@@ -243,9 +506,11 @@ Some examples:
 | Explaining a word you don't understand | Yes, then check you can explain it back |
 | Fixing an error in an exercise | Hints only, then fix it yourself |
 
+What you're "trying to learn" changes over time. Today, writing a line of code is something to learn, so you do it yourself. In a few months, when you can write it in your sleep, letting AI type it out is fine.
+
 ## Setting up your tutor
 
-Most AI tools let you give **standing instructions**: a message it reads before every conversation. In ChatGPT these are called "custom instructions", and in Claude you can put them in a "project". If your tool doesn't have that, paste them at the start of each chat.
+Most AI tools let you give **standing instructions**: a message it reads before every conversation. In ChatGPT these are called "custom instructions", and in Claude you can put them in a "project". If your tool doesn't have that, paste them at the start of each chat. (Remember: a new chat usually starts fresh, so without standing instructions it won't know you want a tutor.)
 
 Something like this works well:
 
@@ -259,6 +524,7 @@ to the official documentation.
 
 Each line has a job:
 
+- "I'm a beginner learning to code" says who you are, the first part of a good prompt.
 - "Act as my tutor, not my ghostwriter" sets the role.
 - "Ask what I've tried" makes you do step 1 of the routine.
 - "The smallest useful hint" stops it handing you everything.
@@ -275,8 +541,12 @@ This course is training you toward working as a software consultant: someone bus
 
 | Word | Meaning |
 | --- | --- |
-| **AI assistant** | A program you chat with by typing, such as ChatGPT, Claude or Gemini |
-| **Prompt** | The message you type to an AI assistant |
+| **AI assistant** | A program you chat with by typing, such as ChatGPT, Claude or Gemini. It writes by predicting likely text. |
+| **Prompt** | The message you type to an AI assistant. It's all the AI has to go on. |
+| **Programming language** | A way of writing instructions with strict rules, so a computer can follow them |
 | **Code** | Instructions for a computer, written as text in a programming language |
+| **Error message** | Text the computer shows when it can't do what you asked, saying what went wrong |
 | **Tutor vs. ghostwriter** | Helping you think, versus doing the work for you |
+| **Illusion of fluency** | Feeling you understand something because it was easy to follow someone else doing it |
+| **Standing instructions** | A message an AI tool reads before every conversation |
 | **Learning loop** | Groundwork's five steps: predict, learn, do, recall, review later |

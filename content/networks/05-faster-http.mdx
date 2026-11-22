@@ -3,7 +3,7 @@ id: faster-http
 title: "Faster HTTP: versions and caching"
 order: 5
 topic: networks-and-the-web
-minutes: 60
+minutes: 85
 summary: How HTTP/1.1, HTTP/2 and HTTP/3 cut down on waiting, and how caching headers let browsers skip requests altogether, or get a tiny "nothing changed" answer instead of the whole thing again.
 connectivity: offline
 prerequisites:
@@ -15,10 +15,10 @@ prerequisites:
     why: Headers and status codes, which caching is built from.
   - id: cookies-and-sessions
     need: helpful
-    why: Uses curl options like -i and -s again.
-revision: 1
+    why: Uses curl options like -i, -s and -v again.
+revision: 2
 teaches: [keep-alive, http2, multiplexing, head-of-line-blocking, http3-quic, browser-cache, cache-control, etag, not-modified, curl-dump-headers, str-strip]
-uses: [http, http-header, status-code, status-families, response-body, round-trip, latency, tcp, tcp-handshake, udp, packet-loss, tls, https, network-tab, curl, curl-output-file, terminal, powershell, practice-folder, function, return-statement, if-statement, elif-else, for-loop, str-split, type-conversion, in-operator, comparison-operators, list, append]
+uses: [curl-verbose, http, http-header, status-code, status-families, response-body, round-trip, latency, tcp, tcp-handshake, udp, packet-loss, tls, https, network-tab, curl, curl-output-file, terminal, powershell, practice-folder, function, return-statement, if-statement, elif-else, for-loop, str-split, type-conversion, in-operator, comparison-operators, list, append]
 predict:
   id: p1
   type: mcq
@@ -35,7 +35,7 @@ tasks:
     type: terminal
     title: Earn a 304 Not Modified
     instructions: |
-      You'll use curl's `-D` option from this lesson, plus `-s`, `-o` and `-H` from earlier. Groundwork's practice API has a `/catalog` address that sends real caching headers.
+      You'll use curl's `-D` and `-w` options from this lesson, plus `-s`, `-o`, `-H`, `-v` and `--stderr` from earlier. You'll watch curl keep one connection open for two requests, then earn a 304 from Groundwork's practice API, whose `/catalog` address sends real caching headers.
 
       Groundwork must be running. Nothing here needs the internet.
     steps:
@@ -43,21 +43,36 @@ tasks:
         command: cd $HOME\Groundwork-Practice; mkdir cache-lesson; cd cache-lesson
       - text: Ask which HTTP version a request used. `-w` prints a detail about the request when it's done, and `-o NUL` throws the body away. The practice server speaks HTTP/1.1.
         command: curl.exe -s -o NUL -w "%{http_version}" http://localhost:4314/hello > version.txt; Get-Content version.txt
+      - text: "See keep-alive. Give curl the same address twice, and it sends both requests. `-v --stderr reuse.txt` saves curl's notes, and `Select-String` picks out the two lines that matter: one **Established connection**, then **Reusing existing connection** for the second request. One handshake, two requests."
+        command: curl.exe -s -v --stderr reuse.txt -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello; Select-String "Established|Reusing" reuse.txt
+      - text: "Now the contrast. `-H \"Connection: close\"` asks the server to hang up after each answer, the way the earliest HTTP worked. This time you'll see **two** Established lines: a new connection, and a new handshake, for each request."
+        command: 'curl.exe -s -v --stderr no-reuse.txt -H "Connection: close" -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello; Select-String "Established|Reusing" no-reuse.txt'
       - text: Fetch the catalog. `-D` saves the response headers to a file. Find the ETag and Cache-Control headers.
         command: curl.exe -s -D first-headers.txt -o catalog.json http://localhost:4314/catalog; Get-Content first-headers.txt
       - text: Ask again, sending the ETag back in an If-None-Match header, the way a browser would. The server answers 304 Not Modified, with no body at all.
         command: 'curl.exe -s -D second-headers.txt -o NUL -H "If-None-Match: catalog-v1" http://localhost:4314/catalog; Get-Content second-headers.txt'
-      - text: "Optional, only if you're online: run `curl.exe -s -o NUL -w \"%{http_version}\" https://www.google.com` to see a big site answer over HTTP/2. Nothing to check."
+      - text: "Measure what the 304 saved. `-w` prints the status code and how many bytes of body arrived, for three requests: no ETag, the current ETag, and an old one (`catalog-v0`), as if the catalog had changed since you saved it. You'll see 288 bytes, then 0, then 288 again."
+        command: 'curl.exe -s -o NUL -w "%{http_code} %{size_download} bytes" http://localhost:4314/catalog > sizes.txt; curl.exe -s -o NUL -w "%{http_code} %{size_download} bytes" -H "If-None-Match: catalog-v1" http://localhost:4314/catalog >> sizes.txt; curl.exe -s -o NUL -w "%{http_code} %{size_download} bytes" -H "If-None-Match: catalog-v0" http://localhost:4314/catalog >> sizes.txt; Get-Content sizes.txt'
+      - text: "Optional, only if you're online: open a big site like a news site in your browser, open the Network tab (F12), right-click the column headings, turn on **Protocol**, and reload. Look for `h2` and `h3`. Then reload once more and look for **(disk cache)** in the Size column. Nothing to check."
     checks:
       - path: cache-lesson/version.txt
         contains: "1.1"
         hint: Run the `-w "%{http_version}"` step, with Groundwork running.
+      - path: cache-lesson/reuse.txt
+        contains: Reusing existing
+        hint: Run the keep-alive step, giving curl the same address twice in one command.
+      - path: cache-lesson/no-reuse.txt
+        contains: "Connection: close"
+        hint: 'Run the contrast step with `-H "Connection: close"`.'
       - path: cache-lesson/first-headers.txt
         contains: etag
         hint: Run the first /catalog step with `-D first-headers.txt`.
       - path: cache-lesson/second-headers.txt
         contains: "304"
         hint: 'Send `-H "If-None-Match: catalog-v1"` exactly as shown, and save the headers with `-D second-headers.txt`.'
+      - path: cache-lesson/sizes.txt
+        contains: 304 0 bytes
+        hint: Run the step with three `-w "%{http_code} %{size_download} bytes"` requests, with Groundwork running.
   - id: cache-decision
     type: python
     title: Decide like a browser cache
@@ -164,6 +179,52 @@ recall:
     type: self
     prompt: Explain what an ETag is and how it saves time, in your own words.
     modelAnswer: An ETag is a label for one version of a file, sent by the server in a header. Next time, the browser sends that label back in If-None-Match. If the file hasn't changed, the server answers 304 Not Modified with no body, so nothing big is downloaded again. If it has changed, the server sends the new version with a new ETag.
+  - id: r5
+    type: mcq
+    prompt: "curl -v shows one \"Established connection\" line, then \"Reusing existing connection\" for a second request. What saved time?"
+    options:
+      - Keep-alive. The second request used the open connection, so it skipped a new TCP handshake
+      - The browser cache. The second answer came from disk
+      - HTTP/3
+      - A 304 Not Modified
+    answer: 0
+    why: Without keep-alive, every request pays for a new handshake (and a TLS handshake on HTTPS). Reusing the connection skips that round trip.
+  - id: r6
+    type: mcq
+    prompt: On one HTTP/2 connection, a packet carrying part of a big image is lost. What happens to a small script whose pieces arrived fine just after it?
+    options:
+      - It waits too, because TCP hands nothing over until the missing packet is resent. That's head-of-line blocking
+      - It's delivered straight away
+      - It's lost as well
+      - The connection switches to HTTP/1.1
+    answer: 0
+    why: HTTP/2 interleaves requests, but TCP underneath only delivers in order. HTTP/3's QUIC keeps each request's data separate, so the script wouldn't wait.
+  - id: r7
+    type: mcq
+    prompt: 'What does `curl.exe -s -D headers.txt -o page.html URL` do with the response?'
+    options:
+      - Saves the headers to headers.txt and the body to page.html
+      - Deletes headers.txt
+      - Saves everything to headers.txt
+      - Prints the headers on screen only
+    answer: 0
+    why: -D ("dump headers") writes the headers to their own file, and -o writes the body. -i would mix them together instead.
+  - id: r8
+    type: short
+    prompt: 'What does `"  max-age=60 ".strip()` give in Python?'
+    accept: ['^\W*max-age=60\W*$']
+    answerText: '"max-age=60"'
+    why: .strip() removes spaces from both ends, and leaves anything in the middle alone.
+  - id: r9
+    type: mcq
+    prompt: In the browser's Network tab, a file's Size column says "(disk cache)". What happened?
+    options:
+      - The browser used its saved copy, and no request went to the server at all
+      - The server answered 304
+      - The file is too big to show
+      - The download failed
+    answer: 0
+    why: The copy was still fresh under its max-age, so the browser didn't even ask. A 304 would show as a real request with a tiny size.
 cards:
   - id: versions
     front: HTTP/1.1 vs. HTTP/2 vs. HTTP/3, in one line each?
@@ -177,6 +238,21 @@ cards:
   - id: hol
     front: What is head-of-line blocking?
     back: Everything waiting behind one slow or lost item. HTTP/1.1 has it per connection, HTTP/2 still has it at the TCP level when a packet is lost, and HTTP/3 avoids it.
+  - id: keep-alive
+    front: What does keep-alive save, and how can you see it in curl -v?
+    back: "A new connection (TCP handshake, plus TLS on HTTPS) for every request. In curl -v: one \"Established connection\", then \"Reusing existing connection\"."
+  - id: multiplexing
+    front: What is multiplexing?
+    back: Cutting requests and responses into small labelled pieces and interleaving them on one connection, so a big file doesn't make a small one wait its turn. HTTP/2 and HTTP/3 do it.
+  - id: browser-cache
+    front: Where is the browser cache, and who decides what goes in it?
+    back: Saved copies of files on your own disk. The server decides, with the Cache-Control header on each response.
+  - id: curl-d-w
+    front: curl -D vs. -w?
+    back: "-D file: save the response headers to that file. -w \"%{http_code} %{size_download}\": print details about the finished request, like the status and how many body bytes arrived."
+  - id: strip
+    front: What does .strip() do?
+    back: 'Removes spaces (and line breaks) from both ends of a text: " max-age=60".strip() gives "max-age=60".'
 testOut:
   - id: t1
     type: mcq
@@ -202,35 +278,150 @@ videos: []
 
 ## In this lesson
 
-The last lesson showed that waiting, not bandwidth, is usually what makes the web slow: every round trip costs time. This lesson covers the two big ways HTTP fights that:
+The last lessons showed that waiting, not bandwidth, is usually what makes the web slow: every round trip costs time. This lesson covers the two big ways HTTP fights that:
 
-- **Newer versions of HTTP**, which waste fewer round trips: **keep-alive**, **HTTP/2** and **HTTP/3**.
-- **Caching**: response headers that let a browser skip a request entirely, or get a tiny "nothing changed" answer.
+- **Newer versions of HTTP**, which waste fewer round trips: **keep-alive**, **HTTP/2** with **multiplexing**, and **HTTP/3** with **QUIC**, which escapes **head-of-line blocking**.
+- **Caching**: the **browser cache**, the **Cache-Control** header that rules it, and **ETags** that turn a full download into a tiny **304 Not Modified**.
+- Two curl options for seeing all this: **`-D`** and **`-w`**. And Python's **`.strip()`** for the task.
+
+## The picture underneath: what a page load costs
+
+A web page isn't one file. Open any site with the Network tab showing (F12, then **Network**, then reload) and count the rows: the HTML page, then the styles, scripts, fonts and images it asks for. Even a simple page is usually several requests. A news site can be hundreds.
+
+Each request needs a **connection** to travel on. From *TCP and UDP* you know what a new connection costs before any data moves:
+
+```text
+TCP handshake:   SYN → SYN-ACK → ACK            1 round trip
+TLS handshake:   (for HTTPS) agree on keys      1 more round trip
+The request:     GET /logo.png → 200 OK         1 more round trip
+```
+
+With a server 100ms away, that's 300ms for one small image, and two-thirds of it is setting up. Multiply by 40 files and you see the problem. Everything in the first half of this lesson is about paying for setup less often, or not letting one slow file hold up the rest.
 
 ## Keep-alive: don't hang up between requests
 
-In the earliest HTTP, every request opened a new TCP connection (one round trip for the handshake, plus TLS for HTTPS), sent one request, and closed it. A page with 40 images paid for 40 handshakes.
+**The problem.** In the earliest HTTP, every request opened a new connection, sent one request, got one answer, and hung up. A page with 40 images paid for 40 handshakes.
 
-HTTP/1.1 made **keep-alive** the default: after a response, the connection stays open for the next request. That alone saves a lot of round trips. But HTTP/1.1 still has a limit: on one connection, requests go **one at a time**. The second waits until the first response has fully arrived, like one checkout lane with a queue.
+**The fix.** HTTP/1.1 made **keep-alive** the default: after a response, the connection **stays open**, and the next request to the same server travels on it. No new handshake. You've already seen the server saying so, in every response from the practice API:
 
-Browsers work around it by opening about **six connections** to each site at once. That's six lanes, but each one still has a queue behind it.
+```text
+Connection: keep-alive
+Keep-Alive: timeout=5
+```
+
+That means "I'll keep this connection open, and close it if nothing arrives for 5 seconds".
+
+### Seeing it with curl
+
+If you give curl the same address twice in one command, it sends both requests. With `-v` (from *Cookies and sessions*), curl's notes, the lines starting `*`, say whether it opened a new connection or reused one. This is the real output from the task, filtered down to the two lines that matter:
+
+```text
+> curl.exe -s -v --stderr reuse.txt -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello
+> Select-String "Established|Reusing" reuse.txt
+
+reuse.txt:7:* Established connection to localhost (127.0.0.1 port 4314) from 127.0.0.1 port 52556
+reuse.txt:38:* Reusing existing http: connection with host localhost
+```
+
+- `-o NUL -o NUL`: one `-o` for each address. `NUL` is Windows' "throw it away" file, because here you only care about the connection, not the replies.
+- **Established connection**: the first request opens a connection. That's the handshake.
+- **Reusing existing … connection**: the second request rides on the same one. No handshake.
+- `Select-String "Established|Reusing" reuse.txt` searches the file for lines containing either word (`|` means "or" here) and shows the file name and line number of each match.
+
+Now the contrast. The request header `Connection: close` asks the server to hang up after each answer, the old way:
+
+```text
+> curl.exe -s -v --stderr no-reuse.txt -H "Connection: close" -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello
+> Select-String "Established|Reusing" no-reuse.txt
+
+no-reuse.txt:7:* Established connection to localhost (127.0.0.1 port 4314) from 127.0.0.1 port 52558
+no-reuse.txt:45:* Established connection to localhost (127.0.0.1 port 4314) from 127.0.0.1 port 52560
+```
+
+Two **Established** lines: two connections, two handshakes. On your own computer a handshake takes a fraction of a millisecond, so you won't feel it. Across an ocean, each one is a tenth of a second or more.
+
+<details>
+<summary>Quick check: does keep-alive make the second request's download faster, or does it skip something?</summary>
+
+It skips something: the handshake (and, on HTTPS, the TLS handshake) that a new connection would need. The download itself is the same.
+</details>
+
+### The queue that keep-alive leaves
+
+HTTP/1.1 still has a limit: on one connection, requests go **one at a time**. The second waits until the first response has **fully** arrived, like one checkout lane with a queue. If the first is a big photo, a tiny script behind it waits for the whole photo.
+
+Browsers work around it by opening about **six connections** to each site at once. That's six lanes, but each still has a queue, and each lane cost its own handshake.
 
 ## HTTP/2: many requests at once on one connection
 
-HTTP/2 (2015) changed how the messages travel, without changing what they mean. Methods, paths, headers and status codes are all the same. But:
+**HTTP/2** (2015) changed **how** the messages travel, without changing **what they mean**. Methods, paths, headers and status codes are all the same as the HTTP you know. Your code, and curl's output, look the same. What changed:
 
-- Requests and responses are cut into small numbered pieces, and **many of them share one connection at the same time**. A big image and a tiny script no longer queue behind each other. This is called **multiplexing**.
-- Headers are **compressed**, because pages send nearly identical headers hundreds of times.
+- **Many requests share one connection at the same time.** This is multiplexing, and it gets its own section next.
+- **Headers are compressed.** A page sends nearly identical headers, like `User-Agent` and `Cookie`, with every one of its requests. HTTP/2 sends each repeated header once and then refers back to it.
 
-You don't change your code to use HTTP/2. The browser and the server agree on it during the TLS handshake. Most big sites already use it.
+You don't change your code to use HTTP/2. The browser and the server agree on it during the TLS handshake, and most big sites already use it. (Browsers only use HTTP/2 over HTTPS, which is one reason the practice API, on plain HTTP, answers with 1.1.)
+
+### Multiplexing
+
+**The problem** is the HTTP/1.1 queue: one response must finish before the next can start.
+
+**The fix.** HTTP/2 cuts every request and response into small pieces called **frames**, and labels each frame with which request it belongs to. Frames from different responses can then be **interleaved** on the one connection, and the receiver uses the labels to put each response back together. That's **multiplexing**: many conversations sharing one line, at the same time.
+
+Picture a page asking for a big photo (P), a script (S) and a stylesheet (C). Each letter is one piece arriving, left to right in time:
+
+```text
+HTTP/1.1, one connection:   P P P P P P P P S C        script and styles wait for the whole photo
+HTTP/2, one connection:     P S C P P S P P P P        all three flow at once; S and C finish early
+```
+
+The total amount of data is the same. What changes is that small, important files no longer queue behind big ones, and one connection (one handshake) does the work of six.
+
+<details>
+<summary>Quick check: with HTTP/2, does a page still need one connection per file?</summary>
+
+No. All of a page's requests to one server share a single connection, interleaved as labelled frames. That's multiplexing.
+</details>
+
+## Head-of-line blocking
+
+HTTP/2 left one problem behind, and it has a name: **head-of-line blocking**. It means everything in a queue waiting behind the one item at the front, like a supermarket queue stuck behind one shopper whose card won't go through.
+
+HTTP/1.1 has it in plain sight: the photo at the front of the connection blocks the script behind it. HTTP/2 fixed that at the HTTP level. But underneath, all those interleaved frames still travel on one **TCP** connection, and TCP has its own rule from *TCP and UDP*: it hands data to the program **strictly in order**, and if one packet is lost, it holds back **everything after it** until the resend arrives.
+
+So when one packet carrying a piece of the photo is lost:
+
+```text
+Packets sent:      P1  S1  C1  P2  S2  C2
+Arrived:           P1  S1  C1  --  S2  C2       (P2 was lost)
+TCP hands over:    P1  S1  C1  ... waits ...    S2 and C2 sit there, complete, until P2 is resent
+```
+
+The script and the stylesheet arrived fine, but they can't be used until the photo's lost packet is sent again: a full round trip later. One straggler blocks the whole line.
+
+On a good connection, packets are rarely lost, so it rarely matters. On a phone moving between cell towers, or busy café Wi-Fi with a few percent packet loss, it hurts every page.
+
+<details>
+<summary>Quick check: HTTP/2 interleaves requests. So why does one lost packet still slow down every file?</summary>
+
+Because they all share one TCP connection, and TCP releases nothing past a gap until the missing packet arrives. The blocking moved down a level, from HTTP to TCP.
+</details>
 
 ## HTTP/3: fixing what TCP can't
 
-HTTP/2 left one problem behind. All those requests share one **TCP** connection, and TCP delivers everything strictly in order. When **one** packet is lost, TCP holds back **everything** after it until the resend arrives, even pieces belonging to completely different files. One straggler blocks the whole queue. That's called **head-of-line blocking**.
+You can't change TCP's in-order rule: it's built into every operating system. So **HTTP/3** (2022) stops using TCP. It runs on a newer protocol called **QUIC**, built on top of **UDP**.
 
-On a good connection it rarely matters. On a phone moving between cell towers, or on busy Wi-Fi, it hurts.
+Remember that UDP itself promises nothing: no handshake, no order, no resending. QUIC adds those back, but in its own way:
 
-**HTTP/3** (2022) moves off TCP onto a new protocol called **QUIC**, built on top of **UDP**. QUIC does its own numbering and resending, like TCP, but **separately for each request**, so a lost packet only delays the one file it belongs to. It also combines the connection and encryption handshakes, saving another round trip.
+- It numbers and resends lost data like TCP does, but **separately for each request**. A lost piece of the photo only delays the photo. The script and stylesheet are handed over as soon as they're complete.
+- It **combines** the connection handshake and the encryption handshake into one, saving a round trip on every new connection.
+- Encryption is built in. There's no unencrypted HTTP/3.
+
+The same lost packet, with HTTP/3:
+
+```text
+Arrived:           P1  S1  C1  --  S2  C2       (P2 was lost)
+QUIC hands over:   script ✓  stylesheet ✓  photo waits for P2
+```
 
 | Version | Runs on | Requests per connection | Main win |
 | --- | --- | --- | --- |
@@ -238,77 +429,233 @@ On a good connection it rarely matters. On a phone moving between cell towers, o
 | HTTP/2 | TCP | Many at once | Multiplexing and compressed headers |
 | HTTP/3 | QUIC over UDP | Many at once, independent | No head-of-line blocking, faster setup |
 
-You can see which version each request used in the browser's **Network tab**: right-click the column headings and turn on **Protocol**. `h2` is HTTP/2 and `h3` is HTTP/3.
+### Seeing which version you got
+
+In the browser's **Network tab**, right-click the column headings and turn on **Protocol**. `http/1.1` is HTTP/1.1, `h2` is HTTP/2 and `h3` is HTTP/3. A big site often shows a mix.
+
+From the terminal, curl can tell you with `-w`, which is explained properly further down. Against the practice API:
+
+```text
+> curl.exe -s -o NUL -w "%{http_version}" http://localhost:4314/hello
+1.1
+```
+
+The practice server speaks HTTP/1.1 only. So does the curl that comes with Windows: run `curl.exe -V` and its `Features:` line has no `HTTP2`, so even a big site answers it in 1.1. To see `h2` and `h3` for real, use the browser's Network tab on any big site.
 
 <details>
 <summary>Quick check: why did HTTP/3 move from TCP to UDP?</summary>
 
-Because TCP delivers everything strictly in order, so one lost packet holds up all the requests sharing the connection. QUIC, built on UDP, handles each request separately.
+Because TCP delivers everything strictly in order, so one lost packet holds up every request sharing the connection, and TCP itself can't be changed. QUIC, built on UDP, handles each request's data separately.
 </details>
 
 ## Caching: the fastest request is the one you don't send
 
-Every version above makes requests cheaper. **Caching** avoids them altogether. When a browser receives a file, it can keep a copy in its **browser cache** on your disk. Next time the page needs that file, it may use the copy. The server decides whether that's allowed, with response headers.
+Every version above makes requests cheaper. **Caching** avoids them altogether.
+
+### The browser cache
+
+When a browser downloads a file, it can keep a copy in its **browser cache**: a folder of saved responses on your own disk (plus some in memory for the current tab). Next time a page needs the same address, the browser may use the saved copy instead of asking the server.
+
+This is the predict question from the start of the lesson. Your second visit to a homepage doesn't need the logo again: the copy is already on your disk, a few milliseconds away instead of a round trip away.
+
+You can see it in the Network tab. Reload a site you've visited, and look at the **Size** column. Files served from the cache show **(disk cache)** or **(memory cache)** instead of a size, and a time of 0 or 1 ms. No request went to the server at all. (Turning on **Disable cache** at the top of the Network tab switches this off, which is handy when testing your own site.)
+
+Who decides whether a copy may be kept, and for how long? **Not the browser. The server**, with a response header. A copy the browser may use without asking is called **fresh**. Once it may not, it's **stale**, and the browser has to check with the server first.
+
+curl, by the way, has no cache at all. Every curl command asks the server again. That makes it a good tool for seeing what the server says, but it won't skip requests the way a browser does.
+
+<details>
+<summary>Quick check: the Network tab shows a logo with "(disk cache)" in the Size column. Did the server answer anything?</summary>
+
+No. The browser used its saved copy because it was still fresh, and never sent a request.
+</details>
 
 ### Cache-Control
 
-The **Cache-Control** response header sets the rules. Its parts are separated by commas:
+The **Cache-Control** response header sets the rules. Here it is in the practice API's real catalog response:
+
+```text
+cache-control: public, max-age=60
+```
+
+Its parts are separated by commas:
 
 | Value | Meaning |
 | --- | --- |
-| `max-age=3600` | You may reuse this copy for 3,600 seconds (an hour) **without asking** |
-| `no-cache` | You may keep a copy, but **check with the server** before every reuse. The name is misleading |
+| `max-age=3600` | You may reuse this copy for 3,600 seconds (an hour) **without asking**. While it's younger than that, it's fresh |
+| `no-cache` | You may keep a copy, but **check with the server** before every reuse. The name is misleading: it does cache |
 | `no-store` | Don't keep a copy at all. For private things like bank statements |
 | `public` / `private` | Shared caches, like a CDN, may / may not keep a copy. `private` means only the user's own browser. More on this in *CDNs* |
 
-So `Cache-Control: public, max-age=86400` on a logo means: anyone may keep this for a day.
+So the catalog's `public, max-age=60` means: anyone may keep this for a minute. A browser fetching it twice within 60 seconds would send only one request. And `Cache-Control: public, max-age=86400` on a logo means: anyone may keep this for a day.
+
+What does a browser do with a copy? You'll write exactly this decision in the Python task:
+
+```text
+header has no-store?            → don't use a copy. Fetch it fresh
+header has no-cache?            → ask the server first (revalidate)
+copy younger than max-age?      → fresh: use it, send nothing
+anything else                   → stale: ask the server first (revalidate)
+```
+
+<details>
+<summary>Quick check: what's the difference between no-cache and no-store?</summary>
+
+no-cache: keep a copy, but check with the server before every use. no-store: never keep a copy at all. Despite the name, no-cache does cache.
+</details>
 
 ### ETags and 304 Not Modified
 
-What happens when `max-age` runs out, or with `no-cache`? The browser doesn't have to download the whole file again. It can **revalidate**: ask "has this changed?"
+When a copy is stale, the browser doesn't have to download the whole file again. Often the file hasn't changed at all. So it can **revalidate**: ask "has this changed since my copy?"
 
-1. The first response included an **ETag** header: a label for this exact version, like `ETag: "catalog-v1"`.
-2. The browser sends the label back in an **If-None-Match** request header: "send it only if it's no longer `catalog-v1`".
-3. If nothing changed, the server answers **304 Not Modified**, with **no body**. A few hundred bytes instead of the whole file.
-4. If it did change, the server sends `200 OK` with the new version and a new ETag.
+To ask that, the browser needs a way to name **which version** it has. That's the **ETag** ("entity tag"): a label the server puts on one exact version of a response. The practice API's real first answer, saved by `-D` in the task:
 
-A 304 still costs a round trip, but it saves the download. You'll earn one in the task.
+```text
+HTTP/1.1 200 OK
+cache-control: public, max-age=60
+content-type: application/json
+etag: "catalog-v1"
+x-lab: groundwork-practice-api
+content-length: 288
+```
+
+- `etag: "catalog-v1"` is the label. Real servers often use a fingerprint of the content, like `"3f9a1c"`. Any text works, as long as it changes when the content changes.
+- `content-length: 288` says the body is 288 bytes.
+
+Now the browser keeps the copy **and** its label. Later, it sends the label back in an **If-None-Match** request header: "send it only if your version is no longer `catalog-v1`". The real second answer:
+
+```text
+HTTP/1.1 304 Not Modified
+cache-control: public, max-age=60
+etag: "catalog-v1"
+x-lab: groundwork-practice-api
+```
+
+**304 Not Modified** means "your copy is still good". There's no `content-length` and **no body** at all. The browser uses its saved copy, and treats it as fresh again for another `max-age`.
+
+The flow, who sends what, in order:
+
+```text
+1. Browser → server:  GET /catalog
+2. Server → browser:  200 OK   ETag: "catalog-v1"   max-age=60   + 288 bytes of body
+3. Browser:           saves the copy and its ETag
+   … 60 seconds pass, the copy is stale …
+4. Browser → server:  GET /catalog   If-None-Match: "catalog-v1"
+5. Server:            compares: current version is still catalog-v1
+6. Server → browser:  304 Not Modified   (no body)
+7. Browser:           uses its saved copy
+```
+
+If the catalog **had** changed, step 6 would instead be `200 OK` with the new body and a new ETag, like `"catalog-v2"`.
+
+Here are the real sizes from the task, for three requests: no ETag, the current ETag, and an old one:
+
+```text
+200 288 bytes
+304 0 bytes
+200 288 bytes
+```
+
+The 304 still costs a round trip, but it saves the download. Here it saves 288 bytes. On a 2 MB image, it saves 2 MB.
+
+<Callout title="Why quotes are missing in the task">
+A real ETag includes double quotes, like `"catalog-v1"`, and PowerShell makes passing quotes to curl awkward. So in the task you'll send `If-None-Match: catalog-v1` without them, and Groundwork's practice API accepts that.
+</Callout>
 
 <details>
-<summary>Quick check: what does a browser send to ask "has this changed since version v7?"</summary>
+<summary>Quick check: what does a browser send to ask "has this changed since version v7?", and what does it get back if it hasn't?</summary>
 
-An `If-None-Match: "v7"` request header. If it still matches, the server answers 304 Not Modified.
+An `If-None-Match: "v7"` request header. If the server's version is still v7, it answers 304 Not Modified with no body.
 </details>
 
-## Seeing headers with curl
+## Seeing headers with curl: -D and -w
 
-Two curl options help here:
+Two curl options make all of this visible. Both appear in the task.
 
-- `-D first-headers.txt` saves the response **headers** to a file, separately from the body. (`-i` from the last lesson mixes them into the body instead.)
-- `-w "%{http_version}"` prints a detail about the request once it's finished. Here, which HTTP version was used.
+**`-D file`** ("dump headers") saves the response **headers** to a file, separately from the body. `-i` from *Cookies and sessions* mixes the headers into the body file instead. Separate files are handier here: one for reading headers, one holding the actual JSON.
 
-One PowerShell detail: a real ETag includes double quotes, like `"catalog-v1"`, and PowerShell makes passing quotes to curl awkward. So in the task you'll send `If-None-Match: catalog-v1` without them, and Groundwork's practice API accepts that.
+```powershell
+curl.exe -s -D first-headers.txt -o catalog.json http://localhost:4314/catalog
+```
+
+| Part | Meaning |
+| --- | --- |
+| `-s` | No progress meter |
+| `-D first-headers.txt` | Write the status line and headers to this file |
+| `-o catalog.json` | Write the body to this file |
+| `http://localhost:4314/catalog` | The address |
+
+**`-w "..."`** ("write out") prints details about the request **after** it finishes. Inside the quotes, names in `%{...}` are filled in by curl:
+
+| You write | curl prints |
+| --- | --- |
+| `%{http_version}` | Which HTTP version was used, like `1.1` or `2` |
+| `%{http_code}` | The status code, like `200` or `304` |
+| `%{size_download}` | How many bytes of body arrived |
+
+So `-w "%{http_code} %{size_download} bytes"` printed `304 0 bytes` above. Anything outside `%{...}`, like the word `bytes`, is printed as it is.
+
+If you forget `-o`, the body is printed on screen too, and the `-w` text gets stuck on the end of it. That's why the task always throws the body away with `-o NUL` when it only wants the `-w` line.
 
 ## Python: cleaning up text with .strip()
 
-In the Python task you'll split a Cache-Control header on commas. `"public, max-age=60".split(",")` gives `["public", " max-age=60"]`. Notice the space at the start of the second part. **`.strip()`** removes spaces from both ends of a piece of text: `" max-age=60".strip()` gives `"max-age=60"`. You'll use it on every part before comparing.
+In the Python task you'll split a Cache-Control header on commas, the same `.split()` you used in *HTTP*. Look at what it really gives:
+
+```python
+header = "public, max-age=60"
+parts = header.split(",")
+print(parts)
+print("max-age=60" in parts)
+```
+
+```text
+['public', ' max-age=60']
+False
+```
+
+The second part is `' max-age=60'`, with the **space** that followed the comma. To Python that's different text from `'max-age=60'`, so the `in` check fails. Bugs like this are easy to miss, because a space is invisible when you print a single value.
+
+**`.strip()`** returns the text with spaces (and line breaks) removed from **both ends**, leaving the middle alone:
+
+```python
+clean = []
+for part in parts:
+    clean.append(part.strip())
+print(clean)
+print("max-age=60" in clean)
+```
+
+```text
+['public', 'max-age=60']
+True
+```
+
+Real headers often have one space after each comma, sometimes several, sometimes none. Stripping every part makes your code work for all of them. The task has a test with three spaces to check you did.
+
+<details>
+<summary>Quick check: what does `"  no-cache ".strip()` give?</summary>
+
+`"no-cache"`. The spaces at both ends are gone.
+</details>
 
 <ConsultantNote>
-Caching is often the cheapest performance fix there is, and it's frequently set up wrong. Long `max-age` on files that change means users see old versions. `no-store` on everything means every visit downloads everything again. A quick look at a client's headers in the Network tab often finds an easy win, and occasionally a privacy bug, like a personal page cached where other people can see it.
+Caching is often the cheapest performance fix there is, and it's frequently set up wrong. Long `max-age` on files that change means users see old versions. `no-store` on everything means every visit downloads everything again. A quick look at a client's headers in the Network tab (or with `curl.exe -s -D - -o NUL` on any address, which prints the headers straight to the screen) often finds an easy win, and occasionally a privacy bug, like a personal page cached where other people can see it.
 </ConsultantNote>
 
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
-| **Keep-alive** | Reusing one connection for many requests |
+| **Keep-alive** | Reusing one connection for many requests, instead of a new handshake each time |
 | **HTTP/2** | Many requests at once over one connection, with compressed headers |
-| **Multiplexing** | Interleaving many requests and responses on one connection |
+| **Multiplexing** | Interleaving labelled pieces of many requests and responses on one connection |
 | **Head-of-line blocking** | Everything waiting behind one lost or slow item |
 | **HTTP/3 and QUIC** | HTTP over QUIC, a UDP-based protocol with per-request reliability |
-| **Browser cache** | Saved copies of files on your disk |
+| **Browser cache** | Saved copies of responses on your disk |
+| **Fresh / stale** | A copy that may be used without asking / one that must be checked first |
 | **Cache-Control** | The header saying whether, and for how long, a copy may be reused |
 | **ETag** | A label for one version of a response |
+| **If-None-Match** | The request header that sends an ETag back, asking "has it changed?" |
 | **304 Not Modified** | "Your copy is still good": an answer with no body |
-| **curl -D** | Saves response headers to a file |
+| **curl -D / -w** | Save the response headers to a file / print details like the status and size afterwards |
 | **`.strip()`** | Removes spaces from both ends of text |

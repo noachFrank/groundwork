@@ -1099,7 +1099,7 @@ codebase-map:
   definition: "README, package list, get it running, then the folder structure."
 entry-point:
   name: "Entry points"
-  definition: "The file where a program starts."
+  definition: "The file where a program starts, often named in package.json's start script."
 trace-a-feature:
   name: "Tracing a feature"
   definition: "Following one action from the page all the way to where data is saved."
@@ -1435,7 +1435,7 @@ dns-server-setting:
   definition: "Which DNS servers a device asks for names, usually handed out by the router."
 ipconfig:
   name: "ipconfig"
-  definition: "Shows a Windows computer's addresses and gateway. /all shows more, and /flushdns clears saved DNS answers."
+  definition: "Shows a Windows computer's addresses and gateway. /all shows more, and /flushdns (in an administrator window) clears saved DNS answers."
 ping:
   name: "ping"
   definition: "Sends a tiny \"are you there?\" message and times the reply. Many servers ignore it on purpose."
@@ -1565,6 +1565,9 @@ etag:
 not-modified:
   name: "304 Not Modified"
   definition: "Your saved copy is still good: an answer with no body, so nothing big is downloaded again."
+curl-verbose:
+  name: "curl -v"
+  definition: "Shows every header curl sends (lines starting >) and receives (lines starting <). --stderr saves those messages to a file."
 curl-dump-headers:
   name: "curl -D and -w"
   definition: "-D saves the response headers to a file. -w prints details like the HTTP version afterwards."
@@ -1594,7 +1597,7 @@ nginx:
   definition: "The most widely used reverse proxy and web server."
 proxy-env-vars:
   name: "HTTPS_PROXY"
-  definition: "The environment variable that tells npm, pip, curl and other tools to use a proxy."
+  definition: "The environment variable that tells npm, pip, curl and other tools to use a proxy. NO_PROXY lists addresses that skip it."
 tls-inspection:
   name: "TLS inspection"
   definition: "A company proxy decrypting HTTPS with its own certificate, which tools must be told to trust."

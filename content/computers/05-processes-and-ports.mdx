@@ -3,22 +3,22 @@ id: processes-and-ports
 title: Programs, processes and ports
 order: 5
 topic: how-computers-run-software
-minutes: 60
-summary: What's actually happening when a program runs, how servers wait on ports, and how to find out which program is using a port, using Groundwork itself as the example.
+minutes: 80
+summary: What's actually happening when a program runs, how servers wait on ports, and how to find out which program is using a port. You'll start your own tiny server, visit it, break it on purpose, and stop it.
 connectivity: offline
 prerequisites:
   - id: kinds-of-programs
     need: essential
-    why: Explains what Node.js is, the program behind Groundwork's server.
+    why: Explains what Node.js is, the program behind Groundwork's server, and how to run it by its path.
   - id: the-terminal
     need: essential
-    why: Uses pipes, redirect and reading command output.
+    why: Uses pipes, redirect, Get-Process and reading error messages.
   - id: bash-basics
     need: helpful
     why: First introduces servers.
-revision: 2
+revision: 3
 teaches: [program-vs-process, pid, task-manager, request-response, server-program, port, localhost, ip-127, port-in-use, stop-process, listen-address]
-uses: [nodejs, browser, terminal, powershell, command, command-parts, pipe, redirect, ctrl-c, server-computer, file, practice-folder, error-message]
+uses: [nodejs, javascript-lang, console-log, call-operator, browser, terminal, powershell, command, command-parts, pipe, redirect, ctrl-c, process-list-intro, reading-errors, server-computer, file, file-extension, practice-folder, error-message]
 predict:
   id: p1
   type: mcq
@@ -33,35 +33,48 @@ predict:
 tasks:
   - id: find-groundwork
     type: terminal
-    title: Find the program behind a port
+    title: Find the program behind a port, then run and stop your own server
     instructions: |
-      Keep Groundwork running for this one. You'll find its server process from the terminal, then start and stop a harmless program yourself.
+      Keep Groundwork running for this one. First you'll find Groundwork's own server from the terminal. Then you'll start a tiny server of your own, visit it in your browser, see what happens when a second copy tries to use the same port, and stop it.
+
+      Do every step in the same PowerShell window, except where a step says otherwise.
     steps:
       - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
         command: cd $HOME\Groundwork-Practice; mkdir ports-lesson; cd ports-lesson
-      - text: Groundwork's server listens on port 4310. Ask Windows what's listening there, and save the answer.
-        command: Get-NetTCPConnection -LocalPort 4310 -State Listen | Out-File groundwork-port.txt
-      - text: Read it. `127.0.0.1` means only this computer can connect, and the last column, OwningProcess, is the ID number of the process that owns the port.
-        command: Get-Content groundwork-port.txt
-      - text: Look up that process by its ID. You'll see the program's name is **node**, the program that runs Groundwork.
-        command: Get-Process -Id (Get-NetTCPConnection -LocalPort 4310 -State Listen).OwningProcess | Out-File groundwork-process.txt
-      - text: Start a harmless program that runs until it's stopped. It opens a small window that keeps checking it can reach this computer.
-        command: Start-Process ping -ArgumentList "-t", "localhost"
-      - text: Find it in the list of running processes and save what you find.
-        command: Get-Process ping | Out-File ping.txt
-      - text: Stop it. Its window closes.
-        command: Stop-Process -Name ping
-      - text: "Optional: press **Ctrl+Shift+Esc** to open Task Manager. It's the same list of processes, with buttons. Look for Node.js."
+      - text: "Groundwork's server listens on port 4310. Ask Windows what's listening there, keep the four columns that matter, save the answer and show it. `127.0.0.1` in the LocalAddress column means only this computer can connect. OwningProcess is the ID number (PID) of the process that owns the port."
+        command: Get-NetTCPConnection -LocalPort 4310 -State Listen | Select-Object LocalAddress, LocalPort, State, OwningProcess | Out-File groundwork-port.txt; Get-Content groundwork-port.txt
+      - text: "Look up that process by its ID. The ProcessName is **node**: the program running Groundwork."
+        command: Get-Process -Id (Get-NetTCPConnection -LocalPort 4310 -State Listen).OwningProcess | Out-File groundwork-process.txt; Get-Content groundwork-process.txt
+      - text: "Now your own server. Write one line of JavaScript into a file called `server.js`. The Learn section explains it: it answers every request with a short message, on port 4321, and only for this computer."
+        command: Set-Content server.js 'require("http").createServer((req, res) => res.end("Hello from my own server")).listen(4321, "127.0.0.1", () => console.log("Listening on http://localhost:4321"))'
+      - text: "Start it with Groundwork's Node, in a **new window** of its own. `Start-Process` starts a program in its own window. A second black window opens, says \"Listening on http://localhost:4321\", and then just waits. That's your server, listening. Leave it open, and come back to this first window."
+        command: Start-Process "{{nodeDir}}\node.exe" server.js
+      - text: "Be the browser: open **http://localhost:4321** in a new browser tab. You'll see the words \"Hello from my own server\". Your browser sent a request to port 4321 on this computer, and your server sent back that response."
+      - text: "Back in the first PowerShell window, find what's listening on 4321, save it and show it. Same shape as Groundwork's, with your port and a different PID."
+        command: Get-NetTCPConnection -LocalPort 4321 -State Listen | Select-Object LocalAddress, LocalPort, State, OwningProcess | Out-File my-server-port.txt; Get-Content my-server-port.txt
+      - text: "List every process of the program called node, save the list and show it. You'll see at least two lines: Groundwork's server and yours. One program, node.exe, running as two processes, each with its own Id."
+        command: Get-Process node | Out-File node-processes.txt; Get-Content node-processes.txt
+      - text: "Try to start a **second** copy of your server, in this window. It can't have port 4321, because your first copy is listening there. Read the error: look for `EADDRINUSE` and `127.0.0.1:4321`. Then you get the prompt back, because this copy gave up and ended."
+        command: '& "{{nodeDir}}\node.exe" server.js'
+      - text: "Stop your server by its process ID. `Stop-Process -Id` ends the process with that ID. Its window closes."
+        command: Stop-Process -Id (Get-NetTCPConnection -LocalPort 4321 -State Listen).OwningProcess
+      - text: "Reload the http://localhost:4321 tab in your browser. Now it says something like \"localhost refused to connect\": nothing is listening on port 4321 any more. The file server.js is still there, but the process is gone."
+      - text: "Check from the terminal too. Red text saying `No matching MSFT_NetTCPConnection objects found` is the answer you want: nothing is listening on 4321."
+        command: Get-NetTCPConnection -LocalPort 4321 -State Listen
+      - text: "Optional: press **Ctrl+Shift+Esc** to open Task Manager. It's the same list of processes, with buttons. Find Node.js in the list."
     checks:
       - path: ports-lesson/groundwork-port.txt
         contains: "4310"
-        hint: This is created by the `Get-NetTCPConnection` step. Is Groundwork still running?
+        hint: This is created by the `Get-NetTCPConnection -LocalPort 4310 ...` step. Is Groundwork still running?
       - path: ports-lesson/groundwork-process.txt
         contains: node
         hint: This is created by the `Get-Process -Id ...` step. Copy the whole line.
-      - path: ports-lesson/ping.txt
-        contains: ping
-        hint: This is created by `Get-Process ping | Out-File ping.txt`. Run it while the ping window is still open.
+      - path: ports-lesson/my-server-port.txt
+        contains: "4321"
+        hint: Start your server with the `Start-Process ... server.js` step, leave its window open, then run the `Get-NetTCPConnection -LocalPort 4321 ...` step in the first window.
+      - path: ports-lesson/node-processes.txt
+        contains: node
+        hint: Run `Get-Process node | Out-File node-processes.txt` while your server's window is still open.
 recall:
   - id: r1
     type: mcq
@@ -92,6 +105,62 @@ recall:
     type: self
     prompt: Why does closing the Groundwork window stop the app?
     modelAnswer: The window is the server process. While it runs, it listens on port 4310 and answers the browser's requests. Closing the window ends the process, so nothing is listening on that port and the browser gets no answers.
+  - id: r5
+    type: mcq
+    prompt: Two processes are both called node. How do you tell them apart?
+    options:
+      - You can't
+      - By their PID, the ID number each process gets
+      - By their color in Task Manager
+      - By which one started first
+    answer: 1
+    why: Names can repeat, PIDs can't. Get-Process shows them in the Id column, and Stop-Process -Id stops exactly one.
+  - id: r6
+    type: mcq
+    prompt: 'What does `localhost` mean in `http://localhost:4321`?'
+    options:
+      - A website on the internet
+      - This computer, the one you're using. The request never leaves it
+      - The nearest server
+      - Your Wi-Fi router
+    answer: 1
+    why: localhost, and its number 127.0.0.1, always mean this computer.
+  - id: r7
+    type: mcq
+    prompt: What's a port, in `localhost:4310`?
+    options:
+      - A plug on the back of the computer
+      - A number that picks out which program on the computer gets the request
+      - A kind of cable
+      - The page's name
+    answer: 1
+    why: The address gets the request to the right computer. The port number gets it to the right program on that computer.
+  - id: r8
+    type: mcq
+    prompt: When you open a page in a browser, which comes first?
+    options:
+      - The server sends a response, then the browser sends a request
+      - The browser sends a request, then the server sends back a response
+      - They happen at the same time
+      - Neither. The page is already on your computer
+    answer: 1
+    why: A server only ever answers. Nothing happens until a request arrives.
+  - id: r9
+    type: mcq
+    prompt: How do you open Task Manager?
+    options: [Ctrl+C, Ctrl+Shift+Esc, Alt+F4, F12]
+    answer: 1
+    why: Ctrl+Shift+Esc opens it straight away. Its Processes tab is the same list Get-Process shows, with an End task button.
+  - id: r10
+    type: mcq
+    prompt: What is a server program?
+    options:
+      - Any program on a server computer
+      - A process that starts, then stays running and listens on a port, waiting to answer requests
+      - A program that only runs at night
+      - A web browser
+    answer: 1
+    why: Most programs do their job and finish. A server waits, sometimes for months, ready to answer whenever a request arrives.
 cards:
   - id: process
     front: What is a process?
@@ -101,10 +170,19 @@ cards:
     back: A process that stays running and listens on a port, waiting for requests.
   - id: port-in-use
     front: How do you find what's using a port on Windows?
-    back: "`Get-NetTCPConnection -LocalPort 3000` shows the OwningProcess ID. Then `Get-Process -Id <that ID>` shows the program."
+    back: "`Get-NetTCPConnection -LocalPort 3000 -State Listen` shows the OwningProcess ID. Then `Get-Process -Id <that ID>` shows the program."
   - id: stop
     front: How do you stop a process?
     back: "Ctrl+C in the window running it, `Stop-Process -Id <ID>` or `-Name <name>` in PowerShell, or End task in Task Manager."
+  - id: localhost
+    front: What do localhost and 127.0.0.1 mean?
+    back: Both mean "this computer". A request to them never leaves your machine.
+  - id: request-response
+    front: What are a request and a response?
+    back: The browser's message asking for something (a page), and the server's reply (the page). Every click that loads something is one request and one response.
+  - id: listen-address
+    front: A server listens on 127.0.0.1. Another listens on 0.0.0.0. Who can reach each?
+    back: 127.0.0.1, only programs on the same computer. 0.0.0.0, other computers on the network too.
 testOut:
   - id: t1
     type: mcq
@@ -131,30 +209,47 @@ docs:
     url: https://learn.microsoft.com/en-us/powershell/module/nettcpip/get-nettcpconnection
   - title: "Microsoft: Get-Process"
     url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-process
+  - title: "Microsoft: Stop-Process"
+    url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/stop-process
 videos: []
 ---
 
 ## In this lesson
 
-- The difference between a **program** and a **process**.
+- The difference between a **program** and a **process**, and the ID number every process gets.
+- How to see processes in **Task Manager**.
+- What happens when your browser opens a page: **requests** and **responses**.
 - What a **server program** is, and what it means for one to **listen on a port**.
-- What `localhost` means, and what it has to do with the address you use to open Groundwork.
-- How to find out which program is using a port, and how to stop it.
+- What `localhost` and `127.0.0.1` mean, and what they have to do with the address you use to open Groundwork.
+- Why "port already in use" happens, how to find out which program is using a port, and how to stop it.
+- Who can connect to a server, depending on the address it listens on.
 
-You'll use Groundwork itself as the example, because it's a server program running on your computer right now.
+You'll use Groundwork itself as the first example, because it's a server program running on your computer right now. Then, in the task, you'll run a tiny server of your own.
 
 ## A program is a recipe. A process is the cooking.
 
-A **program** is a file on disk, like `node.exe` or `chrome.exe`. It just sits there, like a recipe in a book.
+### Programs
+
+A **program** is a file on disk, like `node.exe` or `chrome.exe`. It just sits there, like a recipe in a book. It does nothing until someone runs it.
+
+### Processes
 
 When you run it, the computer loads the program into its working memory and starts following its instructions. That running copy is called a **process**. It's the cooking, happening right now.
 
 - One program can run as many processes at the same time. Chrome often runs dozens, one for each tab and more.
-- Each process gets an ID number, its **PID** (process ID), so the computer and you can tell them apart.
 - Each process uses some memory and some processor time while it runs.
 - When a process ends, whatever it was doing stops. The program file is still on disk, ready to run again.
 
-To see your processes, open **Task Manager** with **Ctrl+Shift+Esc**. The list on the first tab is your running processes. In PowerShell, `Get-Process` shows the same list as text.
+You've already seen processes: `Get-Process`, from the terminal lesson, lists them. Every line is one process. In the task, you'll start a second copy of Node, then ask for every process called node:
+
+```text
+Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName
+-------  ------    -----      -----     ------     --  -- -----------
+    366     126    79740      72864       1.58  14588   1 node
+    241      43    20696      39808       0.13  10744   1 node
+```
+
+Two lines, both `node`. One program file, `node.exe`. Two processes: one is running Groundwork, the other is running your server. They don't share anything except the recipe.
 
 <details>
 <summary>Quick check: you have Chrome open with three tabs. How many programs is that? How many processes?</summary>
@@ -162,32 +257,101 @@ To see your processes, open **Task Manager** with **Ctrl+Shift+Esc**. The list o
 One program, Chrome. But many processes, at least one per tab, plus a few more that Chrome uses behind the scenes.
 </details>
 
+### PIDs
+
+If two processes have the same name, how do you say which one you mean? Each process gets an ID number when it starts, its **PID** (process ID). That's the `Id` column above: `14588` and `10744`.
+
+- No two running processes share a PID at the same moment.
+- A PID lasts only as long as the process. Run the same program tomorrow and it gets a different number.
+- Commands that act on one exact process take its PID. `Get-Process -Id 10744` shows that one process. `Stop-Process -Id 10744` stops it, and leaves the other node alone.
+
+<details>
+<summary>Quick check: you write down your server's PID, stop it, and start it again. Does it have the same PID?</summary>
+
+Almost certainly not. A new process gets a new number. Always look the PID up again rather than reusing an old one.
+</details>
+
+### Task Manager
+
+You don't need the terminal to see processes. **Task Manager** is Windows' own window for it. Open it with **Ctrl+Shift+Esc**.
+
+- The **Processes** tab lists what's running, grouped into apps and background processes, with how much processor time and memory each is using. Groundwork's server appears as **Node.js JavaScript Runtime**, sometimes inside a group for its black window (click the arrow next to a group to open it).
+- The **Details** tab lists every single process by its file name, like `node.exe`, with a **PID** column: the same numbers `Get-Process` shows.
+- Select a process and click **End task** to stop it.
+
+It's the same information as `Get-Process`, with buttons. Use whichever you prefer. When something on the computer is slow or frozen, Task Manager is where most people look first.
+
 ## Browsers, requests and responses
 
 Now for how websites work, at the simplest level. You'll come back to this in much more depth in Stage 2.
 
-A **browser** is the program you use to view websites: Chrome, Edge, Firefox or Safari. When you type a web address and press Enter, the browser sends a message asking for that page. That message is a **request**. Some program, somewhere, receives the request and sends back the page. Its reply is called a **response**.
+You met **browsers** in the last lesson: the programs you view websites with. When you type a web address and press Enter, the browser doesn't have the page yet. It sends a message asking for it. That message is a **request**. Some program, somewhere, receives the request and sends back the page. Its reply is called a **response**.
 
 ```text
 Browser ──── request: "send me the home page" ────▶ server program
 Browser ◀─── response: the page ─────────────────── server program
 ```
 
-The program that answers is a **server program**, or just a **server**. In the Bash lesson, "server" meant a computer that provides something to others. People use the same word for the program doing the providing. Usually it's obvious which one is meant.
+The order matters: the browser always speaks first. The program on the other end only ever answers. Nothing arrives until a request is sent.
+
+This happens far more than you'd think. Every click in Groundwork that loads something, each lesson, each "Check my work", is one request from your browser and one response back.
+
+<details>
+<summary>Quick check: you click a link to a lesson. What does the browser send, and what does it get back?</summary>
+
+It sends a request asking for that lesson. It gets back a response containing the lesson.
+</details>
 
 ## Servers are processes that wait
 
+### Server programs
+
+The program that answers requests is a **server program**, or just a **server**. In the Bash lesson, "server" meant a computer that provides something to others. People use the same word for the program doing the providing. Usually it's obvious which one is meant.
+
 Most programs do something and then finish. A server program is different: it starts, then **waits**, sometimes for weeks, ready to answer requests whenever they arrive. Waiting like this is called **listening**.
 
-That's exactly what the black Groundwork window is. When you started Groundwork, a Node process began running Groundwork's server code. It's been listening ever since. Every time you click something in Groundwork, your browser sends it a request and it sends back a response.
+That's exactly what the black Groundwork window is. When you started Groundwork, a Node process began running Groundwork's server code. It's been listening ever since. So when you close the black window, the process ends, nothing is listening any more, and the browser's requests go unanswered. Pages already on screen stay there, but nothing new works.
 
-So when you close the black window, the process ends, nothing is listening any more, and the browser's requests go unanswered. Pages already on screen stay there, but nothing new works.
+### A server of your own
+
+A server doesn't have to be big. In the task you'll write this one-line server and run it with Node:
+
+```javascript
+require("http").createServer((req, res) => res.end("Hello from my own server")).listen(4321, "127.0.0.1", () => console.log("Listening on http://localhost:4321"))
+```
+
+You don't need to read JavaScript yet. Here's what each piece asks Node to do:
+
+| Piece | Meaning |
+| --- | --- |
+| `require("http")` | Load Node's built-in toolkit for web servers. |
+| `.createServer((req, res) => res.end("Hello from my own server"))` | Make a server. For every request (`req`), send back a response (`res`) containing this text, and end it. |
+| `.listen(4321, "127.0.0.1", ...)` | Start listening on port 4321, at the address 127.0.0.1. Both are explained below. |
+| `() => console.log("Listening on ...")` | Once listening, print this line, so you know it's ready. |
+
+You'll start it with **`Start-Process`**, which runs a program in a new window of its own:
+
+```powershell
+Start-Process "C:\Groundwork\.runtime\node\node.exe" server.js
+```
+
+A second black window opens, prints `Listening on http://localhost:4321`, and then sits there. It isn't stuck. It's listening, just like Groundwork's window. Visit `http://localhost:4321` in your browser and you'll see `Hello from my own server`: one request, one response.
+
+<details>
+<summary>Quick check: your server's window shows "Listening..." and nothing else for ten minutes. Is something wrong?</summary>
+
+No. A server waits for requests. Nothing new appears in its window until something happens, and this server doesn't print anything when it answers.
+</details>
 
 ## Ports: which program gets the message?
 
-One computer can run many server programs at once. When a request arrives, how does the computer know which program it's for? With a **port**.
+### The problem
 
-A port is a number, from 1 to 65535, that a server program claims when it starts listening. Think of the computer as an apartment building and ports as apartment numbers: the building's address gets the request to the right computer, and the port number gets it to the right program inside.
+One computer can run many server programs at once: Groundwork's, your new one, maybe others. When a request arrives, how does the computer know which program it's for?
+
+### Port numbers
+
+With a **port**. A port is a number, from 1 to 65535, that a server program claims when it starts listening. Think of the computer as an apartment building and ports as apartment numbers: the building's address gets the request to the right computer, and the port number gets it to the right program inside.
 
 Groundwork's server listens on port **4310**. Look at your browser's address bar while using Groundwork:
 
@@ -196,15 +360,52 @@ http://localhost:4310/lessons/processes-and-ports
                  ^^^^ the port
 ```
 
+Your server in the task listens on port **4321**, so its address is `http://localhost:4321`. Same computer, different port, different program.
+
 Some ports have traditional uses. Ordinary websites use port 80, or 443 for secure ones, and browsers fill those in for you, which is why you rarely see a port number in a normal web address.
 
-## localhost: this computer
+### Asking Windows who's listening
 
-The other part of that address, `localhost`, is a special name that always means **this computer, the one you're using**. A request to localhost never leaves your machine.
+`Get-NetTCPConnection` asks Windows about ports. Here's what it says about your server in the task:
 
-Behind the name, every computer on a network has a numeric address, called an IP address. You'll learn about them properly in Stage 2. The one you need now is `127.0.0.1`, which is the numeric address that `localhost` stands for. Both mean "this computer".
+```powershell
+Get-NetTCPConnection -LocalPort 4321 -State Listen | Select-Object LocalAddress, LocalPort, State, OwningProcess
+```
 
-So `http://localhost:4310` means "ask the program listening on port 4310, on this computer".
+| Part | Meaning |
+| --- | --- |
+| `Get-NetTCPConnection` | List network connections and listening ports. |
+| `-LocalPort 4321` | Only the ones on port 4321 of this computer. |
+| `-State Listen` | Only programs listening, waiting for requests. |
+| `\| Select-Object ...` | Keep just these four columns. Without this, the column you most need, OwningProcess, often doesn't fit on screen. |
+
+And its answer:
+
+```text
+LocalAddress LocalPort  State OwningProcess
+------------ ---------  ----- -------------
+127.0.0.1         4321 Listen         10744
+```
+
+Read it as one sentence: "at address 127.0.0.1, port 4321, a process is listening, and its PID is 10744". The OwningProcess is a PID, so `Get-Process -Id 10744` tells you which program it is:
+
+```text
+Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName
+-------  ------    -----      -----     ------     --  -- -----------
+    241      43    20696      39808       0.13  10744   1 node
+```
+
+That's the chain you'll use whenever you need to know who has a port: **port → PID → program**.
+
+If nothing is listening on the port, `Get-NetTCPConnection` says so in red:
+
+```text
+Get-NetTCPConnection : No matching MSFT_NetTCPConnection objects found by CIM query for instances of the
+ROOT/StandardCimv2/MSFT_NetTCPConnection class on the  CIM server: SELECT * FROM MSFT_NetTCPConnection  WHERE
+((LocalPort = 4321)) AND ((State = 2)). Verify query parameters and retry.
+```
+
+It's long, but the start says it: "No matching ... objects found". Nobody's there.
 
 <details>
 <summary>Quick check: what do the two parts of `localhost:4310` mean?</summary>
@@ -212,43 +413,130 @@ So `http://localhost:4310` means "ask the program listening on port 4310, on thi
 `localhost` means this computer. `4310` is the port, which picks out which program on this computer should receive the request: Groundwork's server.
 </details>
 
-## "Port already in use"
+## localhost and 127.0.0.1: this computer
 
-Only one process can listen on a given port at a time. If a second program tries to claim a port that's taken, it fails with an error like:
+### localhost
+
+The other part of those addresses, `localhost`, is a special name that always means **this computer, the one you're using**. A request to localhost never leaves your machine: it doesn't go out over Wi-Fi or the internet at all. That's why Groundwork works with no internet connection.
+
+### 127.0.0.1
+
+Behind the names, every computer on a network has a numeric address, called an **IP address**, a bit like a phone number. You'll learn about them properly in Stage 2. The one you need now is **`127.0.0.1`**. It's the numeric address that `localhost` stands for, and it too always means "this computer".
+
+So these two addresses reach exactly the same place:
 
 ```text
-Error: listen EADDRINUSE: address already in use :::3000
+http://localhost:4310
+http://127.0.0.1:4310
 ```
 
-Read it like any error: `listen` (it was trying to start listening), `EADDRINUSE` (a short code for "address in use"), and `3000` (the port it wanted).
+You'll see the number most often in output, like the LocalAddress column above, and the name most often in addresses people type.
 
-The usual cause is an old copy of the same server still running, perhaps in a terminal window you forgot about. The fix:
+<details>
+<summary>Quick check: a colleague says "open http://localhost:4310 on your laptop to see my Groundwork". Will you see theirs?</summary>
 
-1. Find out which process owns the port: `Get-NetTCPConnection -LocalPort 3000`. The **OwningProcess** column is its PID.
-2. Look at that process: `Get-Process -Id 24688` (using the PID you found).
-3. If it's safe to stop, stop it: `Stop-Process -Id 24688`, or close its window, or press **Ctrl+C** in the terminal it's running in.
+No. localhost always means the computer you're typing on. On your laptop, it reaches your own Groundwork, if it's running, never theirs.
+</details>
 
-You'll run steps 1 and 2 on Groundwork's own port in the task.
+## "Port already in use"
 
-## Who can connect?
+### What happens
 
-When a server starts listening, it also says which address it's listening on. That decides who can reach it:
+Only one process can listen on a given port at a time, on the same address. If a second program tries to claim a port that's taken, it fails. In the task, you'll start a second copy of your server while the first is still running. Here's what Node prints:
 
-| Listens on | Who can connect |
-| --- | --- |
-| `127.0.0.1` (localhost) | Only programs on this same computer. Groundwork does this, so nobody else on your Wi-Fi can open it. |
-| `0.0.0.0` | Any computer that can reach this one over the network. That's why Windows Firewall sometimes pops up asking for permission. |
+```text
+node:events:505
+    throw er; // Unhandled 'error' event
+    ^
+
+Error: listen EADDRINUSE: address already in use 127.0.0.1:4321
+    at Server.setupListenHandle [as _listen2] (node:net:2390:16)
+    at listenInCluster (node:net:2499:12)
+    at node:net:2728:7
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+Emitted 'error' event on Server instance at:
+    at emitErrorNT (node:net:2478:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '127.0.0.1',
+  port: 4321
+}
+
+Node.js v24.22.2
+```
+
+Most of this is Node showing where inside itself the problem surfaced. The line that matters starts with `Error:`:
+
+- `listen`: it was trying to start listening.
+- `EADDRINUSE`: a short code for "address in use". Error codes like this are easy to search for.
+- `127.0.0.1:4321`: the address and port it wanted.
+
+The block in curly braces at the end says the same thing again, piece by piece. The second copy then gives up and ends. The first copy keeps running, untouched.
+
+### Why it happens in real life
+
+You won't usually start two copies on purpose. The usual cause is an old copy of the same server still running: in a terminal window you forgot about, or left behind after a crash. You start the server again, and it trips over its own ghost.
+
+### The fix
+
+1. Find out which process owns the port, and its PID: `Get-NetTCPConnection -LocalPort 3000 -State Listen`, looking at the **OwningProcess** column.
+2. See what that process is: `Get-Process -Id 24688` (using the PID you found).
+3. If it's safe to stop, stop it (see below). Then start your server again.
+
+Or, if the other program needs to keep running, give your server a different port.
+
+<details>
+<summary>Quick check: you get EADDRINUSE on port 3000, and Get-Process shows the owner is Spotify. What do you do?</summary>
+
+Don't stop Spotify. Run your server on a different port instead. Only stop a process when you know it's yours, or know what it is.
+</details>
 
 ## Stopping processes
 
 | Way | When |
 | --- | --- |
-| **Ctrl+C** in its terminal | It's running in a terminal window you can see |
+| **Ctrl+C** in its terminal | It's running in a terminal window you can see. The gentlest way. |
 | Close its window | Same, but less gentle |
-| `Stop-Process -Id <PID>` or `-Name <name>` | You know its ID or name |
+| `Stop-Process -Id <PID>` | You know its ID. Stops exactly that one process. |
+| `Stop-Process -Name <name>` | Stops **every** process with that name. Careful: `-Name node` would stop Groundwork too. |
 | Task Manager → select it → **End task** | You prefer clicking |
 
+In the task you'll stop your server with:
+
+```powershell
+Stop-Process -Id (Get-NetTCPConnection -LocalPort 4321 -State Listen).OwningProcess
+```
+
+Read it inside out. The part in brackets runs first and finds the PID of whatever is listening on 4321. `Stop-Process -Id` then stops that PID. Its window closes. (`-Id` with the port lookup is safer than `-Name node`, which would stop Groundwork too.)
+
+Then reload `http://localhost:4321` in your browser. The page that worked a minute ago now fails with a message like **"localhost refused to connect"**. The computer is still there, and server.js is still on disk. But no process is listening on 4321, so nobody answers. That's what "the site is down" usually means.
+
 Stopping a process you don't recognize can make other things misbehave. If you're not sure what it is, look it up first.
+
+<details>
+<summary>Quick check: why stop your server with its PID instead of `Stop-Process -Name node`?</summary>
+
+Because Groundwork's server is also called node. `-Name node` would stop both, and Groundwork would stop working. The PID picks out exactly one process.
+</details>
+
+## Who can connect?
+
+When a server starts listening, it also says which address it's listening **on**. That's the `"127.0.0.1"` in your server's `.listen(4321, "127.0.0.1")`, and the LocalAddress column in `Get-NetTCPConnection`. It decides who can reach it:
+
+| Listens on | Who can connect |
+| --- | --- |
+| `127.0.0.1` (localhost) | Only programs on this same computer. Groundwork does this, and so does your server, so nobody else on your Wi-Fi can open them. |
+| `0.0.0.0` | Any computer that can reach this one over the network. That's why Windows Firewall sometimes pops up asking for permission when a program starts. |
+
+Listening on `127.0.0.1` is the safe choice for anything running on your own laptop. A real public website listens on `0.0.0.0`, because reaching other computers is the whole point.
+
+<details>
+<summary>Quick check: a server on your laptop listens on 0.0.0.0:3000, and Windows Firewall asks whether to allow it. What is it asking?</summary>
+
+Whether other computers on the network should be allowed to reach that server. If you only need it yourself, you don't need to allow it. Listening on 127.0.0.1 instead would avoid the question.
+</details>
 
 <ConsultantNote>
 "The site is down" sometimes just means the server process crashed and nothing restarted it. Real servers use a **process manager**, or a hosting service, that restarts crashed processes automatically. "What restarts it if it dies?" is a good question to ask about any client system.
@@ -258,13 +546,19 @@ Stopping a process you don't recognize can make other things misbehave. If you'r
 
 | Word | Meaning |
 | --- | --- |
+| **Program** | A file on disk that can be run, like `node.exe` |
 | **Process** | A running copy of a program |
-| **PID** | A process's ID number |
+| **PID** | A process's ID number. The Id column in Get-Process. |
 | **Task Manager** | Windows' list of processes, opened with Ctrl+Shift+Esc |
-| **Browser** | The program you view websites with |
 | **Request / response** | A message asking for something, and the reply |
 | **Server (program)** | A process that keeps running and answers requests |
 | **Listening** | A server waiting for requests on a port |
+| **`Start-Process`** | Starts a program in a new window of its own |
 | **Port** | A number that picks out which program on a computer gets a request |
-| **localhost / 127.0.0.1** | Both mean "this computer" |
+| **`Get-NetTCPConnection`** | Shows which ports are in use, and the PID (OwningProcess) using each |
+| **localhost** | A name that always means "this computer" |
+| **IP address** | A computer's numeric network address |
+| **127.0.0.1** | The IP address that means "this computer", the same as localhost |
 | **EADDRINUSE** | The error when a port is already taken |
+| **`Stop-Process`** | Stops a process, by `-Id` (one) or `-Name` (all with that name) |
+| **0.0.0.0** | Listening for any computer on the network, not just this one |

@@ -3,8 +3,8 @@ id: cookies-and-sessions
 title: "Cookies and sessions: how websites remember you"
 order: 4
 topic: networks-and-the-web
-minutes: 60
-summary: HTTP forgets you after every request, so how do you stay logged in? Sessions, session cookies, the settings that keep them safe, third-party cookies, and what happens when a cookie is stolen.
+minutes: 80
+summary: HTTP forgets you after every request, so how do you stay logged in? Sessions, session cookies, the settings that keep them safe, third-party cookies, and what happens when a cookie is stolen. You'll log in with curl, watch the cookie travel, and play the thief.
 connectivity: offline
 prerequisites:
   - id: http
@@ -16,9 +16,9 @@ prerequisites:
   - id: reading-unfamiliar-code
     need: essential
     why: The flaw task is a small Express route, read the way that lesson teaches.
-revision: 1
+revision: 2
 teaches: [set-cookie-header, session, session-id, cookie-jar, httponly, secure-cookie, samesite, cookie-expiry, third-party-cookie, session-hijacking]
-uses: [http, http-header, stateless, cookie, request-response, server-program, database, https, encryption, browser, browser-runs-js, curl, curl-output-file, terminal, powershell, practice-folder, web-origin, cors-credentials, network-tab, express-intro, server-route, req-res, request-body, trust-the-server, reviewing-ai-code, json]
+uses: [curl-verbose, http, http-header, http-method, status-code, stateless, cookie, request-response, server-program, database, https, encryption, browser, browser-runs-js, devtools-console, curl, curl-output-file, terminal, powershell, practice-folder, web-origin, cors-credentials, network-tab, express-intro, server-route, req-res, request-body, trust-the-server, reviewing-ai-code, json]
 predict:
   id: p1
   type: mcq
@@ -35,7 +35,7 @@ tasks:
     type: terminal
     title: Log in with curl and watch the cookie
     instructions: |
-      You'll use curl from this lesson's "Doing it with curl" section. Groundwork's practice API has a real login, a session cookie, and a "who am I?" page. curl's cookie jar plays the browser's part.
+      You'll use curl's cookie options from this lesson's "Doing it with curl" section. Groundwork's practice API has a real login, a session cookie, and a "who am I?" page. curl's cookie jar plays the browser's part. Near the end you'll also play a thief who copied the cookie, and see what logging out does to them.
 
       Groundwork must be running. Nothing here needs the internet.
     steps:
@@ -43,16 +43,22 @@ tasks:
         command: cd $HOME\Groundwork-Practice; mkdir cookie-lesson; cd cookie-lesson
       - text: Ask "who am I?" without logging in. The server doesn't know you.
         command: curl.exe -s -o me-before.txt http://localhost:4314/me; Get-Content me-before.txt
-      - text: Log in. `-d` sends the username and password as a POST. `-i` keeps the response headers in the file, so you can see the Set-Cookie header. `-c cookies.txt` tells curl to store any cookies in a cookie jar file.
+      - text: Log in. `-d` sends the username and password as a POST. `-i` keeps the response headers in the file, so you can see the Set-Cookie header. `-c cookies.txt` tells curl to store any cookies in a cookie jar file. Find the `set-cookie:` line and match each part to the table in the Learn section.
         command: curl.exe -s -i -c cookies.txt -o login.txt -d "username=ada&password=practice-password" http://localhost:4314/login; Get-Content login.txt
-      - text: Look inside the cookie jar, and keep a copy of it. You'll see the session cookie, its random value, and that it's HttpOnly.
+      - text: Look inside the cookie jar, and keep a copy of it. The last line is the session cookie. Its value is the same random text as in the Set-Cookie header.
         command: Copy-Item cookies.txt jar-while-logged-in.txt; Get-Content cookies.txt
       - text: Ask again, this time sending the cookie back with `-b cookies.txt`, as a browser would. Now the server knows who you are.
         command: curl.exe -s -b cookies.txt -o me-after.txt http://localhost:4314/me; Get-Content me-after.txt
+      - text: "Watch the cookie travel. `-v` makes curl show the whole conversation, and `--stderr me-verbose.txt` saves it to a file. Lines starting `>` are what curl sent. Find `> Cookie: session=...`: that one header is the only thing telling the server who you are."
+        command: curl.exe -s -v --stderr me-verbose.txt -b cookies.txt -o NUL http://localhost:4314/me; Get-Content me-verbose.txt
+      - text: "Now play the thief. Pretend someone copied your cookie earlier: the copy you saved, `jar-while-logged-in.txt`. They send it, with no password at all. The server greets them as ada. That's session hijacking."
+        command: curl.exe -s -b jar-while-logged-in.txt -o thief-before.txt http://localhost:4314/me; Get-Content thief-before.txt
       - text: Log out. `-X POST` makes it a POST request. The server deletes the session, and its Set-Cookie clears the cookie in the jar.
         command: curl.exe -s -X POST -b cookies.txt -c cookies.txt -o logout.txt http://localhost:4314/logout; Get-Content logout.txt
       - text: Ask one last time. You're a stranger again. Look in the jar too, and the session cookie has gone.
         command: curl.exe -s -b cookies.txt -o me-final.txt http://localhost:4314/me; Get-Content me-final.txt; Get-Content cookies.txt
+      - text: The thief tries again with their copy. Their file still holds the old session ID, unchanged, but the server deleted that session when you logged out, so the ID now points at nothing.
+        command: curl.exe -s -b jar-while-logged-in.txt -o thief-after.txt http://localhost:4314/me; Get-Content thief-after.txt
     checks:
       - path: cookie-lesson/me-before.txt
         contains: Not logged in
@@ -66,9 +72,18 @@ tasks:
       - path: cookie-lesson/me-after.txt
         contains: Hello ada
         hint: Send the cookie back with `-b cookies.txt`. If it says not logged in, run the login step again first.
+      - path: cookie-lesson/me-verbose.txt
+        contains: "Cookie: session="
+        hint: Run the `-v --stderr me-verbose.txt` step while you're still logged in, with `-b cookies.txt`.
+      - path: cookie-lesson/thief-before.txt
+        contains: Hello ada
+        hint: Run the thief step before you log out, with `-b jar-while-logged-in.txt`.
       - path: cookie-lesson/me-final.txt
         contains: Not logged in
         hint: Run the logout step, then the last /me step.
+      - path: cookie-lesson/thief-after.txt
+        contains: Not logged in
+        hint: Run the logout step first, then the last thief step with `-b jar-while-logged-in.txt`.
   - id: cookie-flaw
     type: flaw
     title: Spot the cookie mistake
@@ -117,6 +132,46 @@ recall:
     type: self
     prompt: Why should a cookie hold a random session ID, rather than the user's id or details?
     modelAnswer: The cookie lives in the user's browser, so they can read and change it. If it held their user id or an admin flag, they could edit it to become someone else. A long random ID means nothing on its own, can't be guessed, and the real details stay on the server, where the session is looked up.
+  - id: r5
+    type: mcq
+    prompt: "You're logged in to shop.example. A page on another site, evil.example, quietly submits a form to shop.example/account/delete. The session cookie has SameSite=Lax. What happens?"
+    options:
+      - The browser leaves the session cookie off that request, so the shop treats it as a stranger and refuses
+      - The browser sends the cookie, and the account is deleted
+      - The shop's server blocks evil.example's IP address
+      - HttpOnly stops it
+    answer: 0
+    why: SameSite looks at which site started the request. A form sent from evil.example is cross-site, so a Lax cookie isn't attached. Clicking an ordinary link to the shop would still send it.
+  - id: r6
+    type: mcq
+    prompt: 'A login cookie is set with `Max-Age=3600`. What does that mean?'
+    options:
+      - The browser deletes it an hour after it was set
+      - It can be used 3,600 times
+      - It's 3,600 bytes long
+      - The server keeps the session for 3,600 days
+    answer: 0
+    why: Max-Age is in seconds, and 3,600 seconds is an hour. The server should also expire its session, because a copied cookie doesn't obey the browser's timer.
+  - id: r7
+    type: mcq
+    prompt: In curl, what do `-c cookies.txt` and `-b cookies.txt` do?
+    options:
+      - "-c saves cookies the server sets into the file. -b sends the cookies from the file with the request"
+      - "-c clears the cookies. -b blocks them"
+      - They both just print the cookies
+      - "-c is for Chrome and -b is for other browsers"
+    answer: 0
+    why: Together they make the file act like a browser's cookie jar. Without -b, curl sends no cookie and the server treats you as a stranger.
+  - id: r8
+    type: mcq
+    prompt: Why is a session cookie marked Secure?
+    options:
+      - So it's only sent over HTTPS, and never travels as readable text that someone on the same Wi-Fi could copy
+      - So JavaScript can't read it
+      - So other websites can't trigger it
+      - So it never expires
+    answer: 0
+    why: Over plain HTTP, the `Cookie:` header crosses the network as ordinary text. Secure keeps it inside HTTPS's encryption.
 cards:
   - id: session
     front: How does a login session work?
@@ -130,6 +185,21 @@ cards:
   - id: logout
     front: What should logging out do on the server?
     back: Delete the session, so the ID stops working even if someone copied the cookie. Clearing the cookie in the browser alone isn't enough.
+  - id: set-cookie
+    front: Set-Cookie vs. Cookie. Which way does each go?
+    back: "Set-Cookie: a response header, server to browser, saying \"store this\". Cookie: a request header, browser to server, sent automatically with every later request to that site."
+  - id: jar
+    front: What is a cookie jar?
+    back: Where cookies are kept between requests. The browser has its own. curl uses a text file you name with -c (save into it) and -b (send from it).
+  - id: hijack
+    front: What is session hijacking, and what limits the damage?
+    back: Someone uses a copied session ID to be you, with no password. HttpOnly and Secure make copying harder. Short expiry and a real logout that deletes the session on the server make a stolen copy stop working.
+  - id: expiry
+    front: Max-Age vs. Expires, and what if there's neither?
+    back: "Max-Age: delete after this many seconds. Expires: delete at this date and time. Neither: the browser deletes it when it closes. The server should expire the session too."
+  - id: samesite
+    front: SameSite=Lax vs. Strict?
+    back: "Lax: not sent when another site starts a form post or background request, but sent when you click a link to the site. Strict: never sent when another site started it, not even for a link."
 testOut:
   - id: t1
     type: mcq
@@ -163,110 +233,357 @@ videos: []
 
 ## In this lesson
 
-In the HTTP lesson you learned two things that seem to contradict each other: HTTP is **stateless** (every request stands alone), and yet websites keep you logged in. This lesson explains how:
+In the HTTP lesson you learned two things that seem to contradict each other: HTTP is **stateless** (every request stands alone), and yet websites keep you logged in. This lesson explains how, one piece at a time:
 
-- How a server puts a cookie in your browser with **Set-Cookie**.
+- How a server puts a cookie in your browser with **Set-Cookie**, and what each part of that header means.
 - **Sessions**: the server's memory of who's logged in, found by a random **session ID**.
-- The cookie settings that keep a session safe: **HttpOnly**, **Secure**, **SameSite** and expiry.
-- **Third-party cookies** and tracking.
-- **Session hijacking**: what a stolen cookie means, and how to limit the damage.
+- The **cookie jar**: where cookies wait between requests, in a browser and in curl.
+- The cookie settings that keep a session safe: **HttpOnly**, **Secure**, **SameSite**, and **expiry**.
+- **Session hijacking**: what a stolen cookie lets someone do. You'll do it yourself in the task.
+- **Third-party cookies** and how they track people across sites.
 
 ## The problem
 
 Picture a shop with a terrible memory. You walk up to the counter and say "I'm Ada, here's my password." The assistant checks, nods, and you ask for your order history. They stare at you blankly: "Who are you?" Every request is a stranger.
 
-That's HTTP. The server answers each request and forgets it. To stay logged in, every request after the first has to carry **proof of who you are**. Sending your password every time would be risky and clumsy. Instead, the server gives you something like a cloakroom ticket.
+That's HTTP. The server answers each request and forgets it. There's no "line" kept open between you and the server that it could recognize you by. Your IP address doesn't work either: a whole office or a whole café can share one public address (you saw NAT in *Addresses and ports*), and your own address changes when you move from home Wi-Fi to your phone.
+
+So every request after the login has to carry **proof of who you are**, inside the request itself. Sending your password every time would be risky and clumsy: it would sit in the browser and cross the network hundreds of times a day. Instead, the server gives you something like a **cloakroom ticket**: a number that's worthless to anyone else, but that the cloakroom can look up.
+
+You can see the problem for real. This is Groundwork's practice API answering "who am I?" when no proof comes with the request:
+
+```text
+> curl.exe -s http://localhost:4314/me
+{"error":"Not logged in. No valid session cookie came with this request."}
+```
+
+The rest of this lesson is how that ticket is handed over, carried, kept safe, and stolen.
 
 ## Set-Cookie: the server hands you a ticket
 
-When you log in successfully, the server's response includes a **Set-Cookie** header:
+When you log in successfully, the server's response includes a **Set-Cookie** header: a response header that tells the browser "store this small piece of text, and send it back to me from now on".
+
+This is the real response from the practice API's login, as curl saved it in the task (with `-i`, which keeps the headers):
 
 ```text
 HTTP/1.1 200 OK
-Set-Cookie: session=7f3a9c41e0b2d8a6; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600
+content-type: application/json
+x-lab: groundwork-practice-api
+set-cookie: session=8e5a5f740dc8b3d50882e740; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600
+content-length: 92
+Date: Sun, 22 Nov 2026 22:55:09 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"ok":true,"message":"Logged in as ada. Your browser (or curl) now holds a session cookie."}
 ```
 
-The browser stores that cookie. From then on, every request it sends to that site carries it back, automatically, in a **Cookie** request header:
+The line that matters is `set-cookie`. (Header names don't care about capitals, so `set-cookie` and `Set-Cookie` are the same header.) Take it apart at the semicolons:
+
+| Part | What it means |
+| --- | --- |
+| `session=8e5a5f740dc8b3d50882e740` | The cookie itself: its **name** (`session`) and its **value** (a random text). This is the ticket. |
+| `Path=/` | Send it back for every address on this site, starting from `/`. |
+| `HttpOnly` | JavaScript on the page may not read it. Its own section is below. |
+| `SameSite=Lax` | Don't send it when another website starts the request. Its own section is below. |
+| `Max-Age=3600` | Delete it after 3,600 seconds, one hour. Its own section is below. |
+
+Everything after the first semicolon is **instructions for the browser**. Only the `name=value` part ever goes back to the server.
+
+### The browser sends it back: the Cookie header
+
+From then on, every request the browser sends to that site carries the cookie back, automatically, in a **Cookie** request header. You never type it. Here is curl doing exactly that in the task, shown with `-v` ("verbose": print the whole conversation). Lines starting `>` are what curl sent, and lines starting `<` are what came back. (The real file also has lines starting `*`, which are curl's own notes about connecting. One says trying `[::1]` failed: that's curl trying the IPv6 way of writing localhost first, before `127.0.0.1` works. You can ignore it.) Here are the `>` and first `<` lines:
 
 ```text
-GET /account HTTP/1.1
-Host: shop.example
-Cookie: session=7f3a9c41e0b2d8a6
+> GET /me HTTP/1.1
+> Host: localhost:4314
+> User-Agent: curl/8.22.0
+> Accept: */*
+> Cookie: session=8e5a5f740dc8b3d50882e740
+>
+< HTTP/1.1 200 OK
+< content-type: application/json
 ```
 
-The browser's store of cookies is often called its **cookie jar**. You can see a site's cookies in the developer tools (F12), under **Application** (Chrome and Edge) or **Storage** (Firefox).
+And the answer:
+
+```text
+{"user":"ada","message":"Hello ada. The server recognized your session cookie."}
+```
+
+Compare it with the same request **without** the cookie. Everything is identical except one line is missing, and the answer changes from `200 OK` to `401 Unauthorized`:
+
+```text
+> GET /me HTTP/1.1
+> Host: localhost:4314
+> User-Agent: curl/8.22.0
+> Accept: */*
+>
+< HTTP/1.1 401 Unauthorized
+```
+
+That one header is the whole of "being logged in".
+
+So there are two headers, going in opposite directions:
+
+```text
+login response   server → browser   Set-Cookie: session=8e5a…; HttpOnly; …   "keep this"
+every request    browser → server   Cookie: session=8e5a…                    "here it is again"
+```
+
+<details>
+<summary>Quick check: does the browser send `HttpOnly; SameSite=Lax; Max-Age=3600` back to the server?</summary>
+
+No. Those parts are instructions for the browser about how to store and send the cookie. Only `session=8e5a…` travels back, in the Cookie header.
+</details>
 
 ## Sessions: the server's memory
 
-The cookie's value, `7f3a9c41e0b2d8a6`, means nothing by itself. It's a **session ID**: a long random value, like a cloakroom ticket number. On the server, a **session** is stored under that ID: which user it is, when they logged in, when it expires. It's often kept in a database or a fast in-memory store.
+The cookie's value, `8e5a5f740dc8b3d50882e740`, means nothing by itself. It's a **session ID**: a long random value, like a cloakroom ticket number. It doesn't contain your name, your password, or anything about you.
 
-So every request goes like this:
+On the server, a **session** is stored under that ID. A session is the server's record of one logged-in visit: which user it is, when they logged in, when it expires. It's often kept in a database or a fast in-memory store. Groundwork's practice API keeps a simple list in memory, which is why restarting Groundwork logs everyone out.
 
-1. The browser sends `Cookie: session=7f3a…`.
-2. The server looks up session `7f3a…` and finds "this is Ada, logged in until 15:30".
-3. It answers as Ada.
+Here's the whole flow, who talks to whom, in order:
 
-The ID has to be long and random, so nobody can guess someone else's. And the real details stay on the server, where users can't change them. The flaw task shows what goes wrong when they don't.
+```text
+1. Browser → server:  POST /login   username=ada&password=…
+2. Server:            checks the password. Makes a random ID, 8e5a…
+                      Stores the session:  8e5a…  →  ada, expires 23:55
+3. Server → browser:  200 OK   Set-Cookie: session=8e5a…
+4. Browser:           puts the cookie in its jar
+5. Browser → server:  GET /me   Cookie: session=8e5a…
+6. Server:            looks up 8e5a… in its sessions → finds "ada"
+7. Server → browser:  200 OK   "Hello ada"
+```
+
+Steps 5 to 7 repeat for every click. The password only crossed the network once, in step 1.
+
+The ID has to be **long and random**, so nobody can guess someone else's. Twenty-four random letters and digits, like the one above, has more possible values than there are grains of sand on Earth. And the real details stay **on the server**, where users can't change them. The flaw task shows what goes wrong when a developer puts the details in the cookie instead.
 
 <details>
 <summary>Quick check: where is the information that says "this is Ada" actually stored?</summary>
 
-On the server, in the session. The browser only holds the random session ID that points to it.
+On the server, in the session. The browser only holds the random session ID that points to it. If the server forgets the session (a restart, a logout, an expiry), the same cookie stops working.
+</details>
+
+## The cookie jar
+
+Between requests, the cookie has to wait somewhere. The browser's store of cookies is called its **cookie jar**. It's kept on disk, sorted by site, so `shop.example`'s cookies only ever go to `shop.example`.
+
+You can look inside a browser's jar: open the developer tools (F12), then **Application** → **Cookies** (Chrome and Edge) or **Storage** → **Cookies** (Firefox). Each row shows a cookie's name, value, site, path, expiry, and ticks for HttpOnly, Secure and SameSite: the same parts as the Set-Cookie header.
+
+### curl's jar is a file
+
+curl forgets everything after each command unless you give it a jar. Its jar is a plain text file. This is the real `cookies.txt` after the login in the task:
+
+```text
+# Netscape HTTP Cookie File
+# https://curl.se/docs/http-cookies.html
+# This file was generated by libcurl! Edit at your own risk.
+
+#HttpOnly_localhost	FALSE	/	FALSE	1795391709	session	8e5a5f740dc8b3d50882e740
+```
+
+The first three lines are comments. The last line is the cookie, in seven columns separated by tabs:
+
+| Column | Here | Meaning |
+| --- | --- | --- |
+| 1 | `#HttpOnly_localhost` | The site it belongs to, `localhost`. The `#HttpOnly_` in front is curl's way of remembering the HttpOnly setting |
+| 2 | `FALSE` | Not shared with subdomains |
+| 3 | `/` | The Path |
+| 4 | `FALSE` | Not Secure-only. The practice API is plain HTTP on your own computer, so it doesn't ask for Secure |
+| 5 | `1795391709` | When it expires, as a count of seconds since 1 January 1970, which is how many programs store times. This one is an hour after the login |
+| 6 | `session` | The cookie's name |
+| 7 | `8e5a5f74…` | Its value, the session ID |
+
+After you log out, the server sends `Set-Cookie: session=; ... Max-Age=0`, curl removes the line, and the file is just the three comments.
+
+<details>
+<summary>Quick check: you log in with `-c cookies.txt`, then ask for /me without `-b`. What happens?</summary>
+
+"Not logged in". The cookie is safely in the file, but nothing sends it. `-c` only saves. `-b` is what sends, like a browser automatically attaching the cookie.
 </details>
 
 ## Doing it with curl
 
-curl doesn't keep cookies unless you ask it to. Two options turn it into a tiny browser:
+The task uses these options. Most you've met. `-c`, `-b`, `-v` and `--stderr` are new:
 
 | Option | Meaning |
 | --- | --- |
-| `-c cookies.txt` | After the request, save any cookies the server set into this file (the cookie jar) |
+| `-c cookies.txt` | After the request, save any cookies the server set into this file (the jar) |
 | `-b cookies.txt` | Send the cookies from this file with the request |
 | `-d "a=1&b=2"` | Send this data as a POST request, the way an HTML form would |
 | `-i` | Include the response headers in the output, so you can see Set-Cookie |
 | `-X POST` | Use the POST method, even with no data to send |
+| `-v` | "Verbose": also print every header sent (`>`) and received (`<`) |
+| `--stderr me-verbose.txt` | Save curl's extra messages, including the `-v` lines, to this file |
 
-In the task you'll ask "who am I?", log in, look inside the jar, ask again with the cookie, then log out and watch the server forget you.
+Take apart the login command from the task:
+
+```powershell
+curl.exe -s -i -c cookies.txt -o login.txt -d "username=ada&password=practice-password" http://localhost:4314/login
+```
+
+| Part | Meaning |
+| --- | --- |
+| `-s` | Hide the progress meter |
+| `-i` | Keep the headers, so `set-cookie:` lands in the file |
+| `-c cookies.txt` | Save the cookie the server sets into the jar file |
+| `-o login.txt` | Write the response to this file |
+| `-d "username=…&password=…"` | Send the login form as a POST |
+| `http://localhost:4314/login` | The practice API's login address |
 
 ## The settings that keep cookies safe
 
-The extra parts after the value in Set-Cookie aren't decoration. Each one closes a door attackers use:
+The session ID is effectively a key to the account (more on that in *Session hijacking* below). So the parts after the value in Set-Cookie aren't decoration. Each one closes a door that attackers use. Each gets its own section, because each stops a different attack.
 
-| Setting | What it does | Why it matters |
-| --- | --- | --- |
-| **HttpOnly** | JavaScript on the page can't read the cookie | If an attacker manages to sneak a script onto the page, it still can't steal the session |
-| **Secure** | Only sent over HTTPS | The cookie never travels unencrypted, where someone on the café Wi-Fi could read it |
-| **SameSite=Lax** (or Strict) | Not sent when another website starts the request | Stops other sites from making your browser do things on a site you're logged into |
-| **Max-Age** / **Expires** | When the browser should delete it | Without one, the cookie lasts until the browser closes. Sessions should also expire on the server |
+### HttpOnly: page scripts can't read it
 
-A login cookie should have **all of them**. In the CORS lesson you saw that letting another origin send cookies is a big decision. SameSite is the browser's own protection on the same theme.
+**The problem.** A web page runs JavaScript, and JavaScript on a page can read that site's cookies through `document.cookie`. You've used the browser console (F12) in *JavaScript outside the browser*. Typing `document.cookie` there shows the page's cookies as one line of text, such as `theme=dark; lang=en`.
+
+Now suppose an attacker manages to get a few lines of their own JavaScript onto the page: through a comment box that doesn't clean what people type, or a hacked third-party script the site loads. If their script can read `document.cookie`, it can send your session ID to their server, and they're you.
+
+**The fix.** A cookie marked **HttpOnly** is still stored and still sent with every request, but it's hidden from JavaScript. `document.cookie` simply leaves it out. The browser handles it, and page scripts never see it. The attacker's script can still do damage on the page, but it can't walk off with the session.
+
+A session cookie almost never needs to be read by JavaScript, so there's no downside. In curl's jar, you saw this as `#HttpOnly_` in front of the site name.
+
+<details>
+<summary>Quick check: a cookie is HttpOnly. Does the browser still send it to the server?</summary>
+
+Yes, with every request, exactly as before. HttpOnly only hides it from JavaScript running on the page.
+</details>
+
+### Secure: only over HTTPS
+
+**The problem.** Look again at the `-v` output above: `> Cookie: session=8e5a…`. Over plain HTTP, that line crosses the network as ordinary readable text. Anyone who can see the traffic, such as someone on the same café Wi-Fi, or a compromised router, can copy it.
+
+**The fix.** A cookie marked **Secure** is only ever sent over HTTPS. HTTPS encrypts the whole request, headers included (you saw this in *HTTPS*), so the Cookie header is scrambled on the way. If the page is ever loaded over plain `http://`, the browser simply leaves a Secure cookie off.
+
+The practice API doesn't set Secure, because it runs on plain HTTP on your own computer, where no one else can see the traffic. A real site should always set it.
+
+<details>
+<summary>Quick check: a site uses HTTPS but forgets Secure on its session cookie. What's the risk?</summary>
+
+If the browser is ever tricked into loading any `http://` address on that site, it sends the cookie unencrypted, where it can be copied. Secure guarantees that never happens.
+</details>
+
+### SameSite: not when another site starts the request
+
+**The problem.** The browser attaches a site's cookies to **every** request going to that site, no matter which page caused the request. Suppose you're logged in to `shop.example`, and you visit `evil.example`. That page could contain a hidden form that sends a POST to `shop.example/account/delete` the moment it loads. The request goes to the shop, so without protection your browser would attach your shop cookie. The shop would see a properly logged-in request and act on it. You never clicked anything on the shop.
+
+This trick is called **cross-site request forgery** (you may see it written CSRF). You don't need the name, just the picture:
+
+```text
+You're on evil.example → its hidden form sends POST shop.example/account/delete
+                       → browser: "this goes to shop.example, attach shop's cookie?"
+```
+
+**The fix.** **SameSite** tells the browser whether to attach the cookie when **another website** started the request:
+
+| Value | When the cookie is sent |
+| --- | --- |
+| `SameSite=Strict` | Only when the request comes from the same site. Even clicking a link to the shop from an email arrives logged out at first |
+| `SameSite=Lax` | Same site, plus when you **click an ordinary link** to the site. Not for forms posted or background requests made by another site. A good default for logins |
+| `SameSite=None` | Always, from anywhere. Needs Secure too. Only for cookies that are meant to work inside other sites |
+
+With `Lax`, the hidden form on evil.example goes out **without** the cookie, so the shop treats it as a stranger and refuses. Modern browsers treat a cookie with no SameSite as Lax, but a careful site sets it explicitly. In the CORS lesson you saw that letting another origin send cookies is a big decision. SameSite is the browser's own protection on the same theme.
+
+<details>
+<summary>Quick check: the shop's cookie is SameSite=Lax. You click a link to the shop in an email. Are you logged in when the page opens?</summary>
+
+Yes. Clicking an ordinary link is a normal visit, so Lax sends the cookie. It's only forms and background requests started by other sites that go without it. (With Strict, you'd arrive logged out.)
+</details>
+
+### Max-Age and Expires: when it's deleted
+
+**The problem.** A session ID that works forever is a key that works forever: on a shared computer, a sold laptop, or in a copy someone made months ago.
+
+**The fix, in the browser.** **Max-Age** says how many seconds the browser should keep the cookie. `Max-Age=3600` is an hour, which is what you saw in the jar's expiry column. **Expires** does the same with a date and time instead, like `Expires=Wed, 25 Nov 2026 10:00:00 GMT`. If a cookie has **neither**, the browser deletes it when it closes. (Confusingly, that's also called a "session cookie", meaning "lasts for the browser session".)
+
+To delete a cookie, the server sends it again with `Max-Age=0`. That's exactly what the practice API's logout did:
+
+```text
+set-cookie: session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0
+```
+
+An empty value, and "delete it now".
+
+**The fix, on the server.** The browser's timer only controls the browser's copy. A copy someone else made doesn't obey it. So the **server** must also forget sessions: after a set time, after a period of no activity, and when the user logs out.
 
 <Callout kind="warn" title="Logging out has to happen on the server">
-Clearing the cookie in the browser isn't enough. If someone copied the session ID earlier, it still works until the **server** deletes the session. A proper logout deletes the session on the server. That's what the practice API's /logout does in the task.
+Clearing the cookie in the browser isn't enough. If someone copied the session ID earlier, it still works until the **server** deletes the session. A proper logout deletes the session on the server. That's what the practice API's /logout does, and in the task you'll see the thief's copy stop working because of it.
 </Callout>
+
+<details>
+<summary>Quick check: a cookie has `Max-Age=86400`. How long does the browser keep it?</summary>
+
+86,400 seconds, which is 24 hours. After that, the browser deletes it and stops sending it.
+</details>
 
 ## Session hijacking
 
-The session ID is effectively a key to the account. Anyone who gets a copy can send it and **be** that user, with no password needed, until the session ends. This is **session hijacking**.
+Put it together. The session ID is the only proof the server uses. Anyone who gets a copy can send it and **be** that user, with no password needed, until the session ends. This is **session hijacking**.
+
+```text
+1. Ada logs in. Her browser holds   Cookie: session=8e5a…
+2. A thief copies that text somehow (see below)
+3. Thief → server:  GET /me   Cookie: session=8e5a…
+4. Server: looks up 8e5a… → "ada"  → "Hello ada"
+```
+
+The server can't tell the difference. That's exactly what you'll do in the task: copy the jar file, send it with curl as "the thief", and be greeted as ada. Then you log out, the server deletes the session, and the thief's identical copy gets "Not logged in". The real output from those two steps:
+
+```text
+thief, before Ada logs out:  {"user":"ada","message":"Hello ada. The server recognized your session cookie."}
+thief, after Ada logs out:   {"error":"Not logged in. No valid session cookie came with this request."}
+```
 
 How cookies get stolen, and the defense against each:
 
-- **Read off an unencrypted connection** → Secure, and HTTPS everywhere.
-- **Read by a malicious script on the page** → HttpOnly.
-- **Copied from a shared or stolen computer** → sessions that expire, and a "log out everywhere" button that deletes all of a user's sessions.
+| How it's stolen | Defense |
+| --- | --- |
+| Read off an unencrypted connection | **Secure**, and HTTPS everywhere |
+| Read by a malicious script on the page | **HttpOnly** |
+| Another site makes your browser send it for them | **SameSite** |
+| Copied from a shared, lost or stolen computer | **Expiry** on both sides, and a "log out everywhere" button that deletes all of a user's sessions on the server |
+
+<details>
+<summary>Quick check: the thief has your session ID. Do they know your password?</summary>
+
+No, and they don't need it. That's why hijacking is dangerous, and also why ending the session on the server (logging out, expiry) stops them without changing your password.
+</details>
 
 ## Third-party cookies and tracking
 
-A cookie belongs to the site that set it. A **first-party cookie** is set by the site in your address bar. A **third-party cookie** is set by a different site whose content is embedded in the page, typically an advertising network whose code appears on thousands of sites. Because your browser sends that network's cookie on every one of those sites, the network can follow you around the web.
+A cookie belongs to the site that set it, and is only sent back to that site. A **first-party cookie** is set by the site in your address bar. A **third-party cookie** is set by a **different** site whose content is embedded in the page.
 
-Browsers have been cutting this off, and privacy laws like the EU's GDPR require consent for tracking cookies. That's what those cookie banners are about. Cookies a site needs just to work, like the login session, are generally treated differently from tracking.
+Here's how that turns into tracking. An advertising company, `ads.example`, has its ad code on thousands of sites:
+
+```text
+1. You visit recipes.example. The page loads an ad from ads.example.
+   ads.example: Set-Cookie: id=u77   (a random ID, just for you)
+2. You visit shoes.example. It also loads an ad from ads.example.
+   Browser → ads.example: Cookie: id=u77   + "I'm on shoes.example"
+3. You visit news.example. Same again.
+   Browser → ads.example: Cookie: id=u77   + "I'm on news.example"
+```
+
+None of those sites shared anything with each other, but `ads.example` now has a list: u77 likes recipes, shoes and news. It's the same mechanism as a login session, used to follow a person instead of remembering a login.
+
+Browsers have been cutting this off: Safari and Firefox block or isolate third-party cookies by default, and Chrome lets people limit them. Privacy laws like the EU's GDPR require consent for tracking cookies, which is what those cookie banners are about. Cookies a site needs just to work, like the login session, are generally treated differently from tracking.
+
+<details>
+<summary>Quick check: you're on shoes.example. Which cookie is third-party: shoes.example's basket cookie, or ads.example's ID cookie?</summary>
+
+The ads.example one. It's set by a site other than the one in the address bar.
+</details>
 
 ## Cookies or tokens?
 
 You'll also see logins that don't use a session cookie. Instead, the server hands back a **token**, and JavaScript sends it in a header with each request. That's common for mobile apps and for APIs, and you'll meet tokens properly in *Proving who's calling*. For ordinary websites, a session cookie with all the settings above is still the simplest safe choice.
 
 <ConsultantNote>
-"How do logins work in your app?" is one of the first questions in any security review. Look at the session cookie in the browser's developer tools: is it HttpOnly, Secure and SameSite? Does it expire? Does logging out actually end the session on the server? Those checks take five minutes, and they're among the most common findings in real audits.
+"How do logins work in your app?" is one of the first questions in any security review. Look at the session cookie in the browser's developer tools: is it HttpOnly, Secure and SameSite? Does it expire? Does logging out actually end the session on the server? (You can test that last one exactly as in the task: copy the cookie, log out, and try the copy.) Those checks take five minutes, and they're among the most common findings in real audits.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -274,12 +591,14 @@ You'll also see logins that don't use a session cookie. Instead, the server hand
 | Word | Meaning |
 | --- | --- |
 | **Set-Cookie** | The response header that stores a cookie in the browser |
+| **Cookie header** | The request header the browser uses to send the cookie back |
 | **Session** | The server's record of a logged-in user, found by its ID |
 | **Session ID** | A long random value in a cookie, pointing at a session on the server |
 | **Cookie jar** | Where cookies are stored: the browser's store, or curl's file |
 | **HttpOnly** | Page scripts can't read the cookie |
 | **Secure** | The cookie is only sent over HTTPS |
-| **SameSite** | The cookie isn't sent when another site starts the request |
+| **SameSite** | Whether the cookie is sent when another site starts the request |
 | **Max-Age / Expires** | When the cookie should be deleted |
 | **Third-party cookie** | A cookie from a different site embedded in the page, often for tracking |
 | **Session hijacking** | Using a stolen session ID to act as someone |
+| **curl -v** | Shows every header sent (`>`) and received (`<`) |

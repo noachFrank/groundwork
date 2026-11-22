@@ -3,8 +3,8 @@ id: cors
 title: "CORS: the error everyone hits"
 order: 7
 topic: networks-and-the-web
-minutes: 55
-summary: Why browsers block some requests, why it works in Postman but not your site, and the right way to fix it.
+minutes: 95
+summary: What an origin is, why browsers block some responses, why it works in curl and Postman but not your site, preflights, cookies and wildcards, and the right ways to fix it, with real headers from real servers.
 connectivity: offline
 prerequisites:
   - id: apis
@@ -15,10 +15,13 @@ prerequisites:
     why: CORS works through headers and the OPTIONS method.
   - id: reading-unfamiliar-code
     need: helpful
-    why: Introduces backend routes, which the flaw task's code uses.
-revision: 2
+    why: Introduces backend routes, and shows Groundwork's own server code, which this lesson builds on.
+  - id: npm-run-dev
+    need: helpful
+    why: You wrote a one-line Node server there. Express does the same job, with more help.
+revision: 3
 teaches: [web-origin, same-origin-policy, cors, allow-origin-header, browser-enforces, postman, preflight, cors-credentials, wildcard-origin, cors-fix-options, express-intro, middleware]
-uses: [api, http-header, http-method, cookie, browser, browser-runs-js, frontend, backend, port, localhost, curl, devtools-console, node-require, server-route, req-res, fetch-fn, api-key, keys-in-browser, reviewing-ai-code, js-object]
+uses: [api, http-header, http-method, status-code, url-path, cookie, browser, browser-runs-js, frontend, backend, port, localhost, curl, curl-output-file, terminal, powershell, practice-folder, network-tab, devtools-console, node-require, server-route, req-res, fetch-fn, api-key, keys-in-browser, reviewing-ai-code, js-object]
 predict:
   id: p1
   type: mcq
@@ -43,6 +46,35 @@ tasks:
       **Part 2, fix it.** In the API's settings, set the header to the page's exact origin, click Save, then fetch again.
 
       Try `*` along the way if you're curious, and see what happens.
+  - id: cors-by-hand
+    type: terminal
+    title: Look at CORS headers yourself
+    instructions: |
+      You'll use: curl with `-i`, `-s`, `-o`, `-X` and `-H` (from *HTTP: how browsers and servers talk*), and the browser's Console (from *JavaScript outside the browser*).
+
+      A browser adds an `Origin` header to cross-origin requests, saying which page is asking. With curl you can send that header yourself, pretend to be any page, and see exactly what the server answers. Do the lab above first.
+    steps:
+      - text: "First, an origin you know. Open Groundwork's own page (this one), press **F12**, click **Console**, type `location.origin` and press Enter. It prints this page's origin: `'http://localhost:4310'`. Close the developer tools with F12."
+      - text: Open PowerShell and move into your practice folder.
+        command: cd $HOME\Groundwork-Practice
+      - text: "Ask the CORS lab's API for its data with curl. You get `200 OK` and the secret recipe, CORS header or not. curl isn't a browser, so nothing is blocked."
+        command: curl.exe -i http://localhost:4312/data
+      - text: "Now pretend to be Groundwork's page, asking the practice API. Its middleware recognizes the origin, and adds `access-control-allow-origin: http://localhost:4310` (plus a few more `access-control-` headers) to the response. Save it."
+        command: 'curl.exe -s -i -H "Origin: http://localhost:4310" -o cors-allowed.txt http://localhost:4314/hello; Get-Content cors-allowed.txt'
+      - text: "Pretend to be a stranger's page instead. Same `200 OK`, same body, but **no** `access-control-` headers. A browser would get this answer, and then refuse to show it to the stranger's page."
+        command: 'curl.exe -s -i -H "Origin: https://evil.example" -o cors-other.txt http://localhost:4314/hello; Get-Content cors-other.txt'
+      - text: "Send a preflight by hand, like a browser does before a POST with a custom header. `-X OPTIONS` is the method. The two `Access-Control-Request-` headers ask \"may I send a POST, with an X-API-Key header?\". You get `204 No Content`, with headers listing the allowed methods and headers."
+        command: 'curl.exe -i -X OPTIONS -H "Origin: http://localhost:4310" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: x-api-key" http://localhost:4314/orders'
+      - text: "If you finished the lab's fix, ask its API again, as the lab website. Now the response carries the header you saved in the lab: `Access-Control-Allow-Origin: http://localhost:4311`."
+        command: 'curl.exe -i -H "Origin: http://localhost:4311" http://localhost:4312/data'
+    checks:
+      - path: cors-allowed.txt
+        contains: access-control-allow-origin
+        hint: "This is created by the step that sends `Origin: http://localhost:4310`. Check the origin is typed exactly, with http and the port."
+      - path: cors-other.txt
+        contains: Hello from the Groundwork lab
+        notContains: access-control-allow-origin
+        hint: "This is created by the step that sends `Origin: https://evil.example`. It should contain the Hello message, and no access-control-allow-origin header."
   - id: spot-cors-flaw
     type: flaw
     title: Spot the hole in this AI "fix"
@@ -137,6 +169,70 @@ recall:
     type: self
     prompt: Why does a request work in curl or Postman but fail with a CORS error in a browser?
     modelAnswer: CORS is a browser rule that protects users from malicious pages. curl and Postman aren't browsers and have no such rule, so they just show the response.
+  - id: r5
+    type: mcq
+    prompt: 'A page''s JavaScript calls an API. The API''s log shows the request arrived and it answered 200. The page shows "Failed to fetch". What happened?'
+    options:
+      - The API crashed after answering
+      - The browser received the answer, but withheld it from the page, because the API didn't allow the page's origin
+      - The network dropped the response
+      - The page has a typo in the address
+    answer: 1
+    why: The browser enforces CORS. The request goes out and the server answers normally. The browser checks the response's headers, and only then decides whether the page may read it.
+  - id: r6
+    type: mcq
+    prompt: What does the same-origin policy stop, by default?
+    options:
+      - A page from sending any request to another origin
+      - A page's JavaScript from reading responses from another origin
+      - Servers from talking to each other
+      - Images from loading from other sites
+    answer: 1
+    why: The danger is a page reading data using your login on another site. So the default rule is about reading responses. CORS lets a server relax it for chosen origins.
+  - id: r7
+    type: mcq
+    prompt: When does a browser send a preflight?
+    options:
+      - Before every request
+      - Before a cross-origin request that isn't simple, like one sending JSON or a custom header such as X-API-Key
+      - Only for HTTPS
+      - Only when the server is slow
+    answer: 1
+    why: The browser asks first, with an OPTIONS request, whether the real request is allowed. Only if the answer's headers allow it does the real request follow.
+  - id: r8
+    type: mcq
+    prompt: 'An API sends `Access-Control-Allow-Origin: *`. When is that reasonable?'
+    options:
+      - Always, it's the simplest fix
+      - For public data that needs no login, like an open dataset
+      - For a banking API, to make the frontend work
+      - Never, browsers ignore it
+    answer: 1
+    why: '* lets every website read the responses. Fine for data that''s public anyway. Browsers also refuse * when cookies are sent, so it can''t expose logged-in data.'
+  - id: r9
+    type: mcq
+    prompt: In an Express app, what is middleware?
+    options:
+      - A database
+      - A function that runs on every request before the route, and can add headers or stop the request
+      - The browser's CORS check
+      - A kind of API key
+    answer: 1
+    why: 'app.use(...) adds middleware. It runs first for every request, then calls next() to pass the request on. The cors package is middleware that adds CORS headers.'
+  - id: r10
+    type: self
+    prompt: You don't control an API, and it doesn't allow your website's origin. It also needs a secret key. What's the best fix, and why?
+    modelAnswer: Call it from your own backend instead of the browser. CORS only exists in browsers, so the backend can call the API freely, keep the key in an environment variable, and pass the answer to your frontend from your own origin.
+  - id: r11
+    type: mcq
+    prompt: 'What does `credentials: true` in a CORS setting allow?'
+    options:
+      - The API to read your passwords
+      - Pages from allowed origins to send the user's cookies with their requests, and read the answers
+      - The server to skip the login check
+      - Requests without an API key
+    answer: 1
+    why: 'It adds Access-Control-Allow-Credentials: true. Combined with a list of trusted origins, that''s how a frontend on one origin uses a logged-in API on another. Combined with "every origin", it''s a hole.'
 cards:
   - id: what
     front: What is CORS, in one or two sentences?
@@ -153,6 +249,27 @@ cards:
   - id: preflight
     front: What's a CORS preflight?
     back: For requests beyond simple ones, the browser first sends an OPTIONS request to ask whether the real request is allowed.
+  - id: sop
+    front: What is the same-origin policy?
+    back: The browser's default rule that a page's JavaScript may only read responses from its own origin. It protects your logged-in accounts from other sites' pages.
+  - id: enforces
+    front: Who receives the request, and who blocks the answer, in a CORS error?
+    back: The server receives it and answers normally, often 200. The browser then checks the CORS headers, and withholds the answer from the page.
+  - id: credentials
+    front: 'What does `Access-Control-Allow-Credentials: true` do?'
+    back: Lets an allowed origin's page send the user's cookies and read the answers. Only safe with a specific list of trusted origins.
+  - id: wildcard
+    front: 'When is `Access-Control-Allow-Origin: *` OK?'
+    back: For public data with no login. Browsers refuse it together with cookies.
+  - id: fixes
+    front: What are the good ways to fix a CORS error?
+    back: Allow your specific origin (or a short list) on the API, or call the API from your own backend, which CORS doesn't affect.
+  - id: express
+    front: What is Express?
+    back: The most popular Node package for building servers. `app.get(path, handler)` adds a route, and `app.use(...)` adds middleware.
+  - id: middleware
+    front: What is middleware?
+    back: Code that runs on every request before the route. It can add headers (like CORS), check a login, or log the request, then calls next().
 testOut:
   - id: t1
     type: mcq
@@ -167,10 +284,14 @@ testOut:
     answer: 0
     why: The port is part of the origin. This catches developers out all the time.
 docs:
+  - title: "MDN: Same-origin policy"
+    url: https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy
   - title: "MDN: Cross-Origin Resource Sharing"
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS
   - title: "MDN: Access-Control-Allow-Origin"
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin
+  - title: "Express: Using middleware"
+    url: https://expressjs.com/en/guide/using-middleware/
 videos:
   - id: 4KHiSt0oLJ0
     title: CORS in 100 Seconds
@@ -179,31 +300,48 @@ videos:
 
 ## In this lesson
 
-- The browser safety rule that causes the most confusing error in web development.
+- The browser safety rule behind the most confusing error in web development: the **same-origin policy**.
 - What an **origin** is, and why `localhost:4311` and `localhost:4312` count as different.
-- What **CORS** is, and why "it works in Postman" proves nothing.
-- How to fix a CORS error properly, and the AI "fix" that opens a security hole.
+- What **CORS** is, and the header that grants permission: **`Access-Control-Allow-Origin`**.
+- Why **the browser enforces it**, and why "it works in **Postman**" proves nothing.
+- **Preflights**, **cookies** (credentials) and the **`*` wildcard**.
+- The right ways to fix a CORS error.
+- **Express** and **middleware**: how a Node server adds CORS headers, and the AI "fix" that opens a security hole.
+- Tasks: cause and fix a real CORS error, send CORS headers by hand with curl, spot the hole, and handle a client call.
 
 ## Why does this rule exist?
 
-Imagine you're logged in to your bank in one tab, and you open a shady site in another. The shady site's JavaScript runs in your browser. Without any rule, it could use `fetch` to call your bank's API, and your browser would helpfully attach your bank's login **cookie** (from the HTTP lesson). The shady site could read your balance and transactions, using your login, and you'd never know.
+Imagine you're logged in to your bank in one tab, and you open a shady site in another. The shady site's JavaScript runs in your browser. You learned in *HTTP: how browsers and servers talk* that once you're logged in, your browser sends the bank's session **cookie** with **every** request to the bank, automatically.
 
-Browsers stop this with the **same-origin policy**: by default, JavaScript on a page can only **read responses** from its own **origin**.
+So without any rule, the shady page could use `fetch` (from *JavaScript outside the browser*) to call `https://bank.example/api/balance`. Your browser would helpfully attach your bank cookie. The bank would see a logged-in request, and answer with your balance. And the shady page could read the answer, and send it anywhere. You'd never know.
 
-## What's an origin?
+The problem isn't that the request is sent. It's that the shady page could **read the answer**, using **your** login.
 
-An origin is three things together:
+## Origins
+
+To stop that, the browser needs a way to say "this page belongs to one site, and that API belongs to another". It uses the **origin**: three parts of an address, together.
 
 ```text
 https://shop.example:443
 scheme  host         port
 ```
 
-- The **scheme**: `http` or `https`.
-- The **host**: the name or IP address.
-- The **port**.
+| Part | What it is |
+| --- | --- |
+| **Scheme** | `http` or `https` |
+| **Host** | The name or IP address, like `shop.example` or `localhost` |
+| **Port** | The port. If it's not written, it's the standard one: 443 for https, 80 for http |
 
-Change any one and it's a different origin. So `http://localhost:4311` and `http://localhost:4312` are **different origins**, even though they're on the same computer. So are `http://shop.example` and `https://shop.example`.
+Change any one, and it's a **different origin**. The path doesn't count. You can see a page's origin yourself: in the developer tools' Console, `location.origin` prints it. On Groundwork's own page it prints `'http://localhost:4310'`.
+
+| Compared with `http://localhost:4310` | Same origin? | Why |
+| --- | --- | --- |
+| `http://localhost:4310/lessons/cors` | Yes | Only the path differs |
+| `http://localhost:4311` | **No** | Different port |
+| `https://localhost:4310` | **No** | Different scheme |
+| `http://127.0.0.1:4310` | **No** | Different host, even though it's the same computer |
+
+That last row surprises people. The browser compares the text of the host, not where it leads.
 
 <details>
 <summary>Quick check: are `https://shop.example` and `https://api.shop.example` the same origin?</summary>
@@ -211,72 +349,377 @@ Change any one and it's a different origin. So `http://localhost:4311` and `http
 No. The host is different (`api.shop.example` versus `shop.example`), so they're different origins.
 </details>
 
-## CORS is the permission slip
+## The same-origin policy
 
-Often, a cross-origin call is exactly what you want: your website's frontend on one origin calling your own API on another. **CORS** (Cross-Origin Resource Sharing) lets a server say who's allowed to read its responses, with a response header:
+Browsers stop the bank attack with the **same-origin policy**: by default, JavaScript on a page may only **read responses** from its **own origin**.
+
+Notice exactly what it limits:
+
+- A page **can** send requests to other origins. (So the request may still reach the server.)
+- A page **can** show images, styles and scripts from other origins. That's how most sites load fonts and images from elsewhere.
+- A page's JavaScript **cannot read the response** to a request it sent to another origin, unless that origin says it may.
+
+So the shady page can knock on the bank's door, but it can't see what the bank says back. Your balance stays private.
+
+<details>
+<summary>Quick check: a page on `http://localhost:4311` fetches `http://localhost:4311/api/data`. Does the same-origin policy get in the way?</summary>
+
+No. Same scheme, host and port, so it's the same origin, and the page may read the response.
+</details>
+
+## CORS: the permission slip
+
+The same-origin policy also blocks things you **want**. Your shop's frontend is on `https://shop.example`, and your own API is on `https://api.shop.example`, a different origin. Your frontend needs to read your API's answers.
+
+**CORS** (Cross-Origin Resource Sharing) is how a server gives other origins permission to read its responses. The server adds a response header:
 
 ```text
 Access-Control-Allow-Origin: https://shop.example
 ```
 
-That header means: "JavaScript on pages from `https://shop.example` may read this response." If the header is missing, or names a different origin, the browser blocks the page from reading it, and puts an error in the console:
+**`Access-Control-Allow-Origin`** names the origin allowed to read this response. It means: "JavaScript on pages from `https://shop.example` may read this." If the header is missing, or names a different origin, the browser blocks the page from reading the response.
+
+### How the browser knows who's asking
+
+When a page sends a request to another origin, the browser adds a request header saying where the page came from:
 
 ```text
-Access to fetch at 'https://api.vendor.example/products' from origin
-'https://shop.client.example' has been blocked by CORS policy
+Origin: http://localhost:4311
 ```
+
+The server can look at that `Origin` header and decide whether to grant permission. The browser then compares the response's `Access-Control-Allow-Origin` with the page's origin. They must match exactly.
+
+### Seeing it
+
+Groundwork's own practice API does exactly this, and you'll check it in the task. When the request says it comes from Groundwork's page:
+
+```text
+PS> curl.exe -i -H "Origin: http://localhost:4310" http://localhost:4314/hello
+HTTP/1.1 200 OK
+access-control-allow-headers: Content-Type, X-API-Key, Authorization, X-Client-Id, If-None-Match
+access-control-allow-methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+access-control-allow-origin: http://localhost:4310
+...
+
+Hello from the Groundwork lab server!
+```
+
+`access-control-allow-origin: http://localhost:4310`: permission granted, for Groundwork's page. (The other `access-control-` headers grant more, which comes up under preflights.) And from anyone else:
+
+```text
+PS> curl.exe -i -H "Origin: https://evil.example" http://localhost:4314/hello
+HTTP/1.1 200 OK
+content-type: text/plain;charset=UTF-8
+x-lab: groundwork-practice-api
+...
+
+Hello from the Groundwork lab server!
+```
+
+No `access-control-` headers at all. A browser page on `evil.example` would be refused the answer.
+
+That's why the HTTP lab in lesson 4 works. Its Send button runs in Groundwork's page, on `localhost:4310`, and calls the practice API on `localhost:4314`: a different origin. It only works because the practice API grants Groundwork's origin permission.
+
+<details>
+<summary>Quick check: a response says `Access-Control-Allow-Origin: https://shop.example`. A page on `https://www.shop.example` fetched it. Can that page read it?</summary>
+
+No. `https://www.shop.example` is a different origin from `https://shop.example` (different host), and the header must match exactly.
+</details>
+
+## The browser enforces it, not the server
+
+This is the part that confuses nearly everyone, so it's worth seeing step by step. Here's what happens in the lab, when the website on `localhost:4311` fetches the API on `localhost:4312`, and the API sends no CORS header:
+
+1. The page's JavaScript calls `fetch("http://localhost:4312/data")`.
+2. The browser sends the request, with `Origin: http://localhost:4311`.
+3. The API receives it, and answers normally: `200 OK`, with the data. Its log says so.
+4. The response arrives back **in the browser**.
+5. The browser checks for `Access-Control-Allow-Origin: http://localhost:4311`. It isn't there.
+6. The browser **withholds** the response from the page. The page's `fetch` fails.
+
+The data travelled all the way to your computer. The browser simply won't hand it to the page.
 
 Step through what the browser decides:
 
 <Viz name="cors-decision" />
 
-## The confusing part
+### What you see
 
-Three things trip up nearly everyone:
+The page itself only learns that it failed. In the lab, it shows `TypeError: Failed to fetch`, which says nothing about why. The browser keeps the real reason for the developer, in the Console (F12, then Console). In Edge and Chrome it reads like this:
 
-1. **The browser enforces it, not the server.** The server receives the request and answers normally. Then the **browser** withholds the answer from the page. So the server's logs look fine.
-2. **Postman and curl don't care.** **Postman** is a popular app for sending test requests to APIs, like a friendlier curl. Neither is a browser, and neither has a shady tab to protect you from, so neither applies the rule. "It works in Postman" tells you the API works, and nothing more.
-3. **The fix is on the server.** Nothing you put in the page can grant itself permission. If it could, the rule would be pointless.
+```text
+Access to fetch at 'http://localhost:4312/data' from origin 'http://localhost:4311' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+```
 
-## Preflights
+Read it in pieces: **what** was blocked (`fetch at 'http://localhost:4312/data'`), **who** asked (`from origin 'http://localhost:4311'`), and **why** (`No 'Access-Control-Allow-Origin' header is present`). If the header is there but names someone else, the "why" part changes to say the header's value is not equal to the page's origin.
 
-For anything beyond a simple request, like one that sends JSON or a custom header, the browser first sends a small **preflight**: an `OPTIONS` request asking "may I send this?" Only if the server's answer allows it does the real request follow. In the lab, the Send JSON button triggers one, and you can watch for it in the log.
+And this is why the server's logs look fine: from the server's point of view, nothing went wrong. That's what the lab's first goal shows you: "the API still answers 200 OK" while the page is blocked.
 
-## Reading the code in the task
+<details>
+<summary>Quick check: the API's developer says "my logs show 200 OK, so it can't be my problem". Are they right?</summary>
 
-The flaw task shows a Node backend built with **Express**, the most popular Node package for building servers. You've seen a route like this before:
+No. The 200 shows the API answered. The CORS error happens afterwards, in the browser, because the answer didn't carry permission for that origin. The fix is still on the API: it needs to send the right `Access-Control-Allow-Origin` header.
+</details>
+
+## Postman and curl don't care
+
+If CORS is a browser rule, what about everything that isn't a browser?
+
+**Postman** is a popular app for sending test requests to APIs: you pick a method, type an address, add headers and a body in tabs, press Send, and see the status, headers and body. It's like a friendlier curl with windows and buttons. Groundwork's HTTP lab, from lesson 4, is a tiny version of the same idea. Developers use Postman (and similar apps like Insomnia, or Bruno) to try out APIs.
+
+Neither Postman nor curl is a browser. There's no shady tab to protect, and no logged-in cookies from other sites, so they have no same-origin policy. They show you whatever the server sends. In the task, curl reads the CORS lab's data with no CORS header at all:
+
+```text
+PS> curl.exe -i http://localhost:4312/data
+HTTP/1.1 200 OK
+Content-Type: application/json
+...
+
+{"message":"Secret recipe: more butter.","servedBy":"port 4312"}
+```
+
+So "it works in Postman but not in my website" is the classic sign of a CORS problem, and it tells you something useful: **the API works**. It just hasn't given your website's origin permission.
+
+It also tells you what CORS is **not**: it's not a way to keep data secret from people. Anyone can read that API with curl. CORS only stops **other websites' pages** from reading it **through a visitor's browser**, with the visitor's login.
+
+<details>
+<summary>Quick check: could you protect a secret by not sending any CORS headers?</summary>
+
+No. CORS only affects pages running in browsers. Anyone can request it with curl or Postman and read it. Secrets need real protection, like a login or a key checked on the server.
+</details>
+
+## Preflights: asking first
+
+### The problem
+
+The same-origin policy only stops pages **reading** answers. But some requests do damage just by being **sent**: a `DELETE`, or a `POST` that moves money. Old servers, written before CORS existed, never expected a page from another origin to be able to send those.
+
+So for anything beyond a simple request, the browser **asks first**. Before the real request, it sends a **preflight**: a small `OPTIONS` request (another HTTP method) asking "may I send this?". Only if the answer allows it does the real request follow.
+
+"Beyond simple" includes: methods other than GET and plain POST (like PUT and DELETE), a body sent as JSON, and custom headers like `X-API-Key`. That's why the lab's **Send JSON** button triggers one, and you can watch the API's log record an OPTIONS request before the POST.
+
+### What it looks like
+
+In the task, you'll send one by hand. The browser would send exactly these headers:
+
+```text
+PS> curl.exe -i -X OPTIONS -H "Origin: http://localhost:4310" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: x-api-key" http://localhost:4314/orders
+HTTP/1.1 204 No Content
+access-control-allow-headers: Content-Type, X-API-Key, Authorization, X-Client-Id, If-None-Match
+access-control-allow-methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+access-control-allow-origin: http://localhost:4310
+...
+```
+
+| Line | What it says |
+| --- | --- |
+| `-X OPTIONS` | The preflight's method. |
+| `Access-Control-Request-Method: POST` | "I'd like to send a POST." |
+| `Access-Control-Request-Headers: x-api-key` | "...with an X-API-Key header." |
+| `204 No Content` | "Fine", with no body. |
+| `access-control-allow-methods` | The methods this origin may use. POST is there. |
+| `access-control-allow-headers` | The headers it may send. X-API-Key is there. |
+
+If the preflight's answer doesn't allow the method or the header, the browser never sends the real request, and the Console says the preflight failed.
+
+<details>
+<summary>Quick check: in the Network tab, you see an OPTIONS request to the API just before your POST. Is something wrong?</summary>
+
+No. That's the browser's preflight, asking permission first. It's normal for any cross-origin request that sends JSON or a custom header. It's only a problem if it fails.
+</details>
+
+## CORS with cookies
+
+Back to the bank. A frontend on `https://app.bank.example` really does need to call `https://api.bank.example` **as the logged-in user**, with the user's cookies.
+
+By default, a cross-origin `fetch` doesn't send cookies at all. The page has to ask for it (in JavaScript, `fetch(url, { credentials: "include" })`), and the server has to agree, with a second header:
+
+```text
+Access-Control-Allow-Origin: https://app.bank.example
+Access-Control-Allow-Credentials: true
+```
+
+**`Access-Control-Allow-Credentials: true`** means "this origin may send the user's cookies, and read the answers". **Credentials** here means the user's login: their cookies.
+
+That's a powerful permission: it lets that origin's pages act as the logged-in user. It must only ever go to origins you completely trust, like your own frontend.
+
+<details>
+<summary>Quick check: why is `Access-Control-Allow-Credentials: true` more dangerous than the Allow-Origin header alone?</summary>
+
+Because with it, the allowed origin's pages can make requests as the logged-in user and read the answers, like their account details. Without it, they could only read what anyone could read without logging in.
+</details>
+
+## Allowing every origin: `*`
+
+The header can also be a star:
+
+```text
+Access-Control-Allow-Origin: *
+```
+
+**`*`** means "any origin may read this". It's the right answer for data that's **public anyway**, with no login: an open dataset, public train times, a font. Anyone could get it with curl, so there's no harm in letting any page read it too.
+
+It's wrong for anything that depends on who's logged in. Browsers enforce part of that themselves: they **refuse** `*` when cookies are sent. The Console says something like:
+
+```text
+The value of the 'Access-Control-Allow-Origin' header in the response must not be the wildcard '*' when the request's credentials mode is 'include'.
+```
+
+That refusal is a safety net, but it's also why the AI "fix" in the flaw task is so dangerous: it gets around it.
+
+<details>
+<summary>Quick check: a weather API with free, public forecasts and no login sends `*`. Problem?</summary>
+
+No. The data is public, there's no login to abuse, and anyone could fetch it with curl anyway. `*` fits.
+</details>
+
+## Express: how a Node server sends these headers
+
+The fix for a CORS error is on the server. To see what that looks like, you need to read some server code.
+
+### What Express is
+
+In *What "npm run dev" actually does*, you wrote a one-line server with Node's built-in `http` tools: one function answered **every** request the same way. A real API has dozens of paths and methods, each needing different code. Writing all of that by hand, with only Node's built-in tools, is slow and error-prone.
+
+**Express** is the most popular Node package for building servers. It gives you **routes** (which you met in *Reading code you didn't write*): one function per method and path. You install it with npm, like any package. Here's a small Express server, which we ran for this lesson:
 
 ```javascript
 const express = require("express");
 const cors = require("cors");
+
 const app = express();
 
-app.use(cors({ origin: true, credentials: true }));
+app.use((req, res, next) => {
+  console.log(req.method, req.path, "from origin", req.headers.origin);
+  next();
+});
 
-app.get("/api/account", requireLogin, (req, res) => {
-  res.json(getAccount(req.user));
+app.use(cors({ origin: ["http://localhost:4311"] }));
+
+app.get("/api/products", (req, res) => {
+  res.json([{ id: 1, name: "Desk lamp" }]);
+});
+
+app.listen(4398, "127.0.0.1", () => console.log("Listening on http://localhost:4398"));
+```
+
+| Line | What it does |
+| --- | --- |
+| `require("express")`, `require("cors")` | Load the two packages. `cors` is a small add-on that sets CORS headers. |
+| `const app = express();` | Make a new server, called `app`. |
+| `app.use(...)` | Add **middleware**. Two of them here. Next section. |
+| `app.get("/api/products", (req, res) => ...)` | A **route**: for a GET to `/api/products`, run this function. `req` is the request, `res` the response being built. |
+| `res.json([...])` | Send this as the JSON body. Express sets the status to 200 and `Content-Type: application/json` for you. |
+| `app.listen(4398, "127.0.0.1", ...)` | Start listening on port 4398, for this computer only, as in your own server. |
+
+Groundwork's own server is built the same way, with a similar package called Hono: you saw its `app.get('/orders', ...)` routes in *Reading code you didn't write*.
+
+## Middleware: code that runs on every request
+
+**Middleware** is code that runs on **every** request, before the route. You add it with `app.use(...)`. Each piece gets the request and the response, can look at them or change them, and then calls **`next()`** to pass the request on to the next piece, and finally to the route. Middleware can also stop a request early, for example answering 401 if there's no login.
+
+```text
+request → middleware 1 (log it) → middleware 2 (add CORS headers) → route (send products) → response
+```
+
+It's the right place for anything that applies to every request: logging, checking logins, and adding CORS headers. The `cors(...)` package is just middleware that adds the `Access-Control-` headers.
+
+Here's what the server above printed in its window, from its first middleware, while we sent three requests to it:
+
+```text
+Listening on http://localhost:4398
+GET /api/products from origin http://localhost:4311
+GET /api/products from origin https://evil.example
+OPTIONS /api/products from origin http://localhost:4311
+```
+
+Every request went through the middleware, including the OPTIONS preflight, before any route.
+
+And here's what the CORS middleware added. For the allowed origin:
+
+```text
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:4311
+Vary: Origin
+Content-Type: application/json; charset=utf-8
+...
+
+[{"id":1,"name":"Desk lamp"}]
+```
+
+For `https://evil.example`: the same `200 OK` and the same body, but no `Access-Control-Allow-Origin`. The server answered both. Only a browser would withhold the second.
+
+Groundwork's practice API has middleware just like this, written with Hono. This is part of it, from `server\labs\index.ts`, shortened to the lines that matter here:
+
+```typescript
+app.use(async (c, next) => {
+  const origin = c.req.header('origin');
+  if (origin && this.appOrigins.includes(origin)) {
+    c.header('Access-Control-Allow-Origin', origin);
+  }
+  if (c.req.method === 'OPTIONS') return c.body(null, 204);
+  await next();
 });
 ```
 
-- `app.use(...)` adds **middleware**: code that runs on **every** request before the route does. Here, the `cors` package's middleware adds the CORS headers to every response.
-- The object passed to `cors(...)` holds its settings. `origin` says which origins are allowed. `credentials: true` means "and let them send cookies (the user's login) along".
-- `app.get("/api/account", requireLogin, ...)` is a route that first runs `requireLogin` (more middleware, checking there's a logged-in user), then sends back that user's account.
+Read it with what you know: get the request's `Origin` header. If it's one of Groundwork's own origins, allow it, by sending it back in `Access-Control-Allow-Origin`. If the request is a preflight, answer `204` straight away. Otherwise, `next()`: carry on to the route. That's the allow-list you saw working with curl.
 
-Think about what `origin: true` might mean, combined with `credentials: true`.
+<details>
+<summary>Quick check: why put CORS headers in middleware, rather than in each route?</summary>
 
-## Fixing it well
+Because every route needs them, including preflights that no route handles. Middleware runs for every request, so you set them once, in one place, and can't forget one route.
+</details>
+
+## The AI "fix" in the flaw task
+
+Now the flaw task's code:
+
+```javascript
+app.use(cors({ origin: true, credentials: true }));
+```
+
+`origin: true` tells the cors package: "whatever origin asks, echo it back as allowed". And `credentials: true` adds `Access-Control-Allow-Credentials: true`. We ran exactly this setting. Here's the response to a request from `https://evil.example`:
+
+```text
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: https://evil.example
+Vary: Origin
+Access-Control-Allow-Credentials: true
+...
+```
+
+Every origin, including the attacker's, gets permission to send the user's cookies and read the answers. And because the origin is echoed back rather than sent as `*`, the browser's safety net for `*` with cookies doesn't apply. It's the bank attack from the start of this lesson, switched back on. And the CORS error went away, which is exactly why nobody noticed.
+
+## Fixing CORS well
 
 | Approach | When |
 | --- | --- |
-| Allow your specific origin | The usual right answer |
-| Keep a short list of allowed origins | When you have several sites |
-| Allow `*` (any origin) | Only for public data with no login, like an open dataset. Browsers refuse `*` together with cookies. |
+| Allow your specific origin: `cors({ origin: ["https://shop.example"] })` | The usual right answer, when you control the API |
+| Keep a short list of allowed origins | When you have several sites, like the live site and `http://localhost:5173` for development |
+| Allow `*` (any origin) | Only for public data with no login. Browsers refuse `*` together with cookies. |
 | Call the API from your own server instead | When you don't control the API, or it needs a secret key |
 
-The last one works because the rule only exists in browsers: your backend can call any API, then pass the answer to your frontend from your own origin.
+The last one works because the rule only exists in browsers:
+
+```text
+Browser page (shop.example)  →  your backend (shop.example/api)  →  the vendor's API
+        same origin: no CORS            server to server: no CORS
+```
+
+Your frontend asks your own backend, on its own origin, so there's no cross-origin request at all. Your backend calls the vendor's API, server to server, where CORS doesn't exist, and keeps any API key safe in an environment variable (lesson 6). Then it passes the answer back.
+
+What **doesn't** fix it: anything in the page's own code (a page can't grant itself permission, or the rule would be pointless), browser extensions that switch CORS off (you can't ask every visitor to install one), and "allow everything with credentials".
+
+<details>
+<summary>Quick check: your site calls a vendor's API, which you don't control, and it gives a CORS error. Which fixes are open to you?</summary>
+
+Ask the vendor to allow your origin. Or call the API from your own backend, which isn't affected by CORS, and have your frontend ask your backend instead.
+</details>
 
 <ConsultantNote>
-CORS errors look alarming and get misdiagnosed as "the API is broken" all the time. A calm "let's try that with curl" can save a client from a needless project. And when you review AI-written code, treat "allow every origin" settings as something to question.
+CORS errors look alarming and get misdiagnosed as "the API is broken" all the time. A calm "let's try that with curl" can save a client from a needless project. And when you review AI-written code, treat "allow every origin" settings, especially with credentials, as something to question.
 </ConsultantNote>
 
 ## Words in this lesson
@@ -284,10 +727,16 @@ CORS errors look alarming and get misdiagnosed as "the API is broken" all the ti
 | Word | Meaning |
 | --- | --- |
 | **Origin** | Scheme + host + port, like `https://shop.example:443` |
-| **Same-origin policy** | The browser rule that pages can only read responses from their own origin |
+| **Same-origin policy** | The browser rule that a page's JavaScript may only read responses from its own origin |
 | **CORS** | How a server gives other origins permission to read its responses |
-| **`Access-Control-Allow-Origin`** | The header naming which origin may read a response |
-| **Postman** | A popular app for sending test requests to APIs |
+| **`Origin` header** | The request header the browser adds, saying which page is asking |
+| **`Access-Control-Allow-Origin`** | The response header naming which origin may read the response |
+| **Browser enforces** | The server answers normally. The browser decides whether the page gets the answer. |
+| **Postman** | A popular app for sending test requests to APIs. Like curl, it ignores CORS. |
 | **Preflight** | An `OPTIONS` request the browser sends first, asking permission |
+| **Credentials** | The user's cookies. `Access-Control-Allow-Credentials: true` lets an origin send them. |
+| **Wildcard `*`** | Allows every origin. Only for public data with no login. |
 | **Express** | The most popular Node package for building servers |
-| **Middleware** | Code that runs on every request before the route |
+| **Route** | Code that answers one method and path, like `app.get("/api/products", ...)` |
+| **Middleware** | Code that runs on every request before the route, added with `app.use(...)` |
+| **`next()`** | What middleware calls to pass the request on |

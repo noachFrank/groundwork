@@ -3,8 +3,8 @@ id: remotes-and-pull-requests
 title: "Push, pull, clone and pull requests"
 order: 5
 topic: git-and-github
-minutes: 60
-summary: How a team shares one project. You'll push, clone and pull using a shared copy on your own computer, then learn how GitHub's pull requests let teammates review work before it joins.
+minutes: 95
+summary: How a team shares one project. You'll push, clone and pull using a shared copy on your own computer, get a push rejected and fix it, then learn how GitHub's pull requests let teammates review work before it joins.
 connectivity: offline
 prerequisites:
   - id: conflicts
@@ -12,10 +12,10 @@ prerequisites:
     why: Pulling can cause conflicts, and you need to know how to fix them.
   - id: branches
     need: essential
-    why: Pull requests are built on branches.
-revision: 2
+    why: Pull requests are built on branches, and pulling uses merges.
+revision: 3
 teaches: [distributed, remote, origin, git-remote-add, git-clone, git-push, git-pull, bare-repo, push-rejected, force-push, pull-request, code-review, fork, git-hosts]
-uses: [repository, commit, branch, main-branch, git-merge, merge-conflict, git-log, git-vs-github, secret, secrets-in-history, dotenv-file, gitignore, add-content, commit-am, dot-paths, relative-path, terminal]
+uses: [repository, commit, branch, main-branch, git-merge, fast-forward, merge-commit, merge-conflict, git-diff, git-status, git-log, git-log-graph, git-vs-github, secret, secrets-in-history, dotenv-file, gitignore, add-content, commit-am, dot-paths, relative-path, terminal]
 predict:
   id: p1
   type: mcq
@@ -32,22 +32,40 @@ tasks:
     type: terminal
     title: Play both teammates
     instructions: |
-      GitHub is just a computer holding a shared copy of a repository. A folder on your own laptop can play that role too, so you can practice the whole routine offline. You'll be both yourself and a teammate.
+      GitHub is just a computer holding a shared copy of a repository. A folder on your own laptop can play that role too, so you can practice the whole routine offline. You'll be both yourself and a teammate, moving between two folders.
+
+      Keep an eye on which folder you're in. The prompt shows it.
     steps:
       - text: Open PowerShell and go to the git-lesson folder.
         command: cd $HOME\Groundwork-Practice\git-lesson
-      - text: Make an empty shared repository. `--bare` means it holds history only, with no working files, just like the copy on GitHub.
-        command: git init --bare shared-copy.git
-      - text: Go into your website, register the shared copy as a remote called `origin`, and push your main branch to it.
-        command: cd my-site; git remote add origin ..\shared-copy.git; git push -u origin main
+      - text: "Make an empty shared repository. `--bare` means it holds history only, with no working files, just like the copy on GitHub. List what's inside: the same folders you'd find inside a `.git` folder, and no index.html."
+        command: git init --bare shared-copy.git; Get-ChildItem shared-copy.git
+      - text: Go into your website and register the shared copy as a remote called `origin`. Then list the remotes. There are two lines, for fetching and for pushing.
+        command: cd my-site; git remote add origin ..\shared-copy.git; git remote -v
+      - text: Push your main branch to it. Git reports a `[new branch]` on the shared copy.
+        command: git push -u origin main
+      - text: "Check the status. There's a new line: `Your branch is up to date with 'origin/main'`. Git now compares your main with the shared copy's."
+        command: git status
       - text: Now be your teammate. **Clone** the shared copy into a new folder. That's how anyone joins a project.
         command: cd ..; git clone shared-copy.git teammate-copy; cd teammate-copy
+      - text: "Look at what the teammate got: the whole history, every commit back to \"Add a first page\". And the files, but no `.env`: ignored files never leave your computer."
+        command: git log --oneline; Get-ChildItem -Force
       - text: As the teammate, change the page, commit, and push.
         command: Add-Content index.html "<p>Edited by a teammate</p>"; git commit -am "Teammate's change"; git push
-      - text: Go back to being yourself, and **pull** the teammate's work.
-        command: cd ..\my-site; git pull
+      - text: "Go back to being yourself, and check the status. It still says `up to date`! Git doesn't check the shared copy until you ask. It only knows what it saw last time."
+        command: cd ..\my-site; git status
+      - text: "**Pull** the teammate's work. Git fetches the new commit and merges it in. Here it's a fast-forward, because you had no new commits of your own."
+        command: git pull
       - text: The teammate's line is now in your copy. Save the history.
         command: Get-Content index.html; git log --oneline > ..\pull-log.txt
+      - text: "Now a rejected push. Be the teammate again: change the stylesheet, commit and push."
+        command: 'cd ..\teammate-copy; Add-Content style.css "a { color: purple; }"; git commit -am "Make links purple"; git push'
+      - text: "Back as yourself, without pulling first, change the About page, commit, and try to push. Git **rejects** it: the shared copy has a commit you don't have."
+        command: cd ..\my-site; Add-Content about.html "<p>I'm learning Git.</p>"; git commit -am "Say what I'm learning"; git push
+      - text: "Do what the message says: pull first. Both sides have new commits, so this time the pull makes a merge commit. `--no-edit` accepts its message. (You changed different files, so there's no conflict.)"
+        command: git pull --no-edit
+      - text: "Push again. It works now. Then look at the graph: your commit and the teammate's, joined by the merge."
+        command: git push; git log --oneline --graph -5
       - text: List the remotes this repository knows about.
         command: git remote -v
     checks:
@@ -62,6 +80,9 @@ tasks:
       - path: git-lesson/pull-log.txt
         contains: Teammate's change
         hint: After pulling, run `git log --oneline > ..\pull-log.txt` from inside my-site.
+      - path: git-lesson/my-site/style.css
+        contains: purple
+        hint: After the teammate pushes the purple-links commit, go into my-site and run `git pull --no-edit`.
   - id: review-a-pr
     type: case
     title: Your first pull request review
@@ -130,6 +151,66 @@ recall:
     type: self
     prompt: Describe the usual pull request routine from start to finish.
     modelAnswer: Pull the latest main, make a branch, commit the work, push the branch to GitHub, and open a pull request describing what changed and why. Teammates review it, automated checks run, you make any changes they ask for by pushing more commits, then it's merged into main and the branch is deleted.
+  - id: r5
+    type: mcq
+    prompt: 'Your push fails with "Updates were rejected because the remote contains work that you do not have locally". What do you do?'
+    options:
+      - Push with --force
+      - git pull, fix any conflicts, then git push again
+      - Delete your commit
+      - Clone the repository again
+    answer: 1
+    why: Someone pushed first. Pulling brings their commits in and merges them with yours. Then your push only adds to the shared copy.
+  - id: r6
+    type: mcq
+    prompt: What does `git push --force` do to a shared branch?
+    options:
+      - Pushes faster
+      - Makes the remote match your copy exactly, throwing away any commits there that you don't have, which is usually teammates' work
+      - Merges automatically
+      - Nothing different from a normal push
+    answer: 1
+    why: A normal push only ever adds. Force replaces. That's why it must never be used on a shared branch like main.
+  - id: r7
+    type: mcq
+    prompt: Why is the shared copy made with `git init --bare`?
+    options:
+      - It's smaller to download
+      - Nobody works in it directly, so it holds only the history, with no editable files. Git won't push into a branch someone has checked out
+      - Bare repositories are private
+      - It's faster to clone
+    answer: 1
+    why: A shared copy is only pushed to and pulled from. GitHub stores repositories the same way.
+  - id: r8
+    type: mcq
+    prompt: Your teammate pushed an hour ago. `git status` still says "Your branch is up to date with 'origin/main'". Why?
+    options:
+      - The push failed
+      - Git only knows what the remote looked like the last time you pulled. It doesn't check by itself
+      - The teammate pushed to a different repository
+      - Your copy updates itself automatically
+    answer: 1
+    why: Run git pull to fetch what's new. "Up to date" means up to date with what Git last saw.
+  - id: r9
+    type: mcq
+    prompt: Which of these does the same job as GitHub?
+    options: [Git, GitLab, PowerShell, Notepad]
+    answer: 1
+    why: GitLab, Bitbucket and Azure DevOps all host shared Git repositories, with pull requests (GitLab calls them merge requests). Git itself is the same everywhere.
+  - id: r10
+    type: mcq
+    prompt: You want to fix a typo in a big open-source project you can't push to. What do you do?
+    options:
+      - Email the maintainers your whole folder
+      - Fork it, push the fix to your fork, and open a pull request to the original
+      - Force push
+      - Clone it and push to origin
+    answer: 1
+    why: A fork is your own copy on GitHub that you can push to. The pull request asks the original project to take your change.
+  - id: r11
+    type: self
+    prompt: What makes a good code review comment? Give an example.
+    modelAnswer: It's about the code, not the person, specific about what to change and why, and kind. For example, "This file looks like it contains live API keys. Could we remove it and rotate the keys?" Asking questions when something isn't clear is also good.
 cards:
   - id: remote
     front: What is a remote?
@@ -143,6 +224,21 @@ cards:
   - id: fork
     front: What's a fork?
     back: Your own copy of someone else's repository on GitHub. Used to contribute to projects you can't push to directly.
+  - id: distributed
+    front: What does "Git is distributed" mean?
+    back: Everyone has the whole project and its whole history on their own computer. The shared copy is just another copy that the team agrees to use.
+  - id: rejected
+    front: Your push is rejected. Why, and what's the fix?
+    back: The remote has commits you don't have, because someone pushed first. `git pull`, fix any conflicts, then `git push`. Never force push to a shared branch.
+  - id: remote-add
+    front: What does `git remote add origin <address>` do?
+    back: Tells this repository about a shared copy at that address, and gives it the name origin. `git remote -v` lists the remotes.
+  - id: bare
+    front: What is a bare repository?
+    back: A repository with only the history, no editable files. Shared copies, like the ones on GitHub, are bare.
+  - id: review
+    front: What makes a good pull request and a good review?
+    back: "PR: small, focused, clear title and description, no secrets. Review: about the code not the person, specific, kind, and ask questions."
 testOut:
   - id: t1
     type: mcq
@@ -167,8 +263,12 @@ testOut:
 docs:
   - title: "Pro Git book: Working with Remotes"
     url: https://git-scm.com/book/en/v2/Git-Basics-Working-with-Remotes
+  - title: "Pro Git book: Getting Git on a Server (bare repositories)"
+    url: https://git-scm.com/book/en/v2/Git-on-the-Server-Getting-Git-on-a-Server
   - title: "GitHub Docs: About pull requests"
     url: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests
+  - title: "GitHub Docs: Fork a repository"
+    url: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/fork-a-repo
 videos: []
 ---
 
@@ -176,6 +276,7 @@ videos: []
 
 - How a team shares one project, when everyone has their own full copy.
 - **Remotes**, and the three commands that move work between copies: **clone**, **push** and **pull**.
+- What happens when two people push at once, and the one command you must not reach for.
 - **Pull requests**: how teams review work before it joins main.
 - How to review someone else's pull request, kindly and usefully.
 
@@ -183,9 +284,17 @@ In the task you'll play both yourself and a teammate, entirely offline, using a 
 
 ## Everyone has a full copy
 
-Git is **distributed**: every person working on a project has the **entire** project and its **entire** history on their own computer. Nobody's copy is special to Git.
+### The problem
 
-To share work, a team agrees on one copy that everyone sends their commits to and gets others' commits from. That shared copy is called a **remote**. Most often it lives on GitHub, though GitLab, Bitbucket and Azure DevOps do the same job.
+So far your repository lives in one folder, on one laptop. A teammate can't see your commits, and if your laptop dies, the history dies with it.
+
+The obvious design would be one central computer holding **the** project, with everyone connecting to it to save their work. Older version control systems worked like that. But then nobody can commit while the central computer is down, or while they're on a train with no internet, and if it breaks, everything's gone.
+
+### Git's answer
+
+Git is **distributed**: every person working on a project has the **entire** project and its **entire** history on their own computer. You've been doing this all module: `git log`, `git diff`, `git commit` and branches all worked with no internet, because everything they need is in your `.git` folder.
+
+To share work, a team agrees on one more copy that everyone sends their commits to and gets others' commits from. That shared copy is called a **remote**.
 
 ```text
             ┌────────────────────┐
@@ -197,50 +306,339 @@ To share work, a team agrees on one copy that everyone sends their commits to an
      └──────────────┘        └──────────────┘
 ```
 
-A remote doesn't have to be on the internet. It's just another copy of the repository, somewhere Git can reach. In the task, it's a folder on your own computer.
-
-## The commands
-
-| Command | What it does |
-| --- | --- |
-| `git clone <where>` | Make a new local copy of a remote repository, with all its history. You do this once, to join a project. |
-| `git push` | Send your new commits **up** to the remote |
-| `git pull` | Get other people's new commits **down** from the remote, and merge them into your copy |
-| `git remote add origin <where>` | Tell an existing repository about a remote, and give it a name |
-| `git remote -v` | List the remotes this repository knows about |
-
-**`origin`** is the traditional name for the main remote. When you clone, Git names the remote you cloned from `origin` automatically.
-
-The first time you push a branch, you add `-u`: `git push -u origin main`. That links your main to the remote's main, so from then on plain `git push` and `git pull` know where to go.
-
-### A bare repository
-
-In the task, the shared copy is made with `git init --bare`. A **bare** repository holds only the history, the contents of a `.git` folder, with no working files you can edit. That's exactly what GitHub keeps on its side: nobody edits files directly on the shared copy, they only push to it and pull from it.
+Nobody's copy is special to Git. The remote is only "the shared one" because the team agrees it is. Every laptop has the full history too, so if the remote is lost, any laptop can rebuild it.
 
 <details>
-<summary>Quick check: what's the difference between push and pull?</summary>
+<summary>Quick check: the shared copy is unreachable for a day. Can you still commit, branch and read the history?</summary>
 
-Push sends your commits up to the remote. Pull brings others' commits down from the remote and merges them into your copy.
+Yes. Your laptop has the whole repository and its history. You only need the shared copy to send commits to others, or get theirs. You push when it's back.
+</details>
+
+## Remotes
+
+### A name and an address
+
+A **remote** is a shared copy of the repository, somewhere Git can reach. Your repository remembers each remote as a **short name** plus an **address**. The address can be a web address (for GitHub, something like `https://github.com/sam/my-site.git`) or, as in the task, a folder on your own computer.
+
+### Adding one: git remote add
+
+```powershell
+git remote add origin ..\shared-copy.git
+```
+
+| Part | Meaning |
+| --- | --- |
+| `git remote add` | Tell this repository about a remote |
+| `origin` | The short name to use for it from now on |
+| `..\shared-copy.git` | Its address. Here, a folder one level up (`..`), from *Files, folders and paths*. |
+
+It doesn't copy or send anything. It just writes the name and address into the repository's settings, so you can type `origin` instead of the address.
+
+Then **`git remote -v`** lists what the repository knows (`-v` for verbose, meaning "show the details"):
+
+```text
+PS> git remote -v
+origin	..\shared-copy.git (fetch)
+origin	..\shared-copy.git (push)
+```
+
+Two lines for one remote: the address Git gets commits **from** (fetch), and the address it sends them **to** (push). They're almost always the same.
+
+### origin
+
+**`origin`** is the traditional name for a repository's main remote. Nothing about the name is special to Git: it's a convention, like `main`. When you clone, Git names the remote you cloned from `origin` automatically. A repository can have several remotes, each with its own name. You'll add a second one in the last lesson.
+
+If you try to push before there's any remote, Git doesn't know where to send it:
+
+```text
+fatal: No configured push destination.
+Either specify the URL from the command-line or configure a remote repository using
+
+    git remote add <name> <url>
+
+and then push using the remote name
+
+    git push <name>
+```
+
+<details>
+<summary>Quick check: does `git remote add origin ...` upload anything?</summary>
+
+No. It only saves a name and an address in the repository's settings. `git push` is what sends commits.
+</details>
+
+## Bare repositories
+
+The shared copy in the task is made with `git init --bare`. A **bare** repository holds **only the history**: the contents of a `.git` folder, with no working files you can open or edit.
+
+```text
+PS> git init --bare shared-copy.git; Get-ChildItem shared-copy.git
+Initialized empty Git repository in C:/Users/sam/Groundwork-Practice/git-lesson/shared-copy.git/
+hooks
+info
+objects
+refs
+config
+description
+HEAD
+```
+
+Those are the same things you'd find inside `my-site\.git`. There's no index.html anywhere. (The `.git` on the end of the name is just a tradition for bare repositories. It's a normal folder.)
+
+Why no files? Because nobody works **in** the shared copy. People only push to it and pull from it. If someone had main open in it, with files on disk, a push would change main's history under them, and their files would no longer match. So Git refuses to push into a branch that's checked out in a normal repository:
+
+```text
+ ! [remote rejected] main -> main (branch is currently checked out)
+```
+
+That's exactly how GitHub keeps repositories on its side: bare. You never edit files "on GitHub's computer" directly in Git. You push.
+
+<details>
+<summary>Quick check: you open the shared-copy.git folder looking for index.html. Where is it?</summary>
+
+Inside the history, in the `objects` folder, stored in Git's own format. A bare repository has no ordinary working files. To get the files, clone it.
+</details>
+
+## git push: sending your commits
+
+**`git push`** sends your new commits **up** to the remote. The first push in the task:
+
+```text
+PS> git push -u origin main
+branch 'main' set up to track 'origin/main'.
+To ..\shared-copy.git
+ * [new branch]      main -> main
+```
+
+| Part | Meaning |
+| --- | --- |
+| `git push` | Send commits to a remote |
+| `origin` | Which remote |
+| `main` | Which branch to send |
+| `-u` | "Remember this." Link my main to origin's main, so next time plain `git push` and `git pull` know where to go. Short for upstream. |
+
+And the output:
+
+- **`branch 'main' set up to track 'origin/main'`**: that's `-u` working. **`origin/main`** is Git's memory of where main is on origin.
+- **`To ..\shared-copy.git`**: where it pushed.
+- **`* [new branch] main -> main`**: the shared copy had no main before, so a new one was made. Read `main -> main` as "my main, sent to its main".
+
+After that, `git status` has a new line:
+
+```text
+On branch main
+Your branch is up to date with 'origin/main'.
+```
+
+Later pushes are just `git push`, and show which commits moved:
+
+```text
+To ..\shared-copy.git
+   997df33..f0b9cb6  main -> main
+```
+
+"The shared copy's main moved from 997df33 forward to f0b9cb6."
+
+Pushing only **adds** commits to the remote. A normal push never removes anything there.
+
+## git clone: joining a project
+
+**`git clone`** makes a brand-new local copy of a remote repository: a new folder, with every commit in its history, and the files of the latest commit, ready to work on.
+
+```text
+PS> git clone shared-copy.git teammate-copy
+Cloning into 'teammate-copy'...
+done.
+```
+
+| Part | Meaning |
+| --- | --- |
+| `git clone` | Copy a remote repository |
+| `shared-copy.git` | Where from |
+| `teammate-copy` | The new folder to make. Leave it out, and Git names the folder after the repository. |
+
+In the new folder you get:
+
+- **The whole history.** `git log --oneline` shows every commit back to "Add a first page".
+- **A remote called origin**, already set up, pointing back where you cloned from.
+- **The tracked files**, and nothing else. There's no `.env` in teammate-copy, because it was never committed. That's .gitignore doing its job: a secret on your laptop stays on your laptop.
+
+You clone **once**, to join a project. From then on, you pull.
+
+<details>
+<summary>Quick check: a new teammate clones your project and says "the .env file is missing". Is something wrong?</summary>
+
+No, that's correct. .env is ignored, so it was never committed and can't be cloned. They make their own .env, usually by copying `.env.example` and getting the real values from someone privately.
+</details>
+
+## git pull: getting others' commits
+
+**`git pull`** gets other people's new commits **down** from the remote, and merges them into your branch. It's really two steps in one: **fetch** (download what's new) then **merge** (the same merge as in *Branches and merging*).
+
+### Git doesn't check by itself
+
+In the task, after your teammate pushes, you run `git status` in your copy, and it says:
+
+```text
+Your branch is up to date with 'origin/main'.
+```
+
+But it isn't! "Up to date" only means up to date with what Git **last saw** of origin. Git never contacts the remote unless you run a command that does, like `git pull`. So don't trust "up to date" as proof there's nothing new. Pull.
+
+### What a pull looks like
+
+```text
+PS> git pull
+From ..\shared-copy
+   997df33..f0b9cb6  main       -> origin/main
+Updating 997df33..f0b9cb6
+Fast-forward
+ index.html | 1 +
+ 1 file changed, 1 insertion(+)
+```
+
+- The first two lines are the **fetch**: origin's main has moved forward to f0b9cb6, and Git has updated its memory, `origin/main`.
+- The rest is the **merge**. You had no new commits of your own, so it's a **fast-forward**: your main just moves forward to the teammate's commit.
+
+If you **both** have new commits, the pull makes a **merge commit**, exactly like merging a branch. Without `--no-edit`, Git opens Notepad for its message. And if you both changed the same lines, you get a **conflict**, which you resolve the same way as in the last lesson. Pulling often keeps those rare and small.
+
+When there's nothing new, it just says:
+
+```text
+Already up to date.
+```
+
+<details>
+<summary>Quick check: what two things does `git pull` do?</summary>
+
+It fetches new commits from the remote, then merges them into your current branch. That merge can be a fast-forward, a merge commit, or occasionally a conflict.
 </details>
 
 ## When a push is rejected
 
-If a teammate pushed while you were working, the remote has commits you don't have. Git **refuses** your push, with a message like "Updates were rejected because the remote contains work that you do not have locally". It's protecting their work.
+### What happens
 
-The fix: **pull first**, sort out any conflicts, then push again.
+In the task, the teammate pushes a commit. Then you, without pulling, make your own commit and push:
 
-You may see advice to "force push" (`git push --force`). That makes the remote match your copy, **throwing away** whatever commits you didn't have, which is your teammates' work. Never force push to a shared branch unless you're completely sure what you're doing.
+```text
+PS> git push
+To ..\shared-copy.git
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to '..\shared-copy.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+```
+
+- **`! [rejected] main -> main (fetch first)`**: Git refused to update the shared main. "Fetch first" is the short version of the fix.
+- **`the remote contains work that you do not have locally`**: the teammate's commit.
+- **"ref"** is Git's word for a branch name. "The same ref" means the same branch.
+
+### Why Git refuses
+
+Picture the two histories:
+
+```text
+shared copy:   ... ← f0b9cb6 ← 3d98742 "Make links purple" (teammate)
+your copy:     ... ← f0b9cb6 ← a7b7dbd "Say what I'm learning" (you)
+```
+
+If Git accepted your push, the shared main would point at your commit, and the teammate's commit would no longer be on main. Their work would be lost. Git won't do that. It's protecting them.
+
+### The fix: pull, then push
+
+```text
+PS> git pull --no-edit
+From ..\shared-copy
+   f0b9cb6..3d98742  main       -> origin/main
+Merge made by the 'ort' strategy.
+ style.css | 1 +
+ 1 file changed, 1 insertion(+)
+
+PS> git push
+To ..\shared-copy.git
+   3d98742..36d1b53  main -> main
+```
+
+The pull merged the teammate's commit into yours. Now your main **includes** everything on the shared copy, plus your work, so the push only adds. The graph shows it:
+
+```text
+*   36d1b53 Merge branch 'main' of ..\shared-copy
+|\
+| * 3d98742 Make links purple
+* | a7b7dbd Say what I'm learning
+|/
+* f0b9cb6 Teammate's change
+```
+
+<details>
+<summary>Quick check: why does pulling first make the push work?</summary>
+
+After the pull, your main contains the teammate's commit as well as yours. The push no longer removes anything from the shared copy, it only adds, so Git accepts it.
+</details>
+
+## Force pushing: the button not to press
+
+When a push is rejected, you'll see advice, from websites and AI, to "just force push": `git push --force`. That tells the remote: **make your branch exactly match mine, whatever it had.** Here's a real force push, in a throwaway practice setup where a teammate had pushed first:
+
+```text
+PS> git push --force
+To C:/Users/sam/force/shared.git
+ + 2bbed3b...cd16b6c main -> main (forced update)
+```
+
+It "worked". And the shared history afterwards:
+
+```text
+cd16b6c My work
+4fa1855 One
+```
+
+The teammate's commit, "Teammate's work", is **gone** from the shared copy. Anyone who pulls from now on won't get it. The `+` and `(forced update)` are the only signs that something was thrown away.
+
+So: **never force push to a shared branch like main.** When a push is rejected, the answer is pull, not force. (There are rare safe uses, on a branch only you work on. Until you know exactly why you need it, don't.)
+
+<details>
+<summary>Quick check: a normal push never loses anyone's work. What's different about a force push?</summary>
+
+A normal push only adds commits, and is rejected if it would remove any. A force push replaces the remote's branch with yours, so any commits you didn't have, usually teammates' work, are removed.
+</details>
+
+## Where remotes live: Git hosting services
+
+On real projects, the remote isn't a folder on your laptop. It's on a **Git hosting service**: a website that stores shared repositories, controls who can push, and adds team tools on top.
+
+| Service | Run by | Common with |
+| --- | --- | --- |
+| **GitHub** | Microsoft | Most open-source projects, and many companies |
+| **GitLab** | GitLab Inc. | Companies that want to run it on their own servers |
+| **Bitbucket** | Atlassian | Teams that use Jira |
+| **Azure DevOps** | Microsoft | Companies built on Microsoft tools |
+
+They all store ordinary Git repositories, so `git push`, `git pull` and `git clone` work the same with any of them. Only the address changes. The extras differ a little: names, buttons, and what's free. You'll use GitHub in the last lesson of this module.
 
 ## Pull requests
 
-On a team, people don't usually push straight to main. Instead:
+You can't do this part offline, because pull requests are a feature of hosting services, not of Git itself. The descriptions here are of GitHub. The others are very similar (GitLab calls them **merge requests**).
 
-1. Make a **branch** for the change.
-2. Commit to it, and **push the branch** to GitHub.
-3. On GitHub, open a **pull request** (PR): a request saying "please merge my branch into main", with a description of what changed and why.
-4. Teammates **review** it: they read every change, comment on specific lines, and ask questions. This is **code review**.
+### The problem
+
+On a team, if everyone pushed straight to main, anything could end up there: a typo that breaks the site, a password, code nobody else understands. And main is the branch that should always work.
+
+### The routine
+
+So, people don't push straight to main. Instead:
+
+1. **Make a branch** for the change, as in *Branches and merging*.
+2. **Commit** to it, and **push the branch**: `git push -u origin fix-menu`.
+3. On GitHub, open a **pull request** (PR): a request saying "please merge my branch into main", with a title and a description of what changed and why.
+4. Teammates **review** it. The PR page has a tab showing every change, in the same + and - format as `git diff`, and reviewers can comment on any line.
 5. **Automated checks** run, such as tests that make sure nothing broke.
-6. Once approved, it's **merged** into main, and the branch is deleted.
+6. You push more commits to the branch to answer the comments. The PR updates by itself.
+7. Once approved, someone clicks **Merge**. GitHub merges the branch into main, and the branch is deleted.
+
+A pull request is really just a merge with a conversation in front of it. Under the button, it's the same `git merge` you already know.
 
 Pull requests catch mistakes before they reach main, spread knowledge around the team, and leave a permanent record of why each change was made.
 
@@ -250,15 +648,54 @@ Pull requests catch mistakes before they reach main, spread knowledge around the
 - **A clear title and description**: what changed, why, and how to check it.
 - **No surprises**: no unrelated tidying mixed in, and certainly no secrets.
 
-### Good reviews
+<details>
+<summary>Quick check: is a pull request a Git command?</summary>
 
-- Comment on **the code, not the person**: "this file looks like it has live keys" rather than "you leaked the keys".
+No. It's a feature of hosting services like GitHub, built on top of branches and merging. Git itself only has the branch and the merge.
+</details>
+
+## Code review
+
+**Code review** is teammates reading and commenting on changes before they're merged. In a pull request, it happens on the page, comment by comment.
+
+A reviewer is checking things like:
+
+- **Does it do what the description says?** And nothing else?
+- **Could it break something?** What happens with an empty form, or a missing file?
+- **Is anything dangerous in it?** Secrets, personal data, a `.env` file.
+- **Would the next person understand it?** Clear names, and no mystery code.
+
+Good reviews are about the work, not the person:
+
+| Not helpful | Helpful |
+| --- | --- |
+| "This is a mess." | "This function does three jobs. Could we split out the email part?" |
+| "You leaked the keys." | "This file looks like it has live keys. Could we remove it and rotate them?" |
+| "Wrong." | "I think this skips the last item in the list. Am I reading it right?" |
+
+- Comment on **the code, not the person**.
 - Be **specific**: say what to change and why.
 - **Ask** when you don't understand. Often the question finds the bug.
 
-### Forks
+Being reviewed is a skill too. Comments are about the code, not about you, and everyone's code gets comments.
 
-To contribute to a project you're not allowed to push to, like a big open-source project, you **fork** it: GitHub makes your own copy of the repository under your account. You push to your fork, then open a pull request from your fork to the original.
+## Forks
+
+### The problem
+
+You find a typo in a big open-source project on GitHub. You can clone it, and fix it on your laptop. But you can't push: only the project's own team is allowed to.
+
+### The answer
+
+You **fork** it. A fork is your own copy of someone else's repository, made on GitHub with a **Fork** button, under your account. You **can** push to your fork. Then you open a pull request **from your fork to the original**, asking them to take your change.
+
+```text
+original project  ──Fork button──▶  your fork on GitHub  ──clone──▶  your laptop
+       ▲                                     ▲                           │
+       └──────── pull request ───────────────┴────────── push ───────────┘
+```
+
+Within a team, people usually push branches to the same repository instead. Forks are mainly for contributing to projects you're not part of.
 
 <ConsultantNote>
 Reviewing pull requests is a consultant's daily work, and so is having your own work reviewed. Clear, kind, specific comments, about the code and not the person, build trust quickly with a client's team.
@@ -271,11 +708,17 @@ Reviewing pull requests is a consultant's daily work, and so is having your own 
 | **Distributed** | Everyone has the full project and history |
 | **Remote** | A shared copy of the repository that everyone pushes to and pulls from |
 | **origin** | The usual name for the main remote |
-| **Clone** | Make your own full copy of a remote repository |
-| **Push** | Send your commits to the remote |
-| **Pull** | Get others' commits from the remote and merge them in |
+| **`git remote add`** | Tells a repository about a remote: a name and an address |
+| **`git remote -v`** | Lists the remotes, with their addresses |
 | **Bare repository** | A repository with history only, no editable files, like the copy on GitHub |
+| **Push** | Send your commits to the remote. Only ever adds. |
+| **`-u`** | On the first push, link your branch to the remote's, so plain push and pull work |
+| **origin/main** | Git's memory of where main was on origin, the last time it looked |
+| **Clone** | Make your own full copy of a remote repository |
+| **Pull** | Fetch others' commits from the remote and merge them in |
+| **Rejected push** | Git refusing a push because the remote has commits you don't have. Pull first. |
 | **Force push** | Overwrite the remote with your copy. Throws away others' work. |
+| **Git hosting service** | A website that stores shared repositories: GitHub, GitLab, Bitbucket, Azure DevOps |
 | **Pull request (PR)** | A request to merge a branch, with review before it joins main |
 | **Code review** | Teammates reading and commenting on changes before they're merged |
 | **Fork** | Your own copy of someone else's repository on GitHub |

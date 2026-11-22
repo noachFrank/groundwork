@@ -3,8 +3,8 @@ id: message-queues
 title: "Message queues: work that waits its turn"
 order: 2
 topic: software-talking
-minutes: 60
-summary: How systems hand slow or risky work to a queue instead of doing it while a user waits. Covers producers and workers, acknowledgements, what happens when a worker crashes, why a message can arrive twice, and where messages that keep failing end up.
+minutes: 90
+summary: How systems hand slow or risky work to a queue instead of doing it while a user waits. Covers producers and workers, acknowledgements, what happens when a worker crashes, why a message can arrive twice, and where messages that keep failing end up. You'll crash a worker on purpose and watch the queue recover, then write a real worker.
 connectivity: offline
 prerequisites:
   - id: webhooks
@@ -13,12 +13,15 @@ prerequisites:
   - id: paging-and-rate-limits
     need: essential
     why: The worker uses a while loop.
+  - id: rest-design
+    need: helpful
+    why: Sending JSON with curl, and idempotent, come from there.
   - id: load-balancers
     need: helpful
     why: Adding workers is horizontal scaling again.
-revision: 1
+revision: 2
 teaches: [sync-vs-async-work, message-queue, producer-consumer, worker, acknowledgement, visibility-timeout, at-least-once, poison-message, dead-letter-queue, queue-products]
-uses: [webhook, respond-fast, dedupe-by-event-id, idempotent, service, horizontal-scaling, retryable-errors, rate-limit, api, json, http-method, status-201-204, requests-intro, requests-get, status-code-attr, response-json-py, keyword-arguments, while-loop, for-loop, list, append, in-operator, dictionary, dict-key-access, function, return-statement, if-statement, architecture-diagram, run-and-check]
+uses: [webhook, respond-fast, webhook-retries, dedupe-by-event-id, idempotent, service, server-program, horizontal-scaling, retryable-errors, rate-limit, api, json, http-method, http-header, status-201-204, curl, curl-output-file, curl-dump-headers, terminal, powershell, practice-folder, ps-variable, requests-intro, requests-get, status-code-attr, response-json-py, keyword-arguments, while-loop, infinite-loop, for-loop, list, append, in-operator, dictionary, dict-key-access, function, return-statement, if-statement, architecture-diagram, run-and-check]
 predict:
   id: p1
   type: mcq
@@ -31,6 +34,52 @@ predict:
   answer: 1
   why: Only what the customer needs before seeing the result has to happen while they wait. Slower work goes on a queue and is done moments later, safely, even if the email service is having a bad minute.
 tasks:
+  - id: queue-by-hand
+    type: terminal
+    title: Be the producer and the workers, and crash one
+    instructions: |
+      Before writing a worker in Python, you'll play every part by hand with curl: the producer adding a job, a worker that takes it and "crashes", a second worker, and the queue bringing the job back. Then you'll feed it a poison message and watch it land in the dead-letter queue.
+
+      You'll use one PowerShell window. Every address and command is explained in the Learn section, under "The practice queue". Groundwork must be running. One step waits 31 seconds on purpose, for the visibility timeout.
+    steps:
+      - text: Go to your practice folder and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir queue-lesson; cd queue-lesson
+      - text: "Pick a fresh queue just for this run, and keep its address in `$q`. `Get-Random` picks a random number, so running the task again never finds old messages. The second `$q` prints the address."
+        command: $q = "http://localhost:4314/queues/crash-" + (Get-Random -Maximum 1000000); $q
+      - text: "**Be the producer.** Write a job into job.json, add it to the queue as a message, then ask the queue how it's doing. You get the message's id, `m1`, and the stats say one message is `waiting`."
+        command: >-
+          Set-Content job.json '{"email": "ada@example.com"}'; curl.exe -s -w "\n" -H "Content-Type: application/json" -d "@job.json" "$q/messages"; curl.exe -s -w "\n" $q
+      - text: "**Be worker A.** Take the next message. You get the job, and `receive_count: 1`: the first time anyone has taken it. Now imagine worker A crashes, right here, before finishing. Don't acknowledge it."
+        command: curl.exe -s -o take-1.txt "$q/messages/next"; Get-Content take-1.txt
+      - text: "**Be worker B**, straight away. Ask for the next message. The answer is `204 No Content`: nothing for you, because m1 is hidden while worker A has it. The stats show it as `in_flight`, not lost and not waiting."
+        command: curl.exe -s -i "$q/messages/next"; curl.exe -s -w "\n" $q
+      - text: "Wait out the visibility timeout. This step pauses for 31 seconds, then worker B asks again. Worker A never acknowledged, so the queue has made m1 visible again, and worker B gets it, with `receive_count: 2`."
+        command: Start-Sleep -Seconds 31; curl.exe -s -o take-2.txt "$q/messages/next"; Get-Content take-2.txt
+      - text: "Worker B finishes the job, then **acknowledges** it. The ack answers `204`. Now the stats say `done: 1`, and nothing is waiting or in flight."
+        command: curl.exe -s -w "%{http_code}\n" -X POST "$q/messages/m1/ack"; curl.exe -s -o stats.txt $q; Get-Content stats.txt
+      - text: "Try to acknowledge m1 a second time. It's gone for good, so the queue says no such message is waiting."
+        command: curl.exe -s -w "\n" -X POST "$q/messages/m1/ack"
+      - text: "Now a **poison message**: a job no worker can ever do, because the email address is broken. Add it to the queue. It gets the id `m2`."
+        command: >-
+          Set-Content bad.json '{"email": "not-an-email"}'; curl.exe -s -w "\n" -H "Content-Type: application/json" -d "@bad.json" "$q/messages"
+      - text: "Play a worker that fails on it three times: take it, then **release** it (\"I couldn't do this\"), three times over, in one line. Watch `receive_count` climb to 3, and the third release answer `moved_to: dead-letter`."
+        command: >-
+          curl.exe -s -w "\n" "$q/messages/next"; curl.exe -s -w "\n" -X POST "$q/messages/m2/release"; curl.exe -s -w "\n" "$q/messages/next"; curl.exe -s -w "\n" -X POST "$q/messages/m2/release"; curl.exe -s -w "\n" "$q/messages/next"; curl.exe -s -w "\n" -X POST "$q/messages/m2/release"
+      - text: "Look in the dead-letter queue: the poison message is there, waiting for a person. The stats show `done: 1` and `dead_letter: 1`. The queue itself is empty again, so good work isn't stuck behind it."
+        command: curl.exe -s -o dead.txt "$q/dead"; Get-Content dead.txt; curl.exe -s -w "\n" $q
+    checks:
+      - path: queue-lesson/take-1.txt
+        contains: '"receive_count":1'
+        hint: Run the "Be worker A" step, in the same window where you set `$q` and added the message.
+      - path: queue-lesson/take-2.txt
+        contains: '"receive_count":2'
+        hint: This step must come after worker A took the message and didn't acknowledge it, and it must wait at least 30 seconds. Run the Start-Sleep step again.
+      - path: queue-lesson/stats.txt
+        contains: '"done":1'
+        hint: Acknowledge m1 with the ack step, in the same window, after worker B has taken it.
+      - path: queue-lesson/dead.txt
+        contains: not-an-email
+        hint: Add the bad.json message, then run the long take-and-release line once. All three tries are in it.
   - id: queue-worker
     type: python
     title: Write a queue worker
@@ -240,6 +289,47 @@ recall:
     type: self
     prompt: Give two benefits of putting slow work on a queue instead of doing it during the user's request.
     modelAnswer: The user gets an answer straight away instead of waiting. Spikes are absorbed, because messages wait their turn instead of overloading the system. Workers can be added to go faster. And a failure in, say, the email service doesn't fail the user's order, because the message is retried later.
+  - id: r5
+    type: mcq
+    prompt: A worker takes a message, then crashes without acknowledging it. The visibility timeout is 30 seconds. What happens?
+    options:
+      - The message stays hidden for 30 seconds, then becomes visible again, and the next worker to ask gets it
+      - The message is deleted, and the job is lost
+      - The queue crashes too
+      - The message goes straight to the dead-letter queue
+    answer: 0
+    why: Taking a message only hides it. With no ack before the timeout, the queue assumes the worker failed and lets someone else try. You saw this in the task, with receive_count going from 1 to 2.
+  - id: r6
+    type: mcq
+    prompt: A shop's checkout saves the order, charges the card, emails a receipt and updates analytics. Which of these must happen before the customer sees "Thank you"?
+    options:
+      - Saving the order and charging the card
+      - All four
+      - Only the email
+      - None of them
+    answer: 0
+    why: The customer needs to know the order exists and is paid for. The email and analytics can happen a moment later, through a queue, without making them wait or making their order fail if the email service is down.
+  - id: r7
+    type: mcq
+    prompt: In a queue setup, what is the producer?
+    options:
+      - Whatever adds messages to the queue, like the web server saying "send a receipt for order 501"
+      - The program that takes messages and does the work
+      - The queue itself
+      - The customer
+    answer: 0
+    why: Producers add messages. Consumers (workers) take them and do the work. They never talk to each other directly.
+  - id: r8
+    type: short
+    prompt: What's the name for a message that fails every single time it's processed, like a job with a broken email address?
+    accept: ['poison']
+    answerText: A poison message
+  - id: r9
+    type: mcq
+    prompt: Your team runs everything on AWS and wants a queue someone else runs for them. Which is the obvious first choice?
+    options: [Amazon SQS, RabbitMQ on your own server, A list in the web server's memory, Kafka]
+    answer: 0
+    why: SQS is AWS's managed queue. RabbitMQ is excellent but you (or a host) run it. A list in memory is lost on every restart.
 cards:
   - id: queue
     front: What does a message queue do?
@@ -253,6 +343,21 @@ cards:
   - id: dlq
     front: What's a poison message, and what stops it causing trouble?
     back: A message that fails every time, like bad data. After a few tries, the queue moves it to a dead-letter queue so it stops blocking others, and someone can investigate.
+  - id: now-later
+    front: Synchronous vs. asynchronous work?
+    back: "Synchronous: done during the request, while the user waits. Asynchronous: handed off (usually to a queue) and done a moment later. Only what the user needs before seeing the result should be synchronous."
+  - id: worker
+    front: What is a worker?
+    back: A separate program that runs in a loop, taking a message from a queue, doing the job, acknowledging it, and asking for the next. Start more copies to go faster.
+  - id: producer-consumer
+    front: Producer and consumer?
+    back: "Producer: adds messages to a queue (the web server). Consumer: takes them off and does the work (a worker). They never call each other, and can run at different speeds."
+  - id: visibility
+    front: What happens if the visibility timeout is too short?
+    back: A slow but healthy worker is still busy when the message reappears, so a second worker does the same job too. Set it longer than the job normally takes.
+  - id: products
+    front: Name four queue products.
+    back: Amazon SQS, Azure Service Bus, RabbitMQ, and Redis-based queues like BullMQ (Node) and Celery (Python).
 testOut:
   - id: t1
     type: mcq
@@ -277,6 +382,8 @@ docs:
     url: https://www.rabbitmq.com/docs/confirms
   - title: "Amazon SQS: Visibility timeout"
     url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html
+  - title: "Amazon SQS: Dead-letter queues"
+    url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html
 videos: []
 ---
 
@@ -285,94 +392,380 @@ videos: []
 The webhooks lesson said "save the event, answer fast, and do the slow work afterwards". This lesson is about **afterwards**:
 
 - **Doing work now or later**: what has to happen while a user waits, and what doesn't.
-- **Message queues**, **producers** and **workers**.
+- **Message queues**, **producers** and **consumers**, and the **workers** that do the jobs.
 - **Acknowledgements** and the **visibility timeout**: what happens when a worker crashes.
 - **At-least-once delivery**: why a message can be processed twice.
 - **Poison messages** and the **dead-letter queue**.
+- The **queue products** real teams use.
+
+In the first task you'll play every part by hand, crash a worker on purpose, and watch the queue bring its job back. In the second you'll write a real worker in Python.
 
 ## Now, or a moment later?
 
-When a customer places an order, a shop might need to save it, charge the card, email a receipt, generate a PDF invoice, update stock and notify the warehouse. If all of that happens **during** the request, **synchronously**, the customer stares at a spinner, and if any one step fails (the email service is down), the whole order fails.
+### The problem
 
-But the customer only needs two of those things before seeing "Thank you": the order saved, and the card charged. Everything else can happen a moment later, **asynchronously**, in the background. The trick is handing that work off **safely**, so none of it is lost.
+When a customer places an order, a shop might need to do all of this:
+
+| Step | Takes about |
+| --- | --- |
+| Save the order | 0.05 seconds |
+| Charge the card | 1 second |
+| Email a receipt | 2 seconds |
+| Make a PDF invoice | 4 seconds |
+| Update stock and notify the warehouse | 1 second |
+| Record the sale in analytics | 0.5 seconds |
+
+If all of it happens **during** the request, the customer stares at a spinner for over 8 seconds. Work done during the request, while the user waits, is called **synchronous**.
+
+That's slow, but the bigger problem is failure. Each step talks to another service, and any of them can have a bad minute. If the email service is down, the email step fails, and the whole request fails with it. The customer sees an error and the order isn't placed, because a **receipt** couldn't be sent. That's the wrong way round.
+
+### What actually has to happen now
+
+Ask, for each step: **does the customer need this done before they see "Thank you"?**
+
+- **Save the order:** yes. It has to exist.
+- **Charge the card:** yes. "Thank you" means "you've paid".
+- **Everything else:** no. If the receipt arrives 20 seconds later, nobody notices or minds.
+
+So do the first two during the request, answer "Thank you" after about a second, and do the rest a moment later, in the background. Work done later, separately from the request, is called **asynchronous**.
+
+### The catch: "later" needs somewhere safe
+
+"Do it later" raises a question: where is the list of things still to do? The obvious answer, a list in the web server's memory, is a bad one:
+
+- The web server restarts (an update, a crash), and the list is gone, along with every receipt still on it.
+- Shops run several copies of the web server, as in *Load balancers*. Each would have its own private list.
+
+The jobs need to go somewhere **outside** the web server, that keeps them safe until something does them. That's what a message queue is for.
+
+<details>
+<summary>Quick check: a password-reset page must email the user a link. Should the email be sent synchronously or asynchronously?</summary>
+
+Asynchronously is the usual answer: show "Check your email" at once, and let a worker send it a moment later. The user doesn't need the email to have been sent before seeing the page, and a slow email service shouldn't make the page hang or fail.
+</details>
 
 ## Message queues
 
-A **message queue** is a service that holds **messages**, each one a small piece of JSON describing a job, until something is ready to deal with them. Step through it:
+A **message queue** is a service, its own program and often on its own server, that holds **messages** until something is ready to deal with them. A **message** is a small piece of data, usually JSON, describing one job:
+
+```json
+{"email": "ada@example.com"}
+```
+
+The queue gives each message an id when it arrives, like `m1`, and keeps it safe, even if every other program restarts, until a worker says it's done. Messages wait in the order they arrived, first in, first out, like people in a queue at a shop. Step through it:
 
 <Viz name="message-queue" />
 
-- A **producer** puts messages on the queue: the web server, saying "send a receipt for order 501".
-- A **worker** (also called a **consumer**) is a separate program that takes messages off and does the work.
+In the task, this is what the queue answered when a message was added, and then when asked how it's doing:
 
-The two sides never talk directly, and they don't run at the same speed. That brings big benefits:
+```json
+{"id":"m1"}
+{"waiting":1,"in_flight":0,"done":0,"dead_letter":0}
+```
 
-- **Fast answers**: the web server's part takes milliseconds.
-- **Absorbing spikes**: a thousand orders in a minute just make the queue longer for a while, instead of overloading the email service.
-- **Scaling**: emails piling up? Start more workers on the same queue. Each message goes to just one of them. That's horizontal scaling again.
-- **Resilience**: if the email service is down, messages wait, and are retried, instead of failing customers' orders.
+One message waiting. The other three numbers will make sense by the end of the lesson.
 
 <details>
-<summary>Quick check: in a queue setup, which part does the slow work, the producer or the worker?</summary>
+<summary>Quick check: the web server puts a message on the queue, then the web server crashes. Is the job lost?</summary>
 
-The worker. The producer just adds a message describing the job, and carries on.
+No. The message is in the queue, which is a separate service. It doesn't matter that the program that added it has gone. A worker will still take it.
+</details>
+
+## Producers and consumers
+
+Every queue has two sides:
+
+- A **producer** puts messages **on** the queue. In the shop, that's the web server, saying "send a receipt for order 501".
+- A **consumer** takes messages **off** and does the work. In the shop, that's the program that sends emails.
+
+The important part is what they **don't** do: they never talk to each other. The producer doesn't know which consumer will do the job, or when, or even whether one is running right now. It just adds the message and carries on. That separation brings big benefits:
+
+- **Fast answers:** adding a message takes milliseconds, so the web server answers quickly.
+- **Different speeds:** say a sale brings 1,000 orders in one minute, and the email service can send 100 receipts a minute. With direct calls, 900 customers get errors. With a queue, the queue just gets longer for ten minutes, then shrinks back. Nobody gets an error, and receipts arrive a few minutes late.
+- **Resilience:** if the email service is down for an hour, messages wait, and are sent when it's back.
+
+<details>
+<summary>Quick check: the email-sending program is switched off for an update. What happens to customers placing orders?</summary>
+
+Nothing they'd notice. The web server (the producer) keeps adding messages, and they wait in the queue. When the email program (the consumer) comes back, it works through them.
+</details>
+
+## Workers
+
+A **worker** is a consumer in practice: a separate program, started on its own, whose whole life is a loop:
+
+1. Ask the queue for the next message.
+2. If there isn't one, wait a little, then go back to 1.
+3. Do the job the message describes: send the email.
+4. Tell the queue it's done (the **acknowledgement**, next section).
+5. Go back to 1.
+
+It runs all the time, like a server, in its own window or on its own machine, and nobody watches it. In Python, against the practice queue, the heart of that loop is the `while` loop you met in *Big answers and speed limits*:
+
+```python
+response = requests.get(messages + "/next")
+while response.status_code == 200:
+    message = response.json()
+    # ... do the job, then acknowledge it ...
+    response = requests.get(messages + "/next")
+```
+
+- `requests.get(messages + "/next")` asks for the next message. The practice queue answers `200` with a message, or `204 No Content` when nothing is waiting.
+- `while response.status_code == 200:` keeps going as long as there are messages. A real worker never stops: on a 204 it waits a moment and asks again. The task's worker stops at 204, so your code finishes and can be checked.
+- `message = response.json()` reads the message: its id, its body, and how many times it's been received.
+- The last line asks for the next one, ready for the loop's next turn.
+
+### More workers, more speed
+
+Emails piling up? Start a **second copy** of the worker, and a third. They all take from the same queue. Each message goes to **just one** of them, because taking a message hides it from the others (you'll see how next). So three workers send three times as many emails, and the web server doesn't change at all. That's horizontal scaling again, from *Load balancers*, applied to background work.
+
+<details>
+<summary>Quick check: three workers share one queue, and 30 messages are waiting. Roughly how many emails get sent?</summary>
+
+30. Each message goes to one worker, so each email is sent once, and the work is shared out, about 10 each. Adding workers splits the work. It doesn't copy it.
 </details>
 
 ## Acknowledgements: done means done
 
-Here's the subtle part. A worker takes a message and starts sending the email. Then the worker crashes. What happens to the message?
+### The problem
 
-A good queue doesn't **delete** a message when a worker takes it. It **hides** it from other workers for a while, the **visibility timeout** (30 seconds in the practice API). Then:
+A worker takes a message and starts sending the email. Halfway through, the worker crashes: a bug, the machine restarts, the power goes. What happens to the message?
 
-- When the worker finishes, it sends an **acknowledgement** ("ack"): "done, delete it". Only now is it gone.
-- If no ack arrives before the timeout, because the worker crashed or is stuck, the message becomes **visible again**, and another worker takes it.
-- A worker can also give a message back on purpose, with a negative acknowledgement ("nack", or "release" in the practice API), when it knows it can't handle it right now.
+If the queue **deleted** each message the moment a worker took it, the job would be lost forever, and nobody would ever know. A customer would simply never get their receipt.
 
-So the rule for workers is: **acknowledge last**, only after the work is completely done. Acknowledge first and crash, and the job is silently lost.
+### The fix
+
+So a good queue doesn't delete a message when a worker takes it. It waits to be told. When the worker has **completely** finished the job, it sends an **acknowledgement**, "ack" for short: "done, delete it". Only then is the message gone.
+
+In the practice queue, that's a POST to the message's own `/ack` address. In the task, it answered `204` (done, nothing more to say), and the stats changed to:
+
+```json
+{"waiting":0,"in_flight":0,"done":1,"dead_letter":0}
+```
+
+Acknowledge it again, and there's nothing left to acknowledge:
+
+```json
+{"error":"No message with that id is waiting. Was it already acknowledged?"}
+```
+
+A worker can also hand a message back **on purpose**, when it knows it can't do the job right now: a **negative acknowledgement**, "nack", called **release** in the practice queue. The message goes straight back into the queue for another try.
+
+### The rule: acknowledge last
+
+The order inside a worker matters:
+
+| Order | If the worker crashes in the middle | Result |
+| --- | --- | --- |
+| **Do the job, then ack** | No ack was sent, so the queue gives the job to another worker | The job happens (maybe twice, see below) |
+| Ack, then do the job | The message is already deleted | The job **never happens**, silently |
+
+So: **acknowledge last**, only after the work is completely done.
+
+<details>
+<summary>Quick check: a worker acknowledges each message as soon as it takes it, "so nobody else gets it". What goes wrong?</summary>
+
+If the worker then crashes before finishing, the message is already deleted, so the job is lost and nobody finds out. Taking the message already stops others getting it (it's hidden). The ack should come only when the work is done.
+</details>
+
+## The visibility timeout
+
+### The problem
+
+If a taken message isn't deleted, what stops the next worker taking it too? And if the worker that took it has crashed, it will never send an ack. How long should the queue wait before giving up on it?
+
+### The answer
+
+When a worker takes a message, the queue **hides** it from everyone else for a fixed time, the **visibility timeout**. It's 30 seconds in the practice queue. During that time the message is **in flight**: taken, not finished, not deleted. Then one of two things happens:
+
+- The worker **acknowledges** in time: the message is deleted.
+- **No ack** arrives before the timeout, because the worker crashed or got stuck: the message becomes **visible** again, and the next worker to ask gets it.
+
+Here's exactly that, from the task, where worker A took a message and "crashed":
+
+| Time | Who | Asks for | Queue answers |
+| --- | --- | --- | --- |
+| 0 s | Worker A | the next message | `{"id":"m1","body":{"email":"ada@example.com"},"receive_count":1}` |
+| 1 s | Worker B | the next message | `204 No Content`: nothing visible |
+| 1 s | Anyone | the stats | `{"waiting":0,"in_flight":1,"done":0,"dead_letter":0}` |
+| 32 s | Worker B | the next message | `{"id":"m1","body":{"email":"ada@example.com"},"receive_count":2}` |
+
+`receive_count` is how many times the message has been handed out. The 2 tells worker B that someone tried this before.
+
+### Choosing the timeout
+
+The timeout should be **longer than the job normally takes**:
+
+- **Too short:** a slow but perfectly healthy worker is still working when the message reappears, so a second worker starts the same job. Now two receipts go out.
+- **Too long:** when a worker really does crash, the job sits hidden, doing nothing, for the whole timeout before anyone retries it.
+
+Real queues let you set it per queue. Amazon SQS's default, for example, is also 30 seconds.
+
+<details>
+<summary>Quick check: making each PDF invoice takes about 2 minutes, and the visibility timeout is 30 seconds. What will you see?</summary>
+
+Duplicates. Every message reappears after 30 seconds while its first worker is still busy, so other workers start the same invoice, again and again. The timeout should be comfortably longer than 2 minutes.
+</details>
 
 ## At least once, not exactly once
 
-Follow that through and you'll spot a catch. A worker sends the email, and then crashes **before** acknowledging. The message reappears, and another worker sends the email **again**.
+Follow acknowledgements through one more step, and there's a catch:
 
-Most queues promise **at-least-once delivery**: every message will be processed, but occasionally **more than once**. Exactly-once is very hard to guarantee across networks, so the job falls to the worker: make the work safe to repeat (**idempotent**, from *Designing REST APIs*), or record which jobs are done and skip repeats, the same trick as skipping duplicate webhooks.
+1. Worker A takes message m1: "send a receipt to ada@example.com".
+2. Worker A sends the email. Ada receives it.
+3. Worker A crashes **just before** sending the ack.
+4. 30 seconds pass. No ack, so m1 becomes visible again.
+5. Worker B takes m1, and sends the email again. Ada gets **two** receipts.
 
-## Poison messages and the dead-letter queue
+The queue did nothing wrong. From where it sits, it can't tell "crashed before doing the job" from "crashed after doing the job but before saying so". Either way, all it knows is that no ack came. So it does the safe thing and lets someone else try.
 
-Some messages fail **every** time: an email address with a typo, a corrupt photo, a bug that crashes on one particular order. Retried forever, a **poison message** wastes workers, fills the logs, and can block the messages behind it.
+That's why most queues promise **at-least-once delivery**: every message will be processed, but occasionally **more than once**. Exactly-once is very hard to guarantee across a network, because the ack itself is a message that can be lost. So the job of coping falls to the worker, and there are two ways, both of which you've met:
 
-So queues count how many times each message has been received. After a limit (3 in the practice API), they move it to a separate **dead-letter queue**: a holding area for messages that couldn't be processed. Nothing is lost, the rest of the work carries on, and a person, or an alert, can look at what went wrong. Stage 4 comes back to dead-letter queues when designing for failure.
+- **Make the job safe to repeat** (idempotent, from *Designing REST APIs*). "Set order 501's status to shipped" can run twice harmlessly. "Add 10 loyalty points" can't, but "give order 501 its 10 points, unless it already has them" can.
+- **Remember what's done**, and skip repeats: keep the ids of finished jobs, exactly like skipping duplicate webhook events by their id.
+
+<details>
+<summary>Quick check: a worker's job is "charge the customer's card £35". Why is at-least-once delivery dangerous here, and what would you do about it?</summary>
+
+A repeat would charge the customer twice. The job must be made safe to repeat: for example, record that order 501 has been charged, and check before charging. Payment APIs often help by accepting an id for each charge, and refusing to make the same charge twice.
+</details>
+
+## Poison messages
+
+Some messages fail **every** time, whoever takes them and however often:
+
+- an email address with a typo, like `not-an-email`,
+- a corrupt photo that crashes the resizing code,
+- data that hits a bug, like an order with no items.
+
+That's a **poison message**. Retrying won't help, because the problem is in the message itself.
+
+Without a limit, a poison message is retried forever. Each time, a worker takes it, fails, and releases it (or crashes, and the timeout brings it back). It wastes workers, fills the logs with the same error, and in some queues blocks the messages behind it. One bad order can slow down every customer's receipt.
+
+The clue is `receive_count`. A healthy message is usually received once, occasionally twice. One that's been received 3, 5, 10 times is almost certainly poison.
+
+<details>
+<summary>Quick check: the email service is down for 10 minutes, so every email job fails. Are those poison messages?</summary>
+
+No. They fail because of a temporary problem outside the messages, and they'll succeed once the email service is back. A poison message fails because of something **in** it, so it would fail forever. That's why queues allow a few tries before giving up on a message.
+</details>
+
+## The dead-letter queue
+
+So queues set a limit: after a message has been received a certain number of times (3 in the practice queue), it's moved out of the way, into a separate **dead-letter queue**. ("Dead letter" is an old post office term for mail that can't be delivered.)
+
+From the task, a worker failing three times on the poison message:
+
+```text
+{"id":"m2","body":{"email":"not-an-email"},"receive_count":1}
+{"moved_to":"queue","receive_count":1}
+{"id":"m2","body":{"email":"not-an-email"},"receive_count":2}
+{"moved_to":"queue","receive_count":2}
+{"id":"m2","body":{"email":"not-an-email"},"receive_count":3}
+{"moved_to":"dead-letter","reason":"Received 3 times without success."}
+```
+
+Each pair of lines is one try: take it, then release it. The third release moved it to the dead-letter queue. Then:
+
+```json
+[{"id":"m2","body":{"email":"not-an-email"},"receive_count":3}]
+{"waiting":0,"in_flight":0,"done":1,"dead_letter":1}
+```
+
+The first line is the dead-letter queue's contents. The second is the main queue's stats: empty again, so other work flows normally.
+
+What a dead-letter queue gives you:
+
+- **Nothing is lost.** The message is still there, with its body, for a person to look at.
+- **The rest of the work carries on.**
+- **Someone finds out.** Teams set an alert on it: "the dead-letter queue isn't empty". An empty dead-letter queue is a healthy system.
+
+Once the cause is fixed (the bug fixed, the address corrected), the messages can be sent back to the main queue to try again. Many products have a button for this, often called **redrive**. Stage 4 comes back to dead-letter queues when designing for failure.
+
+<details>
+<summary>Quick check: nobody ever looks at the dead-letter queue. What's the problem?</summary>
+
+Those jobs are still undone: customers without receipts, photos without thumbnails. The dead-letter queue only helps if someone is told when something lands there, and deals with it.
+</details>
 
 ## The practice queue
 
-In the task you'll be both producer and worker, using the practice API's queue:
+Here's every address the practice queue understands. Each queue has a name you choose, in its address, like `my-emails`. Queues are created the first time you use them.
 
-```python
-address = BASE + "/queues/my-emails/messages/"
+| Request | What it does | Answers |
+| --- | --- | --- |
+| `POST /queues/<name>/messages` with a JSON body | Add a message (be a producer) | `201` and `{"id": "m1"}` |
+| `GET /queues/<name>/messages/next` | Take the next visible message, and hide it for 30 seconds | `200` and the message, or `204` if nothing is visible |
+| `POST /queues/<name>/messages/<id>/ack` | Done: delete it for good | `204` |
+| `POST /queues/<name>/messages/<id>/release` | Failed: put it back now. On the 3rd release, move it to the dead-letter queue | Where it went |
+| `GET /queues/<name>` | The stats: waiting, in flight, done, dead-lettered | The four numbers |
+| `GET /queues/<name>/dead` | What's in the dead-letter queue | A list of messages |
 
-requests.post(address[:-1], json={"email": "ada@example.com"})   # add one (POST …/messages)
+### With curl, in the first task
 
-response = requests.get(address + "next")    # take the next one, or 204 if empty
-message = response.json()                    # {"id": "m1", "body": {...}, "receive_count": 1}
-requests.post(address + message["id"] + "/ack")       # done
-requests.post(address + message["id"] + "/release")  # failed, put it back
+You'll use a few curl parts you've met, and two that may be new:
+
+```powershell
+curl.exe -s -w "\n" -H "Content-Type: application/json" -d "@job.json" "$q/messages"
 ```
 
-(`address[:-1]` is the address without its last character, the slash, using the slicing from the debugging lesson.)
+| Part | What it means |
+| --- | --- |
+| `-s` | Silent: no progress meter |
+| `-w "\n"` | After the answer, write a new line. The queue's answers don't end with one, so without this, the next answer would start on the same line |
+| `-H "Content-Type: application/json"` | Adds a header saying the body is JSON |
+| `-d "@job.json"` | Sends the contents of job.json as the body. `-d` also makes it a POST |
+| `"$q/messages"` | The address: your queue's address, kept in the PowerShell variable `$q`, with `/messages` on the end |
 
-Your worker loops with `while` until `next` answers **204**, meaning nothing is waiting. Bad messages are released, come straight back, and after three tries the queue moves them to the dead-letter queue, so your loop ends by itself.
+Other steps use `-X POST`, which makes a POST with no body (for ack and release), `-i`, which shows the status line and headers, so you can see the `204`, and `-w "%{http_code}\n"`, which prints just the status code.
+
+### With Python, in the second task
+
+```python
+messages = BASE + "/queues/my-emails/messages"
+
+requests.post(messages, json={"email": "ada@example.com"})   # add one
+
+response = requests.get(messages + "/next")    # take the next one, or 204 if empty
+message = response.json()                      # {"id": "m1", "body": {...}, "receive_count": 1}
+requests.post(messages + "/" + message["id"] + "/ack")       # done
+requests.post(messages + "/" + message["id"] + "/release")   # failed, put it back
+```
+
+- `json=` sends a Python dictionary as a JSON body, with the right header, like curl's `-H` and `-d` together.
+- `message["id"]` is the message's id, like `"m1"`, so `messages + "/" + message["id"] + "/ack"` builds the address `…/messages/m1/ack`.
+- `message["body"]` is the job itself, the dictionary that was sent: `message["body"]["email"]` is the address to send to.
+
+Your worker loops with `while` until `next` answers **204**. Bad messages are released, come straight back, and after three tries the queue moves them to the dead-letter queue, so your loop ends by itself instead of looping forever.
 
 ## Real queue products
 
-You'd rarely write a queue yourself. Common choices:
+You'd rarely write a queue yourself. Teams use a product, usually **managed**: run by a cloud provider, who keeps it working, backed up and spread over several machines, while you just use it and pay for what you use. Common choices:
 
-| Product | Notes |
-| --- | --- |
-| **Amazon SQS** | Fully managed by AWS, simple, pay per message |
-| **Azure Service Bus** | Microsoft's managed queues, popular with .NET teams |
-| **RabbitMQ** | Open source, very flexible, you run it yourself (or pay a host) |
-| **Redis-based queues** | Lightweight, popular with Node and Python apps, like BullMQ and Celery |
+| Product | Who runs it | Notes |
+| --- | --- | --- |
+| **Amazon SQS** | AWS (managed) | Simple, very reliable, pay per message. The obvious choice on AWS |
+| **Azure Service Bus** | Microsoft (managed) | Microsoft's queues, popular with .NET teams |
+| **RabbitMQ** | You, or a hosting company | Open source and very flexible. Long a favourite |
+| **Redis-based queues** | You, or a hosting company | Lightweight, built on the Redis database. BullMQ for Node and Celery for Python are popular |
 
-They all share the ideas in this lesson: producers, workers, acknowledgements, visibility or redelivery, and dead-letter queues.
+They use different words for the same ideas from this lesson:
+
+| This lesson | Amazon SQS | Azure Service Bus | RabbitMQ |
+| --- | --- | --- | --- |
+| Take a message | Receive | Receive (peek-lock) | Consume |
+| Acknowledge | Delete the message | Complete | Ack |
+| Release | Change visibility to 0 | Abandon | Nack |
+| Visibility timeout | Visibility timeout | Lock duration | (none: redelivered if the worker disconnects) |
+| Tries before dead-lettering | maxReceiveCount | MaxDeliveryCount | Set by a policy |
+
+How to choose, in practice: on AWS or Azure, start with their managed queue. If the app already runs Redis, a Redis-based queue is often simplest. RabbitMQ suits teams who want lots of control and will run it themselves.
+
+<details>
+<summary>Quick check: a client says "we can't use queues, they're too complicated to run". What might you suggest?</summary>
+
+A managed queue, like Amazon SQS or Azure Service Bus. The cloud provider runs it, so there's no server to look after: you create a queue, and your code sends and receives messages.
+</details>
 
 <ConsultantNote>
 "The checkout is slow" and "sometimes orders fail when the email service is down" are classic symptoms of doing everything synchronously. Moving the non-essential work onto a queue fixes both, and it's often a modest change. When you review one, ask: what happens if a worker crashes halfway? Is the work safe to repeat? Where do failed messages go, and does anyone get told?
@@ -382,13 +775,19 @@ They all share the ideas in this lesson: producers, workers, acknowledgements, v
 
 | Word | Meaning |
 | --- | --- |
-| **Synchronous vs. asynchronous work** | Done while the user waits / done a moment later, in the background |
-| **Message queue** | A service that holds messages until a worker takes them |
-| **Producer / consumer** | What adds messages / what takes and processes them |
-| **Worker** | A separate program that processes messages |
+| **Synchronous work** | Done during the request, while the user waits |
+| **Asynchronous work** | Handed off and done a moment later, in the background |
+| **Message queue** | A service that holds messages safely until a worker takes them |
+| **Message** | A small piece of data, usually JSON, describing one job |
+| **Producer** | What adds messages to a queue, like the web server |
+| **Consumer** | What takes messages off and does the work |
+| **Worker** | A separate program, in a loop, that takes messages and does the jobs |
 | **Acknowledgement (ack)** | "Done, delete it", sent only after the work is finished |
+| **Release (nack)** | "I couldn't do it", handing the message back for another try |
 | **Visibility timeout** | How long a taken message stays hidden before it reappears |
+| **In flight** | Taken by a worker, but not yet acknowledged |
 | **At-least-once delivery** | Every message is processed, but sometimes more than once |
-| **Poison message** | A message that fails every time |
+| **Poison message** | A message that fails every time, because of something in it |
 | **Dead-letter queue** | Where messages go after failing too many times |
-| **Queue products** | SQS, Azure Service Bus, RabbitMQ, Redis-based queues |
+| **Managed service** | One a cloud provider runs for you |
+| **Queue products** | Amazon SQS, Azure Service Bus, RabbitMQ, Redis-based queues |

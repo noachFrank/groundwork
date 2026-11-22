@@ -3,7 +3,7 @@ id: small-scripts
 title: "Writing a small, useful script"
 order: 9
 topic: reading-code
-minutes: 65
+minutes: 85
 summary: Put it all together into the kind of script that saves real people real time. Read a spreadsheet export, add it up, and write a report.
 connectivity: offline
 prerequisites:
@@ -16,9 +16,9 @@ prerequisites:
   - id: python-functions
     need: helpful
     why: Two-decimal formatting with :.2f, which the report needs.
-revision: 2
+revision: 3
 teaches: [automation-candidates, read-work-write, csv-format, csv-dictreader, group-by-dict, in-operator, sorted-fn, file-write, with-open, newline-char, write-vs-append, run-on-a-copy]
-uses: [script, dictionary, dict-key-access, dict-change, for-loop, running-total, if-statement, type-conversion, format-decimals, function, return-statement, import-module, triple-quoted-string, json-loads, f-string, str-type, print-fn, file, backend]
+uses: [script, try-except, specific-except, dictionary, dict-key-access, dict-change, keyerror, list, len-fn, list-index, for-loop, running-total, counting-pattern, if-statement, type-conversion, format-decimals, function, return-statement, import-module, triple-quoted-string, json-loads, f-string, str-type, int-float, print-fn, file, current-directory, verb-noun, backend, traceback, read-bottom-up, valueerror, print-debugging]
 predict:
   id: p1
   type: mcq
@@ -35,13 +35,15 @@ tasks:
     type: python
     title: Summarize expenses from a CSV
     instructions: |
-      You'll use: grouping with a dictionary, `not in`, `sorted`, and writing a file with `with open`, all from this lesson, plus `float()` and `:.2f`.
+      You'll use: CSV rows as dictionaries, grouping with a dictionary, `not in`, `sorted`, and writing a file with `with open`, `f.write` and `\n`, all from this lesson, plus `float()` (from *Python: values, variables and printing*) and `:.2f` (from *Python: functions in depth*).
 
-      **CSV** (comma-separated values) is how spreadsheets export data. `read_rows` is already written for you: it turns the CSV text into a list of dictionaries, one per row.
+      The script has the three steps from this lesson: **read**, **work it out**, **write**.
 
-      Values from a CSV are always **text**, so convert amounts with `float()`.
+      - **Read** is done for you. `read_rows` turns the CSV text into a list of dictionaries, one per row, like `{"date": "2026-03-01", "category": "Travel", "description": "Train to client", "amount": "42.50"}`. Every value is **text**, so convert amounts with `float()`.
+      - **Work it out**: write `totals_by_category(rows)`. It returns a dictionary of totals, like `{"Travel": 94.5, "Software": 24.99, "Food": 31.2}`. Follow the grouping pattern from the Learn section.
+      - **Write**: write `write_report(totals, filename)`. It saves a file with one line per category, sorted alphabetically, with two decimal places, like `Travel: 94.50`.
 
-      Write `totals_by_category`, which returns a dictionary such as `{"Travel": 94.5, ...}`. Then write `write_report`, which saves a file with one line per category, like `Travel: 94.50`, with categories sorted alphabetically.
+      Run it after each function. The `print` lines at the bottom show what you've got so far. If something's wrong, use print debugging from the last lesson.
     starter: |
       import csv
       import io
@@ -56,20 +58,26 @@ tasks:
       """
 
 
+      # Step 1, read: done for you.
       def read_rows(text):
           return list(csv.DictReader(io.StringIO(text)))
 
 
+      # Step 2, work it out.
       def totals_by_category(rows):
           # Return a dictionary of category -> total amount (a float).
           # Hint: start with totals = {}. For each row, if the category isn't
           # in totals yet, set it to 0, then add float(row["amount"]).
+          # Don't forget to return totals at the end.
           pass
 
 
+      # Step 3, write.
       def write_report(totals, filename):
           # Write one line per category, sorted by name, like "Travel: 94.50"
-          # Hint: with open(filename, "w") as f:  then  f.write(... + "\n")
+          # Hint: with open(filename, "w") as f:
+          #           for category in sorted(totals):
+          #               f.write(...)   an f-string with :.2f, ending in \n
           pass
 
 
@@ -77,20 +85,28 @@ tasks:
       totals = totals_by_category(rows)
       print(totals)
       write_report(totals, "report.txt")
-      print(open("report.txt").read())
+      try:
+          print(open("report.txt").read())
+      except FileNotFoundError:
+          print("No report.txt yet: write_report hasn't created it.")
     tests:
       - name: totals_by_category
         code: |
           t = totals_by_category(read_rows(EXPORT))
-          assert t is not None, "totals_by_category returned nothing. Add a return."
+          assert t is not None, "totals_by_category returned None. Add `return totals` at the end of the function, outside the loop."
           assert set(t) == {"Travel", "Software", "Food"}, f"Expected the categories Travel, Software and Food, got {sorted(t)}."
-          assert round(t["Travel"], 2) == 94.5, f"Travel should be 42.50 + 18.00 + 34.00 = 94.50, got {t['Travel']}. Did you convert with float()?"
-          assert round(t["Software"], 2) == 24.99
+          assert round(t["Travel"], 2) == 94.5, f"Travel should be 42.50 + 18.00 + 34.00 = 94.50, got {t['Travel']!r}. If you got only one of those numbers, you're replacing the total instead of adding to it. Did you convert with float()?"
+          assert round(t["Software"], 2) == 24.99, f"Software should be 15.00 + 9.99 = 24.99, got {t['Software']!r}."
+          assert round(t["Food"], 2) == 31.2, f"Food should be 31.20, got {t['Food']!r}."
       - name: the report file
         code: |
+          import os
+          if os.path.exists("check.txt"):
+              os.remove("check.txt")
           write_report({"Travel": 94.5, "Food": 31.2, "Software": 24.99}, "check.txt")
+          assert os.path.exists("check.txt"), "write_report didn't create a file. Inside it, open the file with: with open(filename, \"w\") as f:"
           lines = open("check.txt").read().strip().splitlines()
-          assert lines == ["Food: 31.20", "Software: 24.99", "Travel: 94.50"], f"Expected sorted lines like 'Food: 31.20', got {lines}. Use sorted() and :.2f."
+          assert lines == ["Food: 31.20", "Software: 24.99", "Travel: 94.50"], f"Expected three lines, sorted, with two decimals: ['Food: 31.20', 'Software: 24.99', 'Travel: 94.50']. Your file has {lines}. Check sorted(), :.2f, and a \\n at the end of each line."
     solution: |
       import csv
       import io
@@ -162,7 +178,7 @@ recall:
       - CSV files can't hold numbers
       - It rounds the number
     answer: 0
-    why: Everything from a file starts as text. "42.50" + "18.00" would join the text, not add the numbers.
+    why: Everything from a file starts as text. "42.50" + "18.00" would join the text, giving "42.5018.00", not add the numbers.
   - id: r2
     type: short
     prompt: What does CSV stand for?
@@ -177,21 +193,81 @@ recall:
       - It makes the file read-only
       - It deletes the file afterwards
     answer: 1
-    why: The `with` block handles closing for you. "w" means write, replacing whatever was there.
+    why: The `with` block handles closing for you, and closing is what makes sure everything you wrote is really saved. "w" means write, replacing whatever was there.
   - id: r4
     type: self
     prompt: Name a boring, repetitive computer task, yours or someone you know's, that a small script could do.
     modelAnswer: Anything repeated, rule-based and computer-based, like renaming hundreds of files, combining monthly spreadsheets, checking a list of websites are up, or turning an export into a report. If a person follows the same steps every time, a script probably can too.
+  - id: r5
+    type: mcq
+    prompt: 'With `totals = {"Travel": 42.5}`, what does `"Food" not in totals` give?'
+    options: ['True', 'False', 'KeyError', '0']
+    answer: 0
+    why: There's no "Food" key, so "not in" is True. `in` and `not in` only check; they never crash, which is why they're used before reading a key that might be missing.
+  - id: r6
+    type: mcq
+    prompt: 'You write `f.write("Food: 31.20")` and then `f.write("Travel: 94.50")`. What does the file contain?'
+    options:
+      - Two lines
+      - 'One line: Food: 31.20Travel: 94.50'
+      - "Only Travel: 94.50"
+      - An error
+    answer: 1
+    why: f.write adds exactly the text you give it, and nothing else. For separate lines, end each one with \n.
+  - id: r7
+    type: mcq
+    prompt: 'A script runs `with open("log.txt", "a") as f: f.write("Done\n")` three times. What''s in log.txt?'
+    options: ['Done, once', 'Done, three times, on three lines', 'Nothing', 'An error, because the file exists']
+    answer: 1
+    why: '"a" adds to the end each time. With "w", the file would be replaced each run, so it would say Done just once.'
+  - id: r8
+    type: mcq
+    prompt: 'What does `sorted({"Travel": 94.5, "Food": 31.2})` give?'
+    options: ['[31.2, 94.5]', '["Food", "Travel"]', 'A sorted dictionary', '{"Food": 31.2, "Travel": 94.5}']
+    answer: 1
+    why: Given a dictionary, sorted gives a list of its keys in order. You then use each key to look up its value.
+  - id: r9
+    type: self
+    prompt: A script reads expenses.csv and writes its results back into expenses.csv with "w". What could go wrong, and how do you protect against it?
+    modelAnswer: Opening with "w" empties the file straight away. If the script then crashes, or has a bug, the original data is gone or wrong. Run it on a copy first, write results to a different file, keep a backup of the original, and check a few rows of the output by hand.
+  - id: r10
+    type: mcq
+    prompt: What are the three steps almost every small script follows?
+    options:
+      - Install, run, delete
+      - Read the data, work something out, write the result
+      - Open, close, open again
+      - Print, debug, print
+    answer: 1
+    why: Read, work it out, write. Keeping each step in its own function makes each one easy to test and fix.
 cards:
   - id: csv
     front: How do you read a CSV in Python?
-    back: "`csv.DictReader(file)` gives one dictionary per row, keyed by the header line. Every value is text, so convert numbers."
+    back: "`csv.DictReader(file)` gives one dictionary per row, keyed by the header line. Every value is text, so convert numbers with float() or int()."
   - id: group-total
     front: How do you total values by group?
-    back: Start an empty dictionary. For each row, set the group to 0 if it's new, then add the row's amount to it.
+    back: Start an empty dictionary. For each row, set the group to 0 if it's `not in` the dictionary yet, then add the row's amount to it.
   - id: files
     front: How do you write a text file in Python?
-    back: '`with open("out.txt", "w") as f: f.write("text\\n")`. "w" replaces the file, "a" adds to the end, and "r" reads.'
+    back: '`with open("out.txt", "w") as f:` then `f.write("text\\n")` inside the block. "w" replaces the file, "a" adds to the end, and leaving the mode out reads it.'
+  - id: in-not-in
+    front: What do `in` and `not in` check?
+    back: Whether a key is in a dictionary (or an item is in a list). They give True or False and never crash.
+  - id: sorted
+    front: What does sorted() give back?
+    back: A new sorted list. Numbers smallest first, text alphabetically (capitals before small letters). Given a dictionary, its keys in order. The original isn't changed.
+  - id: newline
+    front: What does `\n` mean inside a string?
+    back: A new line. f.write doesn't add one for you, so end each line you write with \n.
+  - id: read-work-write
+    front: What's the shape of almost every small script?
+    back: Read the data → work something out → write the result. Usually one function for each.
+  - id: automate
+    front: What makes a job worth automating?
+    back: It's repetitive, rule-based (you could write the steps down) and done on a computer.
+  - id: run-on-copy
+    front: Why run a new script on a copy of the data?
+    back: Scripts repeat a mistake on every row, instantly, and opening a file with "w" empties it before anything is written. A copy and a backup make mistakes harmless.
 testOut:
   - id: t1
     type: mcq
@@ -220,22 +296,36 @@ videos: []
 ## In this lesson
 
 - What makes a job worth automating with a small script.
-- The three-step shape of almost every script: read, work it out, write.
-- **CSV**, the format spreadsheets export, and how Python reads it.
-- **Grouping**: totals per category, per customer or per month.
-- Writing results to a file.
+- The three-step shape of almost every script: **read, work it out, write**.
+- **CSV**, the format spreadsheets export, and how Python reads it with **`csv.DictReader`**.
+- **Grouping**: totals per category, per customer or per month, using a dictionary and **`in`**.
+- **Sorting** with `sorted()`.
+- **Writing files** with `with open(...)`, line breaks with **`\n`**, and the difference between **"w"** and **"a"**.
+- Why you always **run a new script on a copy** first.
 
 ## Small scripts, big savings
 
 You now know enough Python to write genuinely useful programs. The most valuable ones are often tiny: 20 to 50 lines that remove a boring manual job someone does every week.
 
-Good candidates are tasks that are:
+Here's a real kind of example. Once a month, an office manager downloads the company's expenses from the accounting system as a spreadsheet. They go through it row by row with a calculator, adding up how much was spent on travel, on software and on food, then type the three totals into an email. It takes about two hours, and every so often a row gets missed and the numbers don't match.
 
-- **Repetitive**: the same steps every week or month.
-- **Rule-based**: you could write the steps down for someone else to follow.
-- **On a computer**: combining spreadsheets, renaming files, checking data, producing reports.
+A script can do exactly the same steps in under a second, and it never misses a row. That's the script you'll write in the exercise.
 
-If a person spends an hour a week copying numbers from one spreadsheet into another, a 30-line script can save them 50 hours a year.
+### What's worth automating
+
+Good candidates are jobs that are all three of these:
+
+- **Repetitive**: the same steps every week or month. A job done once isn't worth automating; one done 50 times a year probably is.
+- **Rule-based**: you could write the steps down for someone else to follow, with no judgment calls. "Add up every row whose category is Travel" is a rule. "Decide which expenses look suspicious" isn't, at least not yet.
+- **On a computer**: the data is already in files, spreadsheets or exports. Combining spreadsheets, renaming files, checking data, producing reports.
+
+A quick way to size it up: if a person spends an hour a week on it, that's about 50 hours a year. Even a script that takes a day to write and test pays for itself several times over.
+
+<details>
+<summary>Quick check: is "write a thank-you note to each new client" a good job for a small script?</summary>
+
+Not really. It's repetitive and on a computer, but it isn't rule-based: each note needs judgment about the client. A script could fill in names and dates in a template, but the thinking is the part that matters.
+</details>
 
 ## The shape of most scripts
 
@@ -245,37 +335,218 @@ Almost every small script follows the same three steps:
 read the data  →  work something out  →  write the result
 ```
 
-| Step | Common tools |
-| --- | --- |
-| **Read** | `open()` for text files, `csv` for spreadsheet exports, `json` for data from other programs |
-| **Work it out** | Loops, `if`, dictionaries for grouping, `sum`, `sorted` |
-| **Write** | `open(..., "w")` to save a file, or `print()` to show it |
+For the expenses job:
 
-Keeping these three steps in separate functions, as the exercise does, makes each one easy to test and fix.
+| Step | What happens | Python tools |
+| --- | --- | --- |
+| **Read** | Load the spreadsheet export into Python | `csv` for spreadsheet exports, `json` for data from other programs, `open()` for plain text |
+| **Work it out** | Add up the amounts for each category | Loops, `if`, dictionaries for grouping, `sorted` |
+| **Write** | Save a short report file | `open(..., "w")` to save a file, or `print()` just to show it |
+
+Each step only needs the result of the step before. So keep them in **separate functions**, as the exercise does:
+
+```text
+read_rows(text)  →  rows  →  totals_by_category(rows)  →  totals  →  write_report(totals, filename)  →  report.txt
+```
+
+That has a real benefit when something goes wrong, from *Debugging when there's no error message*: you can print what comes out of each function and see straight away which step is wrong. If `rows` looks right but `totals` doesn't, the bug is in `totals_by_category`.
+
+<details>
+<summary>Quick check: a script that reads a JSON list of orders and prints how many there are. Which of the three steps does it have?</summary>
+
+All three. Read (`json.loads` the text), work it out (count the orders, for example with `len`), write (here, `print` the number to the screen instead of saving a file).
+</details>
 
 ## CSV files
 
-Spreadsheet programs like Excel and Google Sheets can save, or "export", a sheet as **CSV** (comma-separated values). It's plain text: one row per line, with commas between the values. The first line holds the column names.
+### The problem
+
+Spreadsheets like Excel and Google Sheets save their own files in complicated formats. A script needs something simpler. Nearly every spreadsheet and accounting system can **export** (save a copy as) a plain text format that any program can read: CSV.
+
+### What it looks like
+
+**CSV** stands for **comma-separated values**. It's plain text, like a .txt file. Open one in Notepad and you see:
 
 ```text
 date,category,description,amount
 2026-03-01,Travel,Train to client,42.50
 2026-03-02,Software,Design tool,15.00
+2026-03-04,Travel,Taxi,18.00
 ```
 
-Python's built-in `csv` module reads this. `csv.DictReader` gives you each row as a **dictionary**, using the column names as keys:
+Here's how to read it:
+
+- **Each line is one row** of the spreadsheet.
+- **Commas separate the columns.** So `2026-03-01,Travel,Train to client,42.50` is four values: a date, a category, a description and an amount.
+- **The first line is the header**: the column names, `date`, `category`, `description` and `amount`.
+
+So this is the spreadsheet:
+
+| date | category | description | amount |
+| --- | --- | --- | --- |
+| 2026-03-01 | Travel | Train to client | 42.50 |
+| 2026-03-02 | Software | Design tool | 15.00 |
+| 2026-03-04 | Travel | Taxi | 18.00 |
+
+Two things to know:
+
+- **Everything in a CSV is text.** There's no difference between the number 42.50 and the text "42.50": it's all just characters in a file. A program reading it gets text, and has to convert numbers itself.
+- **A value with a comma in it gets quote marks around it**, like `"Lunch, with client"`, so the comma isn't mistaken for a column break. That's one reason to let Python's `csv` module do the reading instead of doing it by hand: it understands these rules.
+
+<details>
+<summary>Quick check: in the CSV above, what's the value in the description column of the third row?</summary>
+
+`Taxi`. The third row (after the header) is `2026-03-04,Travel,Taxi,18.00`, and description is the third column.
+</details>
+
+## Reading a CSV: csv.DictReader
+
+Python comes with a `csv` module, so you `import csv`, just as you did with `json` in *Python: dictionaries and real data*. It has a tool called **`csv.DictReader`** that reads CSV text and gives you each row as a **dictionary**, with the column names from the header as keys.
+
+Here it is in a short script, with the CSV in a triple-quoted string:
 
 ```python
-{"date": "2026-03-01", "category": "Travel", "description": "Train to client", "amount": "42.50"}
+import csv
+import io
+
+EXPORT = """date,category,description,amount
+2026-03-01,Travel,Train to client,42.50
+2026-03-02,Software,Design tool,15.00
+2026-03-04,Travel,Taxi,18.00
+"""
+
+rows = list(csv.DictReader(io.StringIO(EXPORT)))
+print(len(rows))
+print(rows[0])
+for row in rows:
+    print(row["category"], row["amount"])
 ```
 
-Notice the amount is `"42.50"`, in quotes: **text**. Everything from a CSV arrives as text, just as you learned in the first Python lesson. Convert it with `float()` before doing maths with it.
+```text
+3
+{'date': '2026-03-01', 'category': 'Travel', 'description': 'Train to client', 'amount': '42.50'}
+Travel 42.50
+Software 15.00
+Travel 18.00
+```
 
-In the exercise, `read_rows` does the reading for you. It uses two more tools (`io.StringIO` lets the csv module read from a string instead of a file, and `list(...)` collects all the rows into a list) but you don't need to change it.
+Line by line:
+
+- `csv.DictReader(...)` reads the CSV. It uses the header line for the keys, so it doesn't count as a row.
+- `io.StringIO(EXPORT)` is a small adapter. `DictReader` expects to read from a **file**. `StringIO` (from the `io` module) wraps a string so it can be read as if it were a file. Groundwork's editor uses it because the exercise's data is in a string, not a file.
+- `list(...)` collects all the rows into a list, so you can count them with `len`, look at `rows[0]`, or loop over them more than once.
+- `rows[0]` is the first row: a dictionary. The keys are the header names.
+- `row["amount"]` reads one column of one row, like any dictionary lookup.
+
+In a real script, run in a terminal, the data is in a real file instead. Then you open the file and give it to `DictReader` directly, with no `StringIO`:
+
+```python
+with open("expenses.csv") as f:
+    rows = list(csv.DictReader(f))
+```
+
+(`with open` is explained below.)
+
+### The values are text
+
+Look closely at the dictionary: `'amount': '42.50'`. The quote marks mean it's **text**, a string, not a number. Try adding two amounts together:
+
+```python
+print(rows[0]["amount"] + rows[2]["amount"])
+print(float(rows[0]["amount"]) + float(rows[2]["amount"]))
+```
+
+```text
+42.5018.00
+60.5
+```
+
+The first line **joins** the two pieces of text, giving the nonsense `42.5018.00`, with no error. That's a silent bug, the kind from the last lesson. The second converts each one with `float()` first (from *Python: values, variables and printing*), and gives the real sum, 60.5. **Always convert numbers from a CSV before doing maths with them.**
+
+### The column name must match exactly
+
+Keys come from the header, so they're spelled exactly as the header spells them, including capitals. Ask for `"Amount"` when the header says `amount`, at the end of the same script:
+
+```python
+print(rows[0]["Amount"])
+```
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\practice\expenses.py", line 17, in <module>
+    print(rows[0]["Amount"])
+          ~~~~~~~^^^^^^^^^^
+KeyError: 'Amount'
+```
+
+A KeyError when reading a CSV almost always means a column name doesn't match the header. Print `rows[0]` to see the real keys.
+
+<details>
+<summary>Quick check: a CSV's header is `name,price`. You read it with DictReader. What type is `rows[0]["price"]`?</summary>
+
+Text (a string), like `'9.99'`. Everything in a CSV is text. Use `float(rows[0]["price"])` to get a number.
+</details>
+
+## Checking for a key: in and not in
+
+Before grouping, you need one more small tool. Sometimes you need to ask "does this dictionary have this key?" without crashing if it doesn't. That's what **`in`** does:
+
+```python
+totals = {"Travel": 42.5}
+print("Travel" in totals)
+print("Food" in totals)
+print("Food" not in totals)
+print("Desk" in ["Lamp", "Desk"])
+print(42.5 in totals)
+```
+
+```text
+True
+False
+True
+True
+False
+```
+
+- `"Travel" in totals` is True: there's a key called Travel.
+- `"Food" in totals` is False: no such key. And no crash.
+- **`not in`** is the opposite: `"Food" not in totals` is True.
+- `in` works on lists too: is this item somewhere in the list?
+- `42.5 in totals` is False. For a dictionary, `in` checks the **keys**, not the values.
+
+`in` gives True or False, so it fits straight into an `if`, like any comparison from *Python: making decisions with if*.
+
+Why does this matter? Because reading a key that isn't there crashes. Try to add to a Food total that doesn't exist yet:
+
+```python
+totals["Food"] = totals["Food"] + 31.2
+```
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\practice\in_check.py", line 7, in <module>
+    totals["Food"] = totals["Food"] + 31.2
+                     ~~~~~~^^^^^^^^
+KeyError: 'Food'
+```
+
+`if "Food" not in totals:` lets you spot that first, and set it up before you add to it. That's the heart of grouping.
+
+<details>
+<summary>Quick check: with `stock = {"apples": 0}`, what's `"apples" in stock`?</summary>
+
+True. The key exists, even though its value is 0. `in` checks whether the key is there, not what it holds.
+</details>
 
 ## Grouping with a dictionary
 
-"Total spent per category" needs a running total for **each** category. A dictionary does that perfectly: one key per category, holding that category's total so far.
+### The problem
+
+"Total spent per category" needs a running total, from *Python: lists and loops*, for **each** category. But you don't know the categories in advance. This month it's Travel, Software and Food. Next month there might be Training too. You can't write `travel_total = 0`, `food_total = 0` for categories you haven't seen.
+
+### The pattern
+
+A dictionary solves it: **one key per category**, holding that category's total so far. New categories get added as they turn up.
 
 ```python
 totals = {}
@@ -286,35 +557,113 @@ for row in rows:
     totals[key] = totals[key] + float(row["amount"])
 ```
 
-Walk through it:
-
 1. Start with an empty dictionary, `{}`.
 2. For each row, find its category.
-3. `key not in totals` asks: "is there no entry for this category yet?" The word **`in`** checks whether a key exists in a dictionary (or an item is in a list). `not in` is the opposite. If it's a new category, start its total at 0.
+3. If that category isn't in `totals` yet, start its total at 0. Without this, the first row of each category would be a KeyError, as you just saw.
 4. Add this row's amount to that category's total.
 
-After the first Travel row, totals is `{"Travel": 42.5}`. After the Software row, `{"Travel": 42.5, "Software": 15.0}`. And so on.
+### Watching it work
 
-The same pattern gives totals per customer, per month, per anything. It's one of the most useful shapes in all of programming.
+Put a `print(totals)` at the end of the loop, inside it, and run it on the full six-row export from the exercise. You see the dictionary after each row:
 
-<details>
-<summary>Quick check: why does the code set `totals[key] = 0` before adding?</summary>
-
-Because you can't add to a key that doesn't exist yet: `totals["Travel"] + 42.5` would be a KeyError the first time. Starting each new category at 0 avoids that.
-</details>
-
-## Sorting
-
-`sorted(...)` gives back a sorted copy. Given a dictionary, it gives the keys in order, alphabetically for text:
-
-```python
-sorted({"Travel": 94.5, "Food": 31.2, "Software": 24.99})
-# ["Food", "Software", "Travel"]
+```text
+{'Travel': 42.5}
+{'Travel': 42.5, 'Software': 15.0}
+{'Travel': 60.5, 'Software': 15.0}
+{'Travel': 60.5, 'Software': 15.0, 'Food': 31.2}
+{'Travel': 94.5, 'Software': 15.0, 'Food': 31.2}
+{'Travel': 94.5, 'Software': 24.990000000000002, 'Food': 31.2}
 ```
 
-So `for category in sorted(totals):` goes through the categories alphabetically.
+Follow it row by row:
+
+| Row | Category, amount | New category? | totals after |
+| --- | --- | --- | --- |
+| 1 | Travel, 42.50 | Yes: start at 0, add 42.5 | Travel 42.5 |
+| 2 | Software, 15.00 | Yes: start at 0, add 15 | Travel 42.5, Software 15.0 |
+| 3 | Travel, 18.00 | No: add to 42.5 | Travel **60.5** |
+| 4 | Food, 31.20 | Yes | Food 31.2 added |
+| 5 | Travel, 34.00 | No: add to 60.5 | Travel **94.5** |
+| 6 | Software, 9.99 | No: add to 15.0 | Software **24.99...** |
+
+What's `24.990000000000002`? Computers store decimal numbers in a way that's sometimes a tiny fraction off. 15.0 + 9.99 comes out a hair over 24.99. It's normal, and harmless here. It's also exactly why reports use `:.2f`, from *Python: functions in depth*: `f"{24.990000000000002:.2f}"` gives `24.99`.
+
+### The same pattern, counting
+
+Change "add the amount" to "add 1" and you get a **count** per category instead, the counting pattern grouped:
+
+```python
+counts = {}
+for row in rows:
+    key = row["category"]
+    if key not in counts:
+        counts[key] = 0
+    counts[key] = counts[key] + 1
+```
+
+```text
+{'Travel': 3, 'Software': 2, 'Food': 1}
+```
+
+Change `row["category"]` to `row["customer"]` and it's totals per customer. Per month, per city, per anything. It's one of the most useful shapes in all of programming.
+
+<details>
+<summary>Quick check: what goes wrong if you write `totals[key] = float(row["amount"])`, without the `totals[key] +` part?</summary>
+
+Each row **replaces** the category's total instead of adding to it, so you get the last amount for each category, not the sum. Travel would be 34.0 instead of 94.5. No error: a silent bug.
+</details>
+
+## Sorting with sorted()
+
+The report should list categories alphabetically, so it's easy to read and the same every month. **`sorted()`** gives back a **new list**, in order:
+
+```python
+print(sorted([30, 5, 120, 18]))
+print(sorted(["Travel", "Food", "Software"]))
+print(sorted(["banana", "Cherry", "apple"]))
+```
+
+```text
+[5, 18, 30, 120]
+['Food', 'Software', 'Travel']
+['Cherry', 'apple', 'banana']
+```
+
+- **Numbers** go smallest first.
+- **Text** goes alphabetically.
+- But watch the last one: **capital letters come before all small letters**, so `Cherry` comes before `apple`. If a list mixes capitals and small letters, the order can surprise you.
+
+Give `sorted()` a **dictionary**, and you get its **keys**, in order, as a list:
+
+```python
+totals = {"Travel": 94.5, "Software": 24.99, "Food": 31.2}
+print(sorted(totals))
+for category in sorted(totals):
+    print(category, totals[category])
+```
+
+```text
+['Food', 'Software', 'Travel']
+Food 31.2
+Software 24.99
+Travel 94.5
+```
+
+So `for category in sorted(totals):` goes through the categories alphabetically, and `totals[category]` looks up each one's total. `sorted()` doesn't change `totals` itself: it makes a sorted copy of the keys, and the dictionary stays as it was.
+
+<details>
+<summary>Quick check: what does `sorted({"b": 1, "a": 2})` give?</summary>
+
+`['a', 'b']`: the keys, in order. Not the values, and not a dictionary.
+</details>
 
 ## Writing files
+
+### The problem
+
+`print()` shows results on screen, and they're gone when the window closes. A report someone can email, open later, or feed into another program needs to be saved in a **file**.
+
+### Opening a file for writing
 
 ```python
 with open("report.txt", "w") as f:
@@ -322,30 +671,249 @@ with open("report.txt", "w") as f:
     f.write("Food: 31.20\n")
 ```
 
-- `open("report.txt", "w")` opens a file for **writing**. `"w"` creates the file, or **replaces** everything in it if it exists. `"a"` (append) adds to the end instead.
-- `with ... as f:` names the open file `f` for the indented block, and **closes it properly** when the block ends. Always open files this way.
-- `f.write(...)` writes text into the file. It doesn't add a line break by itself.
-- `\n` inside a string means "new line". So each `write` ending in `\n` produces one line.
+Taking the first line apart:
 
-Put it together with an f-string and `:.2f`, and you can write a neat report line for each category.
+| Part | Meaning |
+| --- | --- |
+| `open(...)` | Python's built-in function for using a file |
+| `"report.txt"` | The file's name. It goes in the current folder: the one the terminal was in when you ran the script. In Groundwork's editor, it's a pretend folder inside the page. |
+| `"w"` | The **mode**: **w**rite. Creates the file, or empties it if it already exists. |
+| `as f` | Gives the open file the name `f`, for use inside the block |
+| `with ...:` | Closes the file properly when the indented block ends (next section) |
 
-<Callout kind="warn" title="Scripts repeat mistakes perfectly">
-A bug in a script that changes data gets applied to every row, instantly. Always run new scripts on a **copy** of the data first, and keep a backup of the original.
-</Callout>
+Then **`f.write(...)`** puts text into the file. It's a method of the open file, called with a dot, like `.upper()` on a string.
+
+To check what you wrote, read the file back. `open("report.txt")` with no mode opens it for **reading**, and `.read()` gives all its text as one string. That's what the last line of the exercise's starter does:
+
+```python
+print(open("report.txt").read())
+```
+
+```text
+Travel: 94.50
+Food: 31.20
+
+```
+
+(The blank line at the end is there because the file ends with a line break, and `print` adds one more of its own.)
+
+### What goes wrong
+
+`f.write` only accepts **text**. Give it a number and it stops:
+
+```python
+with open("report.txt", "w") as f:
+    f.write(94.5)
+```
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\practice\report.py", line 2, in <module>
+    f.write(94.5)
+    ~~~~~~~^^^^^^
+TypeError: write() argument must be str, not float
+```
+
+The fix is to turn the number into text first. An f-string does that and formats it too: `f.write(f"Travel: {total:.2f}\n")`.
+
+Reading a file that doesn't exist, often because of a typo in the name, gives a FileNotFoundError, which names the file it looked for:
+
+```text
+FileNotFoundError: [Errno 2] No such file or directory: 'reprot.txt'
+```
+
+The exercise's starter reads `report.txt` back at the end, but until you've written `write_report`, there's no such file. So it wraps the read in `try` and `except FileNotFoundError`, from *Reading errors and tracebacks*, and prints a friendly note instead of crashing. That's a fair use of `except`: a specific error you expect, handled sensibly.
+
+<details>
+<summary>Quick check: what does `f.write(f"{name}: {total:.2f}\n")` write if name is "Food" and total is 31.2?</summary>
+
+`Food: 31.20`, followed by a line break.
+</details>
+
+### Why `with`: closing the file
+
+When Python writes to a file, it doesn't always put the text on the disk straight away. It collects it and saves it in batches, which is faster. **Closing** the file is what tells Python "I'm done: save everything now, and let go of the file".
+
+Here's what that looks like without `with`. This opens a file, writes to it, and reads it back **before** closing, then again **after**:
+
+```python
+f = open("notes.txt", "w")
+f.write("Travel: 94.50\n")
+print(repr(open("notes.txt").read()))
+f.close()
+print(repr(open("notes.txt").read()))
+```
+
+```text
+''
+'Travel: 94.50\n'
+```
+
+(`repr` shows a string with its quote marks, so you can see an empty one.) Before closing, the file on disk is still **empty**: `''`. After `f.close()`, the text is really there. Forget to close, or let the program crash before it gets there, and you can lose what you wrote.
+
+**`with open(...) as f:`** closes the file for you, automatically, as soon as the indented block ends, even if an error happens inside it. You never have to remember `f.close()`. Always open files this way.
+
+The flip side: once the block ends, the file is closed. Writing to it after that is an error. Here the third line isn't indented, so it's outside the block:
+
+```python
+with open("report.txt", "w") as f:
+    f.write("Travel: 94.50\n")
+f.write("Food: 31.20\n")
+```
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\practice\report.py", line 3, in <module>
+    f.write("Food: 31.20\n")
+    ~~~~~~~^^^^^^^^^^^^^^^^^
+ValueError: I/O operation on closed file.
+```
+
+"I/O" means input and output: reading and writing. If you see this, check your indentation: every `f.write` belongs inside the `with` block.
+
+<details>
+<summary>Quick check: your script writes a report, but the file is empty when you open it. The script crashed halfway. Why might `with` have helped?</summary>
+
+`with` closes the file even when an error happens inside the block, so everything written before the crash is saved. Without it, the text may still have been waiting to be saved when the program stopped.
+</details>
+
+## Line breaks: \n
+
+`f.write` writes **exactly** the text you give it. Nothing more. In particular, it doesn't start a new line afterwards. (`print` does, which is why each `print` appears on its own line. `f.write` is more literal.)
+
+So this:
+
+```python
+with open("squashed.txt", "w") as f:
+    f.write("Travel: 94.50")
+    f.write("Food: 31.20")
+```
+
+produces a file with everything on one line:
+
+```text
+Travel: 94.50Food: 31.20
+```
+
+To end a line, you put a **newline character** in the text. It's written **`\n`**: a backslash and an n, inside the quotes. Python reads those two characters as one special character that means "start a new line here". That's why the earlier example wrote `"Travel: 94.50\n"`, and the file had two neat lines.
+
+Seen with `repr`, which shows the special characters instead of acting on them, the good file's text is:
+
+```text
+'Travel: 94.50\nFood: 31.20\n'
+```
+
+That's what a text file really is: one long string, with `\n` wherever a line ends. Notepad shows each `\n` as a line break.
+
+<details>
+<summary>Quick check: how many lines does `f.write("a\nb\nc\n")` write?</summary>
+
+Three: `a`, `b` and `c`, each ending with a line break.
+</details>
+
+## "w" versus "a"
+
+The mode in `open(name, mode)` decides what happens to whatever is already in the file.
+
+- **`"w"` (write)**: empties the file first, then writes. Every run starts fresh.
+- **`"a"` (append)**: keeps what's there and adds to the **end**.
+- **No mode** (or `"r"`, read): only reads. You can't write.
+
+Here's the difference. This script appends one line to a log file:
+
+```python
+with open("log.txt", "a") as f:
+    f.write("Report made\n")
+print(open("log.txt").read())
+```
+
+Run it twice. The first run prints `Report made`. The second prints:
+
+```text
+Report made
+Report made
+
+```
+
+The second run **added** a line. Do the same with `"w"` instead, and the second run still shows just one line, because `"w"` emptied the file before writing.
+
+Which do you want?
+
+- A **report**, like the exercise, should be `"w"`. Running it again should replace last month's report, not pile this month's under it.
+- A **log** (a running record of what happened, like the log files from *Bash: the language of servers*) should be `"a"`, so the history builds up.
+
+<details>
+<summary>Quick check: you run the exercise's `write_report` three times. How many lines does report.txt have?</summary>
+
+Three, one per category, the same as after one run. `"w"` empties the file each time before writing. With `"a"`, it would have nine.
+</details>
+
+## Run new scripts on a copy
+
+### The problem
+
+A person who makes a mistake in a spreadsheet makes it once. A script with a bug makes it on **every row**, instantly, and doesn't notice. And opening a file with `"w"` **empties it straight away**, before a single line has been written.
+
+Put those together. Here's a script meant to read `expenses.csv` and write a cleaned-up version back **into the same file**. It has one typo: `"Category"` with a capital C.
+
+```python
+import csv
+
+with open("expenses.csv") as f:
+    rows = list(csv.DictReader(f))
+
+with open("expenses.csv", "w") as f:
+    for row in rows:
+        f.write(row["date"] + "," + row["Category"] + "\n")
+```
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\sam\practice\clean.py", line 8, in <module>
+    f.write(row["date"] + "," + row["Category"] + "\n")
+                                ~~~^^^^^^^^^^^^
+KeyError: 'Category'
+```
+
+An ordinary KeyError, easy to fix. But look at `expenses.csv` afterwards: it's **0 bytes. Empty.** `open("expenses.csv", "w")` emptied it on line 6, then the script crashed on line 8 before writing anything. The original data is gone. If that was the client's only copy, it's gone for them too.
+
+### The habit
+
+- **Work on a copy.** Before running a new script on real data, copy the file, for example with PowerShell: `Copy-Item expenses.csv expenses-copy.csv`. Point the script at the copy.
+- **Write results to a different file**, like `report.txt` or `expenses-clean.csv`, never back over the file you're reading. Then the input is safe however badly the script goes.
+- **Keep a backup** of the original somewhere the script doesn't touch.
+- **Check the output by hand** for a few rows, the way you'd check a reproduction, before trusting it with the rest.
+
+Once a script has proved itself on copies, you can run it on the real thing with confidence. The exercise follows this rule: it reads from `EXPORT` and writes to a separate `report.txt`.
+
+<details>
+<summary>Quick check: why is writing the output to a different file from the input so much safer?</summary>
+
+Because opening with "w" empties a file immediately. If the output is a different file, a crash or bug can only spoil the output. The input is untouched, so you just fix the script and run it again.
+</details>
 
 <ConsultantNote>
-A script that saves a client's office manager two hours a month is often worth more to them than a big new system. Look for these during discovery: ask "what do you do every week that feels like copying and pasting?" The answers are often quick, cheap wins that build trust.
+A script that saves a client's office manager two hours a month is often worth more to them than a big new system. Look for these during discovery: ask "what do you do every week that feels like copying and pasting?" The answers are often quick, cheap wins that build trust. And when you hand a script over, say plainly which file it reads, which it writes, and that it never changes the original.
 </ConsultantNote>
 
 ## Words in this lesson
 
 | Word | Meaning |
 | --- | --- |
-| **CSV** | Comma-separated values: how spreadsheets export data as text |
+| **Automation candidate** | A job that's repetitive, rule-based and on a computer |
+| **Read, work it out, write** | The three steps almost every script follows |
+| **CSV** | Comma-separated values: how spreadsheets export data as text. Every value is text. |
+| **Header** | The first line of a CSV, holding the column names |
+| **Export** | Save a copy of data in a format other programs can read |
 | **`csv.DictReader`** | Reads CSV rows as dictionaries, keyed by column name |
+| **`io.StringIO`** | Lets a string be read as if it were a file |
+| **`in` / `not in`** | Checks whether a key is (or isn't) in a dictionary, or an item in a list. True or False. |
 | **Grouping** | One running total per category, kept in a dictionary |
-| **`in` / `not in`** | Checks whether a key is (or isn't) in a dictionary |
-| **`sorted()`** | Gives back a sorted copy |
-| **`open(name, "w")`** | Opens a file for writing, replacing what's there. `"a"` appends. |
-| **`with ... as f:`** | Opens a file and closes it properly afterwards |
-| **`\n`** | A new line, inside a string |
+| **`sorted()`** | Gives back a new sorted list. Given a dictionary, its keys. |
+| **`open(name, "w")`** | Opens a file for writing, emptying it first |
+| **`f.write()`** | Writes exactly the text you give it into an open file |
+| **`with ... as f:`** | Opens a file and closes it properly when the block ends, even after an error |
+| **Closing a file** | Telling Python you're done, so everything written is really saved |
+| **`\n`** | The newline character: a line break, inside a string |
+| **`"a"` (append)** | Mode that adds to the end of a file instead of emptying it |
+| **Run on a copy** | Test new scripts on a copy of the data, and write to a separate file |

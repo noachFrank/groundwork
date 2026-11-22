@@ -3,16 +3,19 @@ id: dns
 title: "DNS: the internet's address book"
 order: 3
 topic: networks-and-the-web
-minutes: 50
-summary: How names become addresses, why DNS changes take time, and how to run lookups against a real DNS server.
+minutes: 80
+summary: How names become addresses, who answers along the way, the records you'll edit for clients, why DNS changes take time, and how to run and read real lookups.
 connectivity: offline
 prerequisites:
   - id: addresses-and-ports
     need: essential
-    why: DNS turns names into the IP addresses explained there.
-revision: 2
+    why: DNS turns names into the IP addresses explained there, and runs over UDP on port 53.
+  - id: the-trip
+    need: essential
+    why: DNS is stage 1 of the trip, and you've seen it fail with "Could not resolve host".
+revision: 3
 teaches: [dns, domain-name, resolver, dns-hierarchy, authoritative-server, dns-records, ttl-caching, dns-propagation, nslookup]
-uses: [dns-intro, ip-address, ipv4-ipv6, udp, terminal, powershell, command, ip-127, request-trip]
+uses: [dns-intro, ip-address, ipv4-ipv6, private-public-ip, router-nat, udp, well-known-ports, terminal, powershell, command, ip-127, request-trip, five-stages, practice-folder, redirect, curl]
 predict:
   id: p1
   type: mcq
@@ -33,6 +36,28 @@ tasks:
       Groundwork runs a real, small DNS server on your computer. It speaks the actual DNS protocol, so Windows's own `nslookup` tool can talk to it, with no internet needed. Adding `127.0.0.1` at the end of the command tells `nslookup` to ask this server instead of your usual one.
 
       In the results, the `Server` and `Address` lines say who answered. The `Name` and `Address` after them are the answer.
+  - id: dns-up-close
+    type: terminal
+    title: Records, TTLs and "no such name", up close
+    instructions: |
+      You'll use: PowerShell and `>` (from *Getting comfortable in the terminal*), and `Resolve-DnsName` (from *The trip a web request takes*).
+
+      The lab above used nslookup. Now ask the same practice DNS server with PowerShell's own command, which shows more of each answer: the record type and the TTL. `-Server 127.0.0.1` means "ask the DNS server on this computer", like the `127.0.0.1` at the end of the nslookup commands.
+    steps:
+      - text: Open PowerShell and move into your practice folder.
+        command: cd $HOME\Groundwork-Practice
+      - text: "Look up the shop's A record, save the answer, and print it. Find the **Type** (`A`), the **TTL** (`60`: this answer may be saved for 60 seconds) and the **IPAddress**. If you moved the shop in the lab, you'll see your new address."
+        command: Resolve-DnsName shop.groundwork.test -Server 127.0.0.1 > dns-answer.txt; Get-Content dns-answer.txt
+      - text: "Ask for a different record type: TXT, which holds a line of text instead of an address. The practice domain has one."
+        command: Resolve-DnsName groundwork.test -Type TXT -Server 127.0.0.1
+      - text: "Ask for a name that doesn't exist. Read the first line of the red error: `DNS name does not exist`. That's a real answer from the server, meaning \"there is no such name\". It's not a failure to reach the server."
+        command: Resolve-DnsName nothing.groundwork.test -Server 127.0.0.1
+      - text: "Now see what curl does with the shop's name. Windows only asks the practice server when you tell it to, so curl asks your normal resolver, which has never heard of `groundwork.test`. You get lesson 1's stage 1 failure: `Could not resolve host`."
+        command: curl.exe http://shop.groundwork.test/
+    checks:
+      - path: dns-answer.txt
+        contains: shop.groundwork.test
+        hint: This is created by the `Resolve-DnsName shop.groundwork.test -Server 127.0.0.1 > dns-answer.txt` step. If it printed an error instead, is Groundwork's black window still open?
   - id: explain-dns
     type: explain
     title: Explain it to a client
@@ -58,7 +83,7 @@ tasks:
     title: Look up a real domain
     connectivity: needs-internet
     required: false
-    instructions: Same idea, but out on the real internet. This asks your computer's normal DNS servers for a real domain's address.
+    instructions: Same idea, but out on the real internet. This asks your computer's normal DNS servers, through your resolver, for a real domain's address. Try `example.com`, then a site you use. Then, in PowerShell, try the lookups from the lesson, like `Resolve-DnsName example.com -Type NS` and `Resolve-DnsName gmail.com -Type MX`.
 recall:
   - id: r1
     type: mcq
@@ -81,6 +106,47 @@ recall:
     type: self
     prompt: A client is moving their site next week and wants as little disruption as possible. What would you do with the TTL beforehand, and why?
     modelAnswer: Lower the TTL a day or two before the move, for example to 5 minutes. Old answers then expire quickly, so when you change the record, everyone picks it up fast. Raise it again afterward.
+  - id: r5
+    type: mcq
+    prompt: 'In `shop.example.co.uk`, which part did the business rent from a registrar?'
+    options: [".uk", "example.co.uk", "shop", "Every part, separately"]
+    answer: 1
+    why: '`.co.uk` is the ending, run by the UK registry. The business rents `example.co.uk`, and can then make any names under it, like `shop.`, for free in its own DNS.'
+  - id: r6
+    type: mcq
+    prompt: Who does the legwork of a DNS lookup on your behalf, asking other servers until it finds the answer?
+    options: [The root server, The resolver, The website's server, Your browser's history]
+    answer: 1
+    why: Your computer asks one resolver, usually your router passing it on to your internet provider, or a public one like 1.1.1.1. The resolver asks around and caches what it learns.
+  - id: r7
+    type: mcq
+    prompt: 'nslookup prints "Non-authoritative answer". What does that mean?'
+    options:
+      - The answer is probably wrong
+      - The answer came from a resolver's saved copy, not straight from the domain's own authoritative server
+      - The domain doesn't exist
+      - The connection wasn't encrypted
+    answer: 1
+    why: It's normal, and almost always right. It just means it's a copy. Ask the authoritative server directly and the line disappears.
+  - id: r8
+    type: mcq
+    prompt: '`Resolve-DnsName www.github.com` shows a CNAME record pointing to `github.com`. What does that mean?'
+    options:
+      - www.github.com is broken
+      - www.github.com is another name for github.com, so look that one up instead
+      - github.com forwards email to www
+      - The site uses HTTPS
+    answer: 1
+    why: A CNAME is an alias. The lookup carries on with the other name, which has the A records.
+  - id: r9
+    type: short
+    prompt: Which Windows command, with a server's address at the end, asks one particular DNS server about a name?
+    accept: ['nslookup', 'resolve-dnsname']
+    answerText: nslookup (for example `nslookup shop.groundwork.test 127.0.0.1`). PowerShell's Resolve-DnsName with -Server does the same.
+  - id: r10
+    type: self
+    prompt: "You changed a site's A record ten minutes ago. Your laptop shows the new site, your phone shows the old one. Explain why, using the words TTL and cache."
+    modelAnswer: Each answer comes with a TTL, the number of seconds it may be saved. Your phone, or the resolver it uses, still has the old answer in its cache, and won't ask again until that TTL runs out. Your laptop's copy had expired, or it uses a different resolver that asked afresh. Nothing is broken. It sorts itself out once the old copies expire.
 cards:
   - id: what
     front: What does DNS do?
@@ -94,6 +160,21 @@ cards:
   - id: order
     front: A resolver has nothing cached. Who does it ask, in order?
     back: A root server, then the top-level domain server (like .com), then the domain's authoritative server.
+  - id: domain
+    front: What are the parts of `shop.example.com`?
+    back: Read from the right. `.com` is the top-level domain. `example.com` is the domain someone rents from a registrar. `shop.` is a name they made under it themselves.
+  - id: resolver
+    front: What is a DNS resolver?
+    back: The server your computer asks. It does the lookup on your behalf (root, then TLD, then authoritative) and caches the answers. Often your router and internet provider, or a public one like 1.1.1.1.
+  - id: authoritative
+    front: What is a domain's authoritative server?
+    back: The source of truth for that domain's records. Editing DNS in a control panel changes it. `Resolve-DnsName example.com -Type NS` shows which servers they are.
+  - id: nslookup
+    front: What do the first `Server` and `Address` lines, and "Non-authoritative answer", mean in nslookup's output?
+    back: The first Server and Address are the DNS server that answered. "Non-authoritative answer" means it came from a resolver's cached copy, not the domain's own server. The Name and Address(es) after that are the answer.
+  - id: propagation
+    front: Why do DNS changes "take time to propagate"?
+    back: Nothing is sent out. Old answers sit in caches everywhere until their TTL runs out, and each cache expires at a different time.
 testOut:
   - id: t1
     type: mcq
@@ -124,74 +205,409 @@ videos:
 ## In this lesson
 
 - How names like `shop.example` become IP addresses, through a worldwide system called **DNS**.
-- The servers involved in one lookup, and what each one knows.
-- The DNS records you'll actually edit for clients.
-- Why DNS changes aren't instant, and a trick for making a move go smoothly.
-- Running real DNS lookups yourself.
+- What a **domain name** is, how to read one, and who owns which part.
+- The servers involved in one lookup (the **resolver**, the **root** and **TLD** servers, and the **authoritative** server), and what each one knows.
+- The DNS **records** you'll actually edit for clients: A, AAAA, CNAME, MX and TXT.
+- **TTL** and **caching**, and why DNS changes aren't instant.
+- How to run lookups with **`nslookup`** and `Resolve-DnsName`, and read every line of what they print.
+- Tasks: query Groundwork's own practice DNS server, change one of its records, and look closely at its answers.
 
 ## Names for people, numbers for computers
 
-Nobody wants to remember `142.250.190.78`. People remember names. A **domain name** is a name like `example.com` or `shop.example.co.uk`, which a business rents, usually for a year at a time, from a company called a registrar.
+In *The trip a web request takes*, stage 1 was finding the address: turning a name into an IP address. You saw it work (`Resolve-DnsName localhost`) and fail (`Could not resolve host`). This lesson is about how that actually happens.
 
-**DNS**, the Domain Name System, is the worldwide directory that turns domain names into IP addresses. Every time you visit a site, send an email or use most apps, DNS is consulted first. Think of it as the internet's phone book.
+The problem has three parts:
 
-## Who knows what
+- **People need names.** Nobody remembers `104.20.23.154`.
+- **Addresses change.** A business moves its website to a new hosting company, and the server's address changes. The name on its adverts and business cards mustn't.
+- **There are hundreds of millions of names**, changing every minute, owned by millions of different people. No single list could keep up, and no single computer could answer every lookup in the world.
 
-No single computer holds the whole directory. It's split among many servers, arranged like a tree. Here's a full lookup:
+**DNS**, the Domain Name System, solves all three. It's a worldwide directory that turns names into IP addresses, but it isn't one list on one computer. It's split into pieces, each looked after by whoever owns that piece, with servers that point to each other. The rest of this lesson takes that apart.
+
+Every time you visit a site, send an email or open most apps, DNS is asked first. It also uses what you learned last lesson: DNS questions and answers are small, so they're sent over **UDP**, usually to port **53**.
+
+## Domain names
+
+### What one is
+
+A **domain name** is a name like `example.com` or `example.co.uk`, which a person or business rents, usually a year at a time, from a company called a **registrar**. (GoDaddy, Namecheap and Cloudflare are registrars you'll hear about.) Renting it gives you the right to say what the name points to.
+
+### Reading one: right to left
+
+A name is made of parts separated by dots, and it's read **from the right**, from the most general to the most specific:
+
+```text
+shop . example . com
+ │       │       └── top-level domain (TLD): the ending
+ │       └────────── the domain someone rented: example.com
+ └────────────────── a name they made themselves, under their domain
+```
+
+| Part | What it is | Who controls it |
+| --- | --- | --- |
+| `.com` | The **top-level domain** (**TLD**): the ending. Others are `.org`, `.net`, country ones like `.uk` and `.de`, and newer ones like `.shop`. | An organization chosen to run that ending, called a registry |
+| `example.com` | The domain that was rented | Whoever rented it, through their registrar |
+| `shop.example.com` | A **subdomain**: a name under the domain | The domain's owner. They can make as many as they like, free, without asking anyone |
+
+So once a business rents `example.com`, it can create `shop.example.com`, `www.example.com` and `api.example.com` itself. Some endings have two parts: in `example.co.uk`, `.co.uk` is the ending, and `example.co.uk` is what's rented.
+
+### Names that can never be real
+
+A few endings are reserved so they never exist on the real internet, which makes them safe for examples and testing. `.example` is one, which is why lessons use `shop.example`. `.test` is another, which is why Groundwork's practice DNS server uses `groundwork.test`. No real website can ever be at those names.
+
+### When it goes wrong
+
+Renting is the important word. If nobody renews a domain, it **expires**: after a short grace period, it stops working. The website, and the email at that domain, stop at the same moment. Then someone else can rent it. It happens to real businesses more often than you'd think, usually because the renewal reminders went to an email address of someone who left.
+
+<details>
+<summary>Quick check: a business owns `bakery.example`. Do they need to rent `orders.bakery.example` separately?</summary>
+
+No. Once you rent a domain, you can make any names under it yourself, in its DNS settings. `orders.bakery.example` is a subdomain, and it's theirs already.
+</details>
+
+## The resolver: who your computer asks
+
+### The problem
+
+Your computer doesn't know where `example.com` is, and finding out can take several questions to several servers around the world. Your laptop shouldn't have to do all that, and it would be wasteful for every laptop to do it separately.
+
+So your computer asks just one server, a **resolver**: a DNS server whose job is to do the lookup **on your behalf**. It asks whoever it needs to, gets the final answer, saves a copy, and hands it back to you. Think of a librarian: you ask one question at the desk, and they go off to find the answer.
+
+### Who your resolver is
+
+At home, your computer's resolver is usually your **router** (lesson 2's Default Gateway, like `192.168.1.1`), which passes the question on to a resolver run by your internet provider. Some people use a public resolver instead, like Cloudflare's `1.1.1.1` or Google's `8.8.8.8`.
+
+You can see it at work with `nslookup`. Here's real output from asking the public resolver at `1.1.1.1` about `example.com` (this needs the internet):
+
+```text
+PS> nslookup example.com 1.1.1.1
+Server:  one.one.one.one
+Address:  1.1.1.1
+
+Non-authoritative answer:
+Name:    example.com
+Addresses:  2606:4700:10::6814:179a
+          2606:4700:10::ac42:93f3
+          172.66.147.243
+          104.20.23.154
+```
+
+- `Server: one.one.one.one` and `Address: 1.1.1.1`: **who answered**. That's the resolver, giving its own name and address.
+- `Non-authoritative answer:`: this answer came from the resolver, which got it from somewhere else, not from the domain's own server. That's normal, and you'll see it on almost every lookup. More on "authoritative" below.
+- `Name` and `Addresses`: **the answer**. Four addresses, two IPv6 and two IPv4.
+
+If you leave off the `1.1.1.1`, nslookup asks your computer's usual resolver, and the `Server` line names your router or your provider's server instead.
+
+### When it fails
+
+If your computer can't reach a resolver at all, every name fails, even ones that definitely exist. In a browser, every site says it can't be reached. Here's what nslookup prints when it asks a DNS server that doesn't answer (we asked `127.0.0.1` while Groundwork's practice DNS server wasn't running):
+
+```text
+*** UnKnown can't find shop.groundwork.test: No response from server
+Server:  UnKnown
+Address:  127.0.0.1
+```
+
+`No response from server` means nothing answered, the DNS version of lesson 2's timeout. `UnKnown` is nslookup saying it couldn't even learn the server's name.
+
+<details>
+<summary>Quick check: every website fails on one laptop, but the same Wi-Fi works fine on a phone. The laptop's error says the site's address can't be found. What might you look at?</summary>
+
+The laptop's DNS settings: which resolver it's using. If it's set to a resolver that can't be reached, every lookup fails, even though the internet connection itself works. The phone uses a different, working resolver.
+</details>
+
+## Who knows what: root, TLD and authoritative servers
+
+### The problem
+
+Nobody could keep one list of every name in the world up to date. So DNS splits the job by the parts of the name, right to left, and each level only knows about the level below it.
+
+### The cast
+
+- **Root servers.** The top of the tree. They don't know any website's address. They only know which servers handle each ending: `.com`, `.org`, `.uk`, and so on. There are 13 root server names, `a.root-servers.net` to `m.root-servers.net`, each copied onto hundreds of computers around the world. Every resolver has their addresses built in.
+- **Top-level domain (TLD) servers.** The `.com` servers don't know any website's address either. They only know which servers are responsible for each domain ending in `.com`. When someone rents a domain, the registrar tells the TLD servers which servers to point to.
+- **Authoritative servers.** The source of truth for one domain. They hold its actual records, like "`example.com` is at `104.20.23.154`".
+
+Here's a full lookup, step by step. Watch which server knows what:
 
 <Viz name="dns-lookup" />
 
-The cast:
+In words: the resolver asks a root server ("try the `.com` servers"), then a `.com` server ("try `example.com`'s own servers"), then the authoritative server, which gives the real answer. The resolver passes it back to your computer, and saves copies of everything it learned along the way. Next time anyone asks it about any `.com` name, it can skip the root.
 
-- **Resolver:** does the legwork for you. When your computer needs an address, it asks a resolver, which goes off and finds out. It's usually run by your internet provider, or a public service like `1.1.1.1`.
-- **Root servers:** the top of the tree. They don't know any website's address. They only know who handles each ending: `.com`, `.org`, `.uk`, and so on.
-- **Top-level domain (TLD) servers:** the `.com` servers know which server is responsible for each domain ending in `.com`.
-- **Authoritative server:** the source of truth for one domain. When you "edit DNS" in a domain's control panel, this is what you're changing.
+<details>
+<summary>Quick check: a root server is asked for the address of `www.example.com`. What does it answer?</summary>
 
-The resolver asks root, then the TLD server, then the authoritative server, and passes the final answer back to your computer.
+It doesn't know. It answers with where to ask next: the servers for `.com`. Root servers only know who handles each ending.
+</details>
+
+## The authoritative server: the source of truth
+
+### What it is, and why it matters to you
+
+The **authoritative server** for a domain is the one that holds its records. Everything else, the resolvers and their caches, only has copies of what it says.
+
+This is the one you'll change for clients. When you log in to a domain's control panel (at the registrar, or at a DNS company like Cloudflare) and "edit the DNS", you're editing what its authoritative servers say.
+
+### Seeing it
+
+You can ask which servers are authoritative for a domain. That's a record type called **NS**, for "name server". Real output:
+
+```text
+PS> Resolve-DnsName example.com -Type NS
+
+Name        Type TTL   Section NameHost
+----        ---- ---   ------- --------
+example.com NS   86400 Answer  hera.ns.cloudflare.com
+example.com NS   86400 Answer  elliott.ns.cloudflare.com
+```
+
+So `example.com`'s DNS is run by Cloudflare, on two servers (two, in case one is down). (After these rows, it also prints those servers' own addresses. You can ignore those.)
+
+Now ask one of them directly, instead of a resolver:
+
+```text
+PS> nslookup example.com hera.ns.cloudflare.com
+Server:  hera.ns.cloudflare.com
+Address:  2606:4700:50::adf5:3aa2
+
+Name:    example.com
+Addresses:  2606:4700:10::6814:179a
+          2606:4700:10::ac42:93f3
+          104.20.23.154
+          172.66.147.243
+```
+
+Compare with the resolver's answer earlier. The `Non-authoritative answer:` line is **gone**. This answer came straight from the source of truth, not a copy.
+
+Groundwork's practice DNS server is authoritative too: it's the source of truth for `groundwork.test`. That's why its answers in the task have no "Non-authoritative" line either. And when you change a record in the lab, you're doing exactly what you'd do in a real domain's control panel.
 
 <details>
 <summary>Quick check: a client changes their website's address in their domain's DNS settings. Which server did they just change?</summary>
 
-Their domain's authoritative server, the source of truth for that one domain.
+Their domain's authoritative server, the source of truth for that one domain. Resolvers around the world will pick up the change as their saved copies expire.
 </details>
 
 ## The records you'll actually use
 
-Each entry in a domain's DNS is a **record**. Different types do different jobs:
+Each entry in a domain's DNS is a **record**: a name, a type, and a value. Different types do different jobs. Here they are with real answers.
 
-| Type | What it does | Example |
-| --- | --- | --- |
-| A | Name to IPv4 address | `shop.example` → `93.184.216.34` |
-| AAAA | Name to IPv6 address | `shop.example` → `2606:2800::1` |
-| CNAME | Name to another name ("look that one up instead") | `www.shop.example` → `shop.example` |
-| MX | Where email for the domain goes | `shop.example` → `mail.provider.example` |
-| TXT | Free text, often to prove you own a domain to some service | `v=spf1 include:...` |
+### A and AAAA: name to address
 
-Moving a website to a new host usually means changing an A or CNAME record. Setting up email means MX records. Connecting a domain to a service like GitHub Pages often means adding a CNAME or TXT record.
-
-## Caching, and why changes aren't instant
-
-Going through all those servers on every lookup would be slow. So every answer comes with a **TTL** (time to live): how many seconds it may be saved and reused. Your laptop and your resolver both keep saved copies, called a **cache**.
-
-That's why DNS changes seem to spread gradually. After you change a record, anyone holding a saved copy keeps using the old answer until their copy expires. Different people's copies expire at different times. People call this "waiting for DNS to propagate".
-
-<Callout title="A useful trick">
-Moving a site next week? Lower the TTL now, for example to 300 seconds (five minutes). Once the old, longer TTL has passed, everyone's copies expire quickly, so the actual move takes effect within minutes. Raise it again afterward.
-</Callout>
-
-## Looking things up yourself
-
-Windows includes a command called **`nslookup`** ("name server lookup") that asks DNS for a name's address:
+The most common records. An **A** record points a name at an IPv4 address. An **AAAA** record (four A's, because IPv6 addresses are four times as long) points it at an IPv6 address. You saw both in lesson 1:
 
 ```text
-nslookup shop.example 127.0.0.1
+Name        Type TTL Section IPAddress
+----        ---- --- ------- ---------
+example.com AAAA 118 Answer  2606:4700:10::ac42:93f3
+example.com A    191 Answer  104.20.23.154
 ```
 
-- `shop.example` is the name to look up.
-- The address at the end, if you give one, says **which DNS server** to ask. In the first task, that's Groundwork's practice DNS server on your own computer.
+Moving a website to a new server usually means changing its A record (and AAAA, if it has one) to the new server's address.
 
-The output first says which server answered (`Server` and `Address`), then the answer itself (`Name` and `Address`). DNS lookups use UDP, the "postcard" protocol from the last lesson, because they're tiny and speed matters.
+### CNAME: "look that name up instead"
+
+A **CNAME** record (canonical name) points a name at **another name**, not an address. It means "this is an alias. Go and look up that one instead". Real output:
+
+```text
+PS> Resolve-DnsName www.github.com
+
+Name           Type  TTL  Section NameHost
+----           ----  ---  ------- --------
+www.github.com CNAME 1830 Answer  github.com
+
+Name       : github.com
+QueryType  : A
+TTL        : 16
+Section    : Answer
+IP4Address : 140.82.114.3
+```
+
+- The first part: `www.github.com` is a CNAME for `github.com`.
+- The second part: so the lookup carried on, and `github.com` has an A record: `140.82.114.3`. (PowerShell shows this part as a list instead of a table, because it's a different shape of answer.)
+
+CNAMEs are how you point a name at a service that might change its addresses. When you connect a domain to a hosting service, the instructions often say "add a CNAME pointing to `yourname.hostingcompany.example`". The service can then move its servers, and your name follows automatically.
+
+### MX: where email goes
+
+An **MX** record (mail exchange) says which servers receive email for a domain. Real output:
+
+```text
+PS> Resolve-DnsName gmail.com -Type MX
+
+Name      Type TTL  Section NameExchange                    Preference
+----      ---- ---  ------- ------------                    ----------
+gmail.com MX   2704 Answer  alt4.gmail-smtp-in.l.google.com 40
+gmail.com MX   2704 Answer  gmail-smtp-in.l.google.com      5
+gmail.com MX   2704 Answer  alt1.gmail-smtp-in.l.google.com 10
+gmail.com MX   2704 Answer  alt3.gmail-smtp-in.l.google.com 30
+gmail.com MX   2704 Answer  alt2.gmail-smtp-in.l.google.com 20
+```
+
+`NameExchange` is a mail server. `Preference` says which to try first: the **lowest** number, 5. The others are backups. (It also prints those servers' addresses afterwards, which you can ignore.)
+
+This is why a website and its email can live in completely different places: the A record points at the web host, and the MX records point at the email provider. And it's why moving a website can break email by accident, if someone deletes the MX records while editing.
+
+### TXT: a line of text
+
+A **TXT** record holds free text. Its most common use is proving to some service that you own the domain: the service says "add a TXT record containing this code", then checks it's there. It's also used for email security settings. Real output:
+
+```text
+PS> Resolve-DnsName example.com -Type TXT
+
+Name        Type TTL Section Strings
+----        ---- --- ------- -------
+example.com TXT  300 Answer  {v=spf1 -all}
+example.com TXT  300 Answer  {_k2n1y4vw3qtb4skdx9e7dxt97qrmmq9}
+```
+
+The first one, `v=spf1 -all`, is an email setting meaning "no server is allowed to send email as example.com". The second looks like a code some service asked them to add. In the task, you'll find the practice domain's own TXT record.
+
+### All of them together
+
+| Type | What it does | You'd change it to... |
+| --- | --- | --- |
+| A | Name to IPv4 address | Move a website to a new server |
+| AAAA | Name to IPv6 address | Same, for IPv6 |
+| CNAME | Name to another name (an alias) | Point a name at a hosting service |
+| MX | Where the domain's email goes | Set up or move email |
+| TXT | Free text | Prove you own the domain, or email settings |
+| NS | Which servers are authoritative | Move the domain's DNS to another company |
+
+<details>
+<summary>Quick check: a client moved their website, and since then nobody can email them. Which records would you look at first?</summary>
+
+The MX records. Website and email are separate records, and someone may have deleted or changed the MX records while editing the A record.
+</details>
+
+## TTL and caching: why changes aren't instant
+
+### The problem
+
+Going through root, TLD and authoritative servers on every single lookup would be slow, and would flood those servers. Most names are looked up over and over: everyone in a city opens the same news sites.
+
+So answers are saved and reused. A saved copy is called a **cache**, and there are several along the way: your browser keeps one, Windows keeps one, your router may keep one, and your resolver keeps a big one shared by everyone who uses it.
+
+### TTL
+
+But a saved answer can go out of date. So every record comes with a **TTL**, time to live: how many **seconds** an answer may be saved and reused before it must be asked for again. The domain's owner sets it, on the authoritative server.
+
+You can watch a TTL count down. These are two real lookups of `example.com`, made 7 seconds apart:
+
+```text
+Name        Type TTL Section IPAddress
+----        ---- --- ------- ---------
+example.com A    17  Answer  104.20.23.154
+
+...7 seconds later...
+
+Name        Type TTL Section IPAddress
+----        ---- --- ------- ---------
+example.com A    10  Answer  104.20.23.154
+```
+
+The second answer came from a cache, and it says "you may keep this for 10 more seconds". When it reaches zero, the next lookup asks again and gets a fresh copy with a fresh TTL.
+
+Common TTLs: 300 (5 minutes), 3600 (an hour), 86400 (a day: the NS records above). Groundwork's practice server gives every answer a TTL of 60, which you'll see in the task.
+
+### Why DNS changes "take time to propagate"
+
+Now you can explain one of the most common client questions. Here's a timeline, for a record with a TTL of 3600 (an hour):
+
+1. **9:00.** A customer visits the shop. Their resolver caches "shop is at the old server", for an hour.
+2. **9:10.** You change the A record to the new server. The authoritative server has the new answer immediately.
+3. **9:15.** You check: you see the new site. Your resolver hadn't cached it, so it asked fresh.
+4. **9:30.** The customer visits again. Their resolver still has the old answer, with 30 minutes left on it, so they see the **old** site. Nothing is broken.
+5. **10:00.** Their cached copy expires. Their next visit asks again, and gets the new answer.
+
+People call this "waiting for DNS to **propagate**", as if the change were spreading out. Nothing is actually sent anywhere. Old copies are just expiring, at different times in different places. The longest anyone can see the old answer is roughly the TTL. (Registrars often say "up to 48 hours", partly to be safe and partly because some changes, like NS records, have very long TTLs.)
+
+You can check what different resolvers currently say by asking each one: `nslookup shop.example 1.1.1.1`, then `nslookup shop.example 8.8.8.8`. Different answers mean some still have the old copy.
+
+<Callout title="A useful trick">
+Moving a site next week? Lower the TTL now, for example to 300 seconds (five minutes). Once the old, longer TTL has passed, everyone's copies are short-lived, so the actual move takes effect within minutes. Raise it again afterward.
+</Callout>
+
+<details>
+<summary>Quick check: a record has a TTL of 86400. You change it. What's the longest someone might keep seeing the old answer?</summary>
+
+About a day. 86400 seconds is 24 hours, and a resolver that cached the old answer just before your change may keep using it for that long.
+</details>
+
+## Looking things up yourself: nslookup
+
+### The command
+
+Windows includes **`nslookup`** ("name server lookup"), a command for asking DNS servers questions. It's been around for decades, and it's on Windows, Mac and Linux, so it's what most guides use.
+
+```text
+nslookup shop.groundwork.test 127.0.0.1
+```
+
+| Part | What it means |
+| --- | --- |
+| `nslookup` | Run the lookup command. |
+| `shop.groundwork.test` | The name to look up. |
+| `127.0.0.1` | Optional: **which DNS server** to ask. Here, the one on this computer: Groundwork's practice server. Leave it off to ask your usual resolver. |
+
+To ask for a record type other than A and AAAA, add `-type=` before the name, like `nslookup -type=MX gmail.com`.
+
+### Reading what it prints
+
+This is what it printed against Groundwork's practice server:
+
+```text
+Server:  practice-dns.groundwork.test
+Address:  127.0.0.1
+
+Name:    shop.groundwork.test
+Address:  10.0.0.42
+```
+
+| Lines | What they mean |
+| --- | --- |
+| `Server` and `Address` (the first two) | Which DNS server answered: the practice server, introducing itself by name, at `127.0.0.1`. |
+| `Name` | The name you asked about. |
+| `Address` (the last one) | The answer: `10.0.0.42`. (A private address, from lesson 2. The practice shop is pretend, so its address is too.) |
+
+There's no `Non-authoritative answer` line, because the practice server is authoritative for `groundwork.test`.
+
+And for a name that doesn't exist:
+
+```text
+*** practice-dns.groundwork.test can't find nothing.groundwork.test: Non-existent domain
+Server:  practice-dns.groundwork.test
+Address:  127.0.0.1
+```
+
+`Non-existent domain` is a real answer from the server: "there's no such name". Compare it with `No response from server`, earlier, which means nobody answered at all. The first is a fact about the name. The second is a problem reaching the server.
+
+### One thing that may confuse you in the lab
+
+Before asking for `shop.groundwork.test`, nslookup may first try the name with your network's own suffix tacked on, like `shop.groundwork.test.home`. (Some networks give your computer a suffix like that, and nslookup tries it first.) That name doesn't exist, so the lab's log may show a line like "Query for shop.groundwork.test.home (A): no such name" just before the real one. It's harmless: nslookup then asks for the name exactly as you typed it.
+
+### Resolve-DnsName
+
+PowerShell has its own command, `Resolve-DnsName`, which you met in lesson 1 and have seen all through this lesson. It shows more detail: the record type and the TTL. `-Type` picks the record type, and `-Server` picks which DNS server to ask:
+
+```text
+PS> Resolve-DnsName shop.groundwork.test -Server 127.0.0.1
+
+Name                 Type TTL Section IPAddress
+----                 ---- --- ------- ---------
+shop.groundwork.test A    60  Answer  10.0.0.42
+```
+
+Either command is fine. nslookup is the one you'll find in guides and on every computer. Resolve-DnsName is clearer to read.
+
+### What the lab does
+
+The first task runs Groundwork's practice DNS server, a real DNS server that speaks the real protocol over UDP, on port 53 of your computer. Windows' own nslookup can talk to it with no internet. The lab shows its **zone** (its list of records), lets you change where `shop.groundwork.test` points, and watches the questions arrive. Changing the record and looking it up again is exactly what "updating DNS" means. The only difference from the real world is that nobody has cached the old answer.
+
+<details>
+<summary>Quick check: nslookup says `Non-existent domain`. Is the DNS server down?</summary>
+
+No. The server answered: it said there's no such name. If the server were down or unreachable, you'd see `No response from server` or a time-out instead.
+</details>
 
 <ConsultantNote>
 "It's always DNS" is a running joke in IT because so many outages trace back to it. A site suddenly unreachable, email going missing after a host change, a domain that expired because nobody renewed it: all DNS. Asking "who controls your DNS, and when does the domain renew?" is a great early question with a new client.
@@ -201,12 +617,24 @@ The output first says which server answered (`Server` and `Address`), then the a
 
 | Word | Meaning |
 | --- | --- |
-| **Domain name** | A rented name like `example.com` |
 | **DNS** | The worldwide system that turns names into IP addresses |
-| **Resolver** | The server that does a lookup for you |
-| **Root / TLD / authoritative servers** | The top of the tree / the `.com`-style servers / the source of truth for one domain |
-| **Record** | One DNS entry: A, AAAA, CNAME, MX, TXT |
-| **TTL** | How long an answer may be saved and reused |
+| **Domain name** | A rented name like `example.com` |
+| **Registrar** | A company you rent a domain name from |
+| **Top-level domain (TLD)** | The ending of a name, like `.com` or `.uk` |
+| **Subdomain** | A name made under a domain, like `shop.example.com` |
+| **Resolver** | The DNS server your computer asks, which does the lookup for you |
+| **Root servers** | The top of the tree: they know who handles each ending |
+| **TLD servers** | They know which servers handle each domain with their ending |
+| **Authoritative server** | The source of truth for one domain's records |
+| **Non-authoritative answer** | An answer from a resolver's copy, not the domain's own server |
+| **Record** | One DNS entry: a name, a type and a value |
+| **A / AAAA** | Name to IPv4 / IPv6 address |
+| **CNAME** | Name to another name: an alias |
+| **MX** | Where a domain's email goes |
+| **TXT** | Free text, often proof of ownership |
+| **NS** | Which servers are authoritative for a domain |
 | **Cache** | Saved copies of answers |
-| **Propagation** | A DNS change spreading as old saved copies expire |
-| **`nslookup`** | Windows' command for DNS lookups |
+| **TTL** | How many seconds an answer may be saved and reused |
+| **Propagation** | A DNS change "spreading" as old saved copies expire |
+| **`nslookup`** | The command for asking a DNS server about a name |
+| **`Resolve-DnsName`** | PowerShell's command for the same, showing type and TTL |

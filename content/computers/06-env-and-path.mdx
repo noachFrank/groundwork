@@ -3,8 +3,8 @@ id: env-and-path
 title: Environment variables and PATH
 order: 6
 topic: how-computers-run-software
-minutes: 55
-summary: The hidden settings every program can read, why "is not recognized as a command" happens, and how apps keep passwords out of their code.
+minutes: 65
+summary: The hidden settings every program can read, why "is not recognized as a command" happens, and how apps keep passwords out of their code with environment variables and .env files.
 connectivity: offline
 prerequisites:
   - id: kinds-of-programs
@@ -13,9 +13,9 @@ prerequisites:
   - id: processes-and-ports
     need: essential
     why: Environment variables belong to processes, and are passed on to the processes they start.
-revision: 2
+revision: 3
 teaches: [environment-variable, path-variable, not-recognized, new-terminal-fix, env-inheritance, env-for-secrets, dotenv-file]
-uses: [program-vs-process, nodejs, console-log, javascript-lang, terminal, powershell, command, pipe, redirect, path, absolute-path, secret, api-key, code]
+uses: [program-vs-process, nodejs, console-log, javascript-lang, terminal, powershell, command, pipe, redirect, path, absolute-path, secret, api-key, code, file-types]
 predict:
   id: p1
   type: mcq
@@ -30,17 +30,17 @@ predict:
 tasks:
   - id: path-and-env
     type: terminal
-    title: See PATH at work, then change it
+    title: See PATH at work, change it, and load a .env file
     instructions: |
-      In the last few lessons you ran Groundwork's Node by typing its full path. Here you'll see why plain `node` doesn't work yet, then fix it for one window.
+      In the last few lessons you ran Groundwork's Node by typing its full path. Here you'll see why plain `node` doesn't work yet, then fix it for one window. Then you'll give a program a setting, first by hand and then from a `.env` file.
     steps:
       - text: Open a **new** PowerShell window, go to your practice folder, and make a folder for this lesson.
         command: cd $HOME\Groundwork-Practice; mkdir env-lesson; cd env-lesson
       - text: Environment variables are read with `$env:` and a name. Try your user name.
         command: $env:USERNAME
-      - text: "PATH is a list of folders separated by semicolons. Split it into one folder per line, and save it."
-        command: $env:PATH -split ';' | Out-File path-list.txt
-      - text: Ask where Windows finds `curl`. It searched the PATH folders in order, and found it in System32.
+      - text: "PATH is a list of folders separated by semicolons. Split it into one folder per line, and save it. Then look at the list: these are all the places Windows searches, top to bottom."
+        command: $env:PATH -split ';' | Out-File path-list.txt; Get-Content path-list.txt
+      - text: Ask where Windows finds `curl`. It searched the PATH folders in order, and found curl.exe in System32.
         command: where.exe curl
       - text: Now try Node. Unless you've installed it yourself, you'll get "not recognized", because no folder in PATH contains node.exe.
         command: node --version
@@ -52,7 +52,13 @@ tasks:
         command: $env:GREETING = "Hello from an environment variable"
       - text: "Run one line of JavaScript with Node. `-e` means \"run this bit of code\" instead of a file. `process.env.GREETING` is how JavaScript reads an environment variable, and `console.log` prints it."
         command: node -e "console.log(process.env.GREETING)" | Out-File env-greeting.txt
-      - text: "Close this window and open a new one, then run `node --version` again. It's \"not recognized\" again: changes made with `$env:` last only as long as the window."
+      - text: "Now the `.env` way. Make a file called `.env` with one setting in it. (This is a practice value, not a real secret.)"
+        command: Set-Content .env "SECRET_WORD=pineapple"; Get-Content .env
+      - text: "Ask Node for SECRET_WORD **without** the file. It prints `undefined`, JavaScript's word for \"there's nothing here\": having a `.env` file in the folder does nothing on its own."
+        command: node -e "console.log(process.env.SECRET_WORD)"
+      - text: "Now tell Node to load the file with `--env-file=.env`. Node reads each line and turns it into an environment variable before your code runs. This time it prints the value. Save it."
+        command: node --env-file=.env -e "console.log('The secret word is ' + process.env.SECRET_WORD)" | Out-File env-file-check.txt; Get-Content env-file-check.txt
+      - text: "Close this window and open a new one, then run `node --version` again. It's \"not recognized\" again: changes made with `$env:` last only as long as the window. (The `.env` file is still there, though. It's a file, so it stays until you delete it.)"
     checks:
       - path: env-lesson/path-list.txt
         contains: system32
@@ -63,6 +69,9 @@ tasks:
       - path: env-lesson/env-greeting.txt
         contains: Hello from an environment variable
         hint: Set `$env:GREETING` first, then run the `node -e` step in the same window. Node also needs to be on PATH, from the earlier step.
+      - path: env-lesson/env-file-check.txt
+        contains: The secret word is pineapple
+        hint: Make the `.env` file with the `Set-Content .env ...` step, then run the `node --env-file=.env ...` step in the same folder. Node needs to be on PATH, from the earlier step.
 recall:
   - id: r1
     type: mcq
@@ -93,19 +102,42 @@ recall:
     type: self
     prompt: A friend installed Python, but `python` is "not recognized". Give two possible reasons.
     modelAnswer: The terminal was already open before the install, so it hasn't picked up the new PATH (open a new one). Or the installer didn't add Python to PATH at all, because the "Add python.exe to PATH" box wasn't ticked (rerun the installer, or add the folder to PATH).
+  - id: r5
+    type: mcq
+    prompt: A project folder has a `.env` file with `API_KEY=abc123`. You run `node app.js`, and the code finds API_KEY empty. Why?
+    options:
+      - The .env file is broken
+      - Nothing loaded the file. A .env file only becomes environment variables when a tool reads it, such as `node --env-file=.env app.js`
+      - Windows deletes .env files
+      - API keys can't be stored in files
+    answer: 1
+    why: Windows ignores .env files. Something has to read the file and turn each line into an environment variable, before the code runs.
+  - id: r6
+    type: mcq
+    prompt: Which of these is a correctly written line in a .env file?
+    options:
+      - 'API_KEY = "abc123";'
+      - API_KEY=abc123
+      - $env:API_KEY = "abc123"
+      - '{ "API_KEY": "abc123" }'
+    answer: 1
+    why: One setting per line, NAME=value, with no spaces around the = and no semicolon at the end.
 cards:
   - id: env-var
     front: What is an environment variable?
     back: A named setting, like USERNAME or PATH, that every program can read. Programs inherit them from whatever started them.
   - id: path
     front: What does PATH do?
-    back: It's a list of folders. When you type a command, Windows searches them in order for a matching program.
+    back: It's a list of folders. When you type a command, Windows searches them in order for a matching program, and runs the first one it finds.
   - id: not-recognized
     front: '"X is not recognized as a command". What are the usual causes?'
     back: The program isn't installed, its folder isn't in PATH, or the terminal was open before the install and needs reopening.
   - id: secrets
     front: Where should an app's passwords and API keys live?
     back: In environment variables or a secrets store, not in the code. A local `.env` file is common, and must never be committed to Git.
+  - id: dotenv
+    front: What is a .env file, and how does it get used?
+    back: "A text file of NAME=value lines in a project's folder. It does nothing by itself: a tool such as `node --env-file=.env` reads it and turns each line into an environment variable, which the code then reads."
 testOut:
   - id: t1
     type: mcq
@@ -130,6 +162,8 @@ testOut:
 docs:
   - title: "Microsoft: about Environment Variables (PowerShell)"
     url: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_variables
+  - title: "Node.js: Environment variables and .env files"
+    url: https://nodejs.org/api/environment_variables.html
   - title: "The Twelve-Factor App: Config"
     url: https://12factor.net/config
 videos: []
@@ -140,7 +174,8 @@ videos: []
 - What **environment variables** are: settings that every program can read.
 - What **PATH** is, and why "is not recognized as a command" happens.
 - Why opening a new terminal fixes so many problems.
-- How apps keep passwords and keys out of their code.
+- Why passwords and keys must never be written into code, and where they go instead.
+- What a **`.env` file** is, how to write one, and what actually reads it.
 
 ## Settings every program can see
 
@@ -180,30 +215,80 @@ No. Each window is its own process with its own copy of the environment. Only th
 
 ## PATH: how commands are found
 
-The most important environment variable is **PATH**. It's a list of folders, separated by semicolons:
+### The problem PATH solves
+
+When you type `node`, Windows has to find a file called `node.exe` somewhere on your computer and run it. But your computer has hundreds of thousands of files. Searching all of them every time you typed a command would take far too long.
+
+So Windows doesn't search everywhere. It searches a short list of folders, and only those. That list is the environment variable **PATH**.
+
+Think of losing your keys. You don't search the whole house: you check a few usual places, in order. The hook by the door, then your coat pocket, then the kitchen table. PATH is Windows' list of usual places.
+
+### What PATH looks like
+
+PATH is one long piece of text: folder addresses, separated by semicolons. Split onto separate lines, which you'll do in the task, it looks something like this:
 
 ```text
-C:\Windows\system32;C:\Windows;C:\Program Files\Git\cmd;C:\Users\sam\AppData\Local\Programs\Python\Python313;...
+C:\Windows\system32
+C:\Windows
+C:\Program Files\Git\cmd
+C:\Users\sam\AppData\Local\Programs\Python\Python313
 ```
+
+Notice that PATH holds **folder addresses**, not programs. The programs stay where they are, in those folders.
+
+### How Windows uses it
 
 When you type a command name that isn't built into PowerShell, like `curl` or `node`, Windows does this:
 
 1. Look in the first folder in PATH for a program with that name (like `node.exe`).
 2. Not there? Try the next folder.
 3. Keep going down the list.
-4. Run the **first** match it finds.
+4. Run the **first** match it finds, and stop looking.
 
-If none of the folders has it, you get this:
+Let's follow it for `curl`, with the list above:
+
+- `C:\Windows\system32`: is there a `curl.exe` here? **Yes.** Run it. Done.
+
+And for `node`:
+
+- `C:\Windows\system32`: no `node.exe`.
+- `C:\Windows`: no.
+- `C:\Program Files\Git\cmd`: no.
+- `C:\Users\sam\...\Python313`: no.
+- End of the list. Nothing found.
+
+When nothing is found, you get this:
 
 ```text
 node : The term 'node' is not recognized as the name of a cmdlet, function, script file, or operable program.
 ```
 
-That message almost never means the program is broken. It means **Windows couldn't find it** in any PATH folder.
+That message almost never means the program is broken, or even that it's missing. It means **Windows couldn't find it in any PATH folder**. Groundwork's Node is on your computer right now. It's just in a folder that isn't on the list. That's why, in the last few lessons, you had to type Node's full path.
 
-That's why, in the last few lessons, you had to type Node's full path. Groundwork's Node lives in a folder that isn't on your PATH. In the task, you'll add that folder to the front of PATH, for one window, and then plain `node` will work.
+### Fixing it
 
-`where.exe node` asks Windows "which folder would you find this in?", and lists every match in PATH order. It's the quickest way to check what's going on.
+There are two fixes, and you'll use both in this course:
+
+- **Type the full path** to the program, like you did before. Then Windows doesn't need to search.
+- **Add the program's folder to PATH.** Then plain `node` works. In the task, you'll add Groundwork's Node folder to the front of PATH:
+
+```powershell
+$env:PATH = "C:\...\node;" + $env:PATH
+```
+
+Read it as: "set PATH to: Node's folder, a semicolon, then everything PATH already had". The `+` joins the two pieces of text. Putting the new folder at the front means it's searched first.
+
+### Checking with where.exe
+
+`where.exe` asks Windows: "if I typed this command, which file would you run?" It searches PATH just like Windows does, and lists every match, in order:
+
+```text
+PS> where.exe node
+C:\Users\sam\Groundwork\.runtime\node\node.exe
+C:\Program Files\nodejs\node.exe
+```
+
+Here there are two Nodes. The first line is the one that runs when you type `node`. When a command does something unexpected, or runs the wrong version, `where.exe` is the first thing to check.
 
 <details>
 <summary>Quick check: two different versions of Node are installed in two PATH folders. Which one runs when you type `node`?</summary>
@@ -223,26 +308,112 @@ Changing `$env:PATH` in PowerShell only lasts as long as that window. You'll see
 
 ## Keeping secrets out of code
 
-Programs often need secrets: passwords, database addresses, and API keys (from *Asking good questions*). Writing them straight into the code is a classic and serious mistake. Code gets shared, copied and kept forever, so anyone who gets the code gets the keys.
+### Why secrets can't go in the code
 
-Instead, apps read them from environment variables. In JavaScript, `process.env.NAME` reads one:
+Programs often need **secrets**: passwords, and API keys (from *Asking good questions*), which let the program use a paid service, such as taking card payments or sending text messages.
+
+The tempting thing is to write the key straight into the code:
+
+```javascript
+const apiKey = "sk_live_51Hx9QeL2...";   // DON'T do this
+```
+
+Here's why that's a serious mistake. Code doesn't stay in one place. It gets copied to colleagues' laptops, pasted into chats with AI assistants, and uploaded to code-sharing sites, sometimes publicly by accident. And Git, which you'll meet soon, keeps every old version forever, so deleting the key later doesn't remove it from the history.
+
+Anyone who gets a copy of the code gets the key, and with it they can use the service **as you**, on your bill. Automated programs constantly scan public code for keys, and find new ones within minutes. Companies have run up bills of thousands of dollars overnight this way.
+
+### Where they go instead
+
+The fix: the code says **which setting it needs**, by name, and the actual value comes from an environment variable. In JavaScript, `process.env.NAME` reads one:
 
 ```javascript
 const apiKey = process.env.PAYMENT_API_KEY;
 ```
 
-That line says: "make a name `apiKey` that holds whatever the PAYMENT_API_KEY environment variable says". The code itself contains no secret. Each computer that runs it provides its own.
+That line says: "make a name `apiKey` that holds whatever the PAYMENT_API_KEY environment variable says". The code itself contains no secret, so it's safe to share.
 
-During development, these settings often live in a file called `.env`, in the project's folder. Tools read it and turn each line into an environment variable:
+This has a second benefit. The **same code** can run with **different values** in different places:
+
+| Where it runs | PAYMENT_API_KEY is set to |
+| --- | --- |
+| Your laptop, while you work on it | A **test** key, which fakes payments |
+| The real server, for customers | The **live** key, which takes real money |
+
+Nothing in the code changes. Only the environment does.
+
+<details>
+<summary>Quick check: a teammate says "it's fine, the repository is private". Why is a key in the code still a problem?</summary>
+
+Everyone with access to the code can read the key, including future teammates, contractors and anyone it's copied to. If the code is ever shared or leaked, the key goes with it, and it stays in the history even after it's removed. And the same key ends up used on every computer, instead of a test key on laptops and the live key only on the real server.
+</details>
+
+## .env files
+
+### The problem they solve
+
+Setting environment variables by hand gets tedious. A project might need five or ten settings, and you saw that `$env:` changes vanish when the window closes. Typing them all again every time you open a terminal isn't practical.
+
+So during development, projects keep their settings in a **`.env` file** (said "dot env").
+
+### What one looks like
+
+A `.env` file is a plain text file, named exactly `.env`, nothing before the dot, in the project's main folder. Each line is one setting:
 
 ```text
+# Settings for my laptop. Never share this file.
 PAYMENT_API_KEY=sk_test_abc123
 DATABASE_URL=postgres://localhost/shop
+PORT=3000
 ```
 
+The rules are simple:
+
+- **One setting per line**, written `NAME=value`.
+- **No spaces around the `=`**, and no semicolon at the end.
+- No quotes needed around the value.
+- Lines starting with `#` are comments, ignored.
+- Names are usually in CAPITALS, with underscores between words.
+
+### What actually reads it
+
+This is the part that confuses everyone: **a `.env` file does nothing on its own.** Windows doesn't know about it. If you just run your program, the settings in it don't exist.
+
+Something has to **load** it. That means reading the file, and turning each line into an environment variable, before the code runs. Then the code reads them the normal way, with `process.env`.
+
+```text
+.env file          →   loaded by a tool        →   environment variables   →   your code
+PORT=3000              node --env-file=.env        PORT is "3000"              process.env.PORT
+```
+
+What does the loading depends on the project:
+
+- **Node itself**, with `node --env-file=.env app.js`. You'll do this in the task.
+- **A package** the project uses for it. Many JavaScript projects use one called dotenv, and Python projects use python-dotenv.
+- **The dev server.** Vite, which you'll meet in *What "npm run dev" actually does*, loads `.env` files by itself.
+
+The project's README usually tells you which. In the task, you'll see the difference for yourself: the same Node command prints `undefined` (nothing) without `--env-file=.env`, and the value with it.
+
+### Sharing a project that uses .env
+
+The `.env` file holds the real values, so it's never shared. But a teammate still needs to know **which** settings the project needs. So projects usually include a second file, `.env.example`, with the same names and blank or fake values:
+
+```text
+PAYMENT_API_KEY=
+DATABASE_URL=
+PORT=3000
+```
+
+That one is safe to share. A new teammate copies it to `.env`, then fills in the real values, which someone gives them privately.
+
 <Callout kind="warn" title="The .env rule">
-A `.env` file must **never** be shared or uploaded with the code. You'll see how to stop that happening by accident in the Git module. Leaked keys get found and abused by automated programs within minutes.
+A `.env` file must **never** be shared or uploaded with the code. You'll see how to stop that happening by accident in the Git module. Leaked keys get found and abused by automated programs within minutes. If a key ever does leak, don't just delete it from the code: tell whoever manages the service, so the key can be cancelled and replaced.
 </Callout>
+
+<details>
+<summary>Quick check: you add `API_KEY=abc123` to a project's `.env` file, then run `node app.js`. The code finds API_KEY empty. What's missing?</summary>
+
+Nothing loaded the file. Plain `node app.js` doesn't read `.env`. Run `node --env-file=.env app.js`, or use whatever the project's README says loads it.
+</details>
 
 <ConsultantNote>
 When you review a client's code, search it for passwords and keys. Finding them written into the code, or a `.env` file shared with it, is one of the most common and serious problems in small companies' software, and one of the easiest to fix.
@@ -255,8 +426,10 @@ When you review a client's code, search it for passwords and keys. Finding them 
 | **Environment variable** | A named setting, like USERNAME or PATH, that programs can read |
 | **`$env:NAME`** | How PowerShell reads or sets an environment variable |
 | **Inherit** | A new process gets a copy of the environment of whatever started it |
-| **PATH** | The list of folders Windows searches when you type a command name |
+| **PATH** | The list of folders Windows searches, in order, when you type a command name |
 | **"Not recognized"** | Windows couldn't find a program with that name in any PATH folder |
-| **`where.exe`** | Shows which PATH folder a command would be found in |
+| **`where.exe`** | Shows which file a command would run, by searching PATH |
 | **`process.env.NAME`** | How JavaScript reads an environment variable |
-| **`.env` file** | A file of secret settings for development. Never share it. |
+| **`.env` file** | A text file of `NAME=value` settings for development. A tool must load it. Never share it. |
+| **Loading a .env file** | Reading it and turning each line into an environment variable, for example with `node --env-file=.env` |
+| **`.env.example`** | A safe-to-share copy listing the setting names, without the real values |

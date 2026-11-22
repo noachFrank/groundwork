@@ -3,8 +3,8 @@ id: rest-design
 title: "Designing REST APIs: resources, methods and queries"
 order: 1
 topic: software-talking
-minutes: 60
-summary: How a well-designed REST API is laid out. Covers nouns in the address, methods for actions, PUT versus PATCH, filtering with query strings, and why some methods are safe to repeat. You'll create, change and delete real orders.
+minutes: 90
+summary: How a well-designed REST API is laid out. Covers resources and collections, the four everyday actions, PUT versus PATCH, 201, 204 and Location, filtering with query strings, nested addresses, and which requests are safe to repeat. You'll create, change and delete real orders, first with curl and then from Python.
 connectivity: offline
 prerequisites:
   - id: apis
@@ -13,12 +13,18 @@ prerequisites:
   - id: http
     need: essential
     why: Methods, status codes and headers.
+  - id: config-files
+    need: helpful
+    why: The task reads a JSON answer with ConvertFrom-Json and keeps it in a PowerShell variable.
+  - id: cookies-and-sessions
+    need: helpful
+    why: You first sent POST requests with curl's -d, -i and -X there.
   - id: firewalls-and-vpns
     need: helpful
     why: Finishes the networks module, which comes before this one.
-revision: 1
+revision: 2
 teaches: [resource, collection, crud, put-vs-patch, safe-methods, idempotent, query-string, requests-params, location-header, nested-resources, status-201-204]
-uses: [api, rest, http, http-method, url-path, http-header, status-code, status-families, response-body, json, json-object, api-key-header, requests-intro, requests-get, status-code-attr, response-json-py, keyword-arguments, import-module, function, return-statement, dictionary, dict-key-access, list, for-loop, build-list-pattern, f-string, type-conversion, run-and-check, api-docs]
+uses: [api, rest, http, http-method, url-path, http-header, content-type, status-code, status-families, response-body, json, json-object, api-key, api-key-header, requests-intro, requests-get, status-code-attr, response-json-py, keyword-arguments, import-module, function, return-statement, dictionary, dict-key-access, list, for-loop, build-list-pattern, f-string, type-conversion, run-and-check, api-docs, curl, curl-output-file, practice-folder, powershell, ps-variable, convertfrom-json, pipe]
 predict:
   id: p1
   type: mcq
@@ -31,13 +37,76 @@ predict:
   answer: 1
   why: In REST, the address names the thing (/orders/102) and the method says what to do (DELETE). GET must never change anything, because all sorts of software sends GET requests without asking anyone.
 tasks:
+  - id: rest-by-hand
+    type: terminal
+    title: Create, change and delete an order with curl
+    instructions: |
+      Before writing any Python, you'll do every step of an order's life by hand, and read each raw answer: the status line, the headers and the JSON body. You'll see a 401 turn into a 201 when you add the key, PATCH and PUT behave differently, a query string filter a list, and a DELETE that's safe to repeat.
+
+      You'll use curl's `-s`, `-o` (from *The trip a web request takes*), `-i`, `-d`, `-X` (from *Cookies and sessions*) and `-H`, plus `ConvertFrom-Json` and a PowerShell variable (from *Settings files*). Every new piece is explained in this lesson's Learn section. Groundwork must be running. Nothing here needs the internet.
+    steps:
+      - text: Open PowerShell, go to your practice folder, and make a folder for this lesson.
+        command: cd $HOME\Groundwork-Practice; mkdir rest-lesson; cd rest-lesson
+      - text: "Read the collection, then one resource, then one that doesn't exist. Notice the shapes: `/orders` gives a list in `[ ]`, `/orders/101` gives one object in `{ }`, and `/orders/999` gives a 404 with an error body."
+        command: curl.exe -s http://localhost:4314/orders; curl.exe -s http://localhost:4314/orders/101; curl.exe -s http://localhost:4314/orders/999
+      - text: "Write the new order's details into a file. This JSON will be the request's body. (Keeping it in a file avoids PowerShell's quoting traps.)"
+        command: >-
+          Set-Content new-order.json '{"customer": "Lin", "item": "Desk lamp", "total": 35}'; Get-Content new-order.json
+      - text: "Try to create the order **without** the API key. `-d \"@new-order.json\"` sends the file as the body, which also makes it a POST. `-H` adds a header saying the body is JSON. The answer is `401 Unauthorized`: changing data needs the key."
+        command: >-
+          curl.exe -s -i -o no-key.txt -H "Content-Type: application/json" -d "@new-order.json" http://localhost:4314/orders; Get-Content no-key.txt
+      - text: "The same request, with the key added as a second `-H`. Now it's `201 Created`, with a `location` header pointing at the new order, and the new order (including its new `id`) in the body."
+        command: >-
+          curl.exe -s -i -o created.txt -H "Content-Type: application/json" -H "X-API-Key: practice-key" -d "@new-order.json" http://localhost:4314/orders; Get-Content created.txt
+      - text: "Send the very same POST again, this time keeping the answer in a PowerShell variable. Look at the id: it's a **different, second** order. Sending a POST twice made two things. That's what \"not idempotent\" means."
+        command: >-
+          $order = curl.exe -s -H "Content-Type: application/json" -H "X-API-Key: practice-key" -d "@new-order.json" http://localhost:4314/orders | ConvertFrom-Json; $order
+      - text: "Build the second order's address from its id and keep it in `$url`. `+` joins the two pieces of text."
+        command: $url = "http://localhost:4314/orders/" + $order.id; $url
+      - text: "Change just its status with PATCH. Write the change into a file, then send it with `-X PATCH`. Read the answer: the status is now shipped, and the customer, item and total are untouched."
+        command: >-
+          Set-Content patch.json '{"status": "shipped"}'; curl.exe -s -i -o patched.txt -X PATCH -H "Content-Type: application/json" -H "X-API-Key: practice-key" -d "@patch.json" $url; Get-Content patched.txt
+      - text: "Now send the **same** small body with PUT. PUT means \"replace the whole order with this\", and this body has only a status, so the practice API refuses with `400 Bad Request` and explains why."
+        command: >-
+          curl.exe -s -i -o put-partial.txt -X PUT -H "Content-Type: application/json" -H "X-API-Key: practice-key" -d "@patch.json" $url; Get-Content put-partial.txt
+      - text: "Filter the collection with a query string: only Lin's shipped orders. The address must be in double quotes, because PowerShell treats a bare `&` as a special character."
+        command: >-
+          curl.exe -s -o lin-shipped.txt "http://localhost:4314/orders?customer=Lin&status=shipped"; Get-Content lin-shipped.txt
+      - text: "Delete the order. The answer is `204 No Content`: it worked, and there's no body at all."
+        command: >-
+          curl.exe -s -i -o deleted.txt -X DELETE -H "X-API-Key: practice-key" $url; Get-Content deleted.txt
+      - text: "Send the exact same DELETE again. This time it's `404 Not Found`, but nothing new happened: the order was gone before and it's gone now. Repeating a DELETE is harmless. That's what idempotent means."
+        command: >-
+          curl.exe -s -i -o deleted-again.txt -X DELETE -H "X-API-Key: practice-key" $url; Get-Content deleted-again.txt
+    checks:
+      - path: rest-lesson/no-key.txt
+        contains: Missing or wrong API key
+        hint: "Run the step without the X-API-Key header. It should save a 401 answer into no-key.txt."
+      - path: rest-lesson/created.txt
+        contains: "location: /orders/"
+        hint: Run the step with both `-H` headers and `-i`, so the headers are saved. Check that new-order.json exists in this folder.
+      - path: rest-lesson/patched.txt
+        contains: '"status":"shipped"'
+        hint: Run the `$order = ...` and `$url = ...` steps first, in the same window, then the PATCH step.
+      - path: rest-lesson/put-partial.txt
+        contains: PUT replaces the whole order
+        hint: Run the PUT step after the PATCH step, in the same window, so `$url` and patch.json exist.
+      - path: rest-lesson/lin-shipped.txt
+        contains: '"customer":"Lin"'
+        hint: Run the PATCH step first, so one of Lin's orders is shipped. Then the query string step, with the address in double quotes.
+      - path: rest-lesson/deleted.txt
+        contains: 204 No Content
+        hint: Run the DELETE step with the key, in the same window as the `$url` step.
+      - path: rest-lesson/deleted-again.txt
+        contains: 404 Not Found
+        hint: Run the exact same DELETE a second time, saving to deleted-again.txt.
   - id: rest-crud
     type: python
     title: Create, change and delete an order
     instructions: |
       You'll use: `requests.post`, `.patch`, `.delete`, `json=`, `headers=` and `params=`, all from this lesson, plus `.json()` and `.status_code` from *APIs and JSON*.
 
-      The practice API on your computer needs the header `X-API-Key: practice-key` for anything that changes data. Orders 101 to 103 are read-only, so other lessons keep working. Create your own orders and change those.
+      This is the same order's life as the curl task, now from Python. The practice API on your computer needs the header `X-API-Key: practice-key` for anything that changes data. Orders 101 to 103 are read-only, so other lessons keep working. Create your own orders and change those.
 
       1. `create_order(customer, item, total)` creates an order and returns its new **id**.
       2. `ship(order_id)` changes just its status to `"shipped"` and returns the response's **status code**.
@@ -223,6 +292,56 @@ recall:
     type: self
     prompt: Explain the REST rule of thumb for designing addresses, with an example.
     modelAnswer: The address names a thing (a noun), and the HTTP method says what to do with it. For example, /orders is the collection of orders, /orders/102 is one order, GET reads, POST to the collection creates, PATCH or PUT changes, and DELETE removes. There are no verbs like /getOrders or /deleteOrder in the address.
+  - id: r5
+    type: mcq
+    prompt: "`GET /orders` answers with `[ ... ]` and `GET /orders/101` answers with `{ ... }`. Why the difference?"
+    options:
+      - /orders is a collection, so you get a list of orders. /orders/101 is one resource, so you get one object
+      - The second one is broken
+      - Lists are only sent to logged-in users
+      - There's no difference, both are lists
+    answer: 0
+    why: A collection holds many things of one kind, and comes back as a JSON list. A resource is one thing, with its own address, and comes back as one JSON object.
+  - id: r6
+    type: mcq
+    prompt: 'You POST a new order and get `201 Created` with the header `location: /orders/104`. What does the header tell you?'
+    options:
+      - The address of the order you just created, where you can GET it from now on
+      - Which server handled the request
+      - The customer's address
+      - Where to send the next POST
+    answer: 0
+    why: Location points at the new resource. The id in it (104) matches the id in the response body.
+  - id: r7
+    type: mcq
+    prompt: Your code DELETEs order 104, the connection drops, and you don't know if it arrived. You send it again and get 404. What happened?
+    options:
+      - The first DELETE worked. The order was already gone, so the second one found nothing. Either way it's deleted, which is why DELETE is safe to retry
+      - The order was never there
+      - The second DELETE deleted a different order
+      - The API is broken
+    answer: 0
+    why: DELETE is idempotent. The status of the second answer can differ, but the end result, no order 104, is the same.
+  - id: r8
+    type: mcq
+    prompt: "In Python, `requests.get(BASE + \"/orders\", params={\"customer\": \"Ada Lovelace\"})` sends which address?"
+    options:
+      - BASE + "/orders?customer=Ada+Lovelace", with the space made safe
+      - BASE + "/orders" with the customer in the body
+      - BASE + "/orders/Ada Lovelace"
+      - BASE + "/orders" with a header called params
+    answer: 0
+    why: params= builds the query string from the dictionary, and encodes the space (as +) so the address stays valid.
+  - id: r9
+    type: mcq
+    prompt: Which address is a nested address for "customer 7's invoices"?
+    options:
+      - /customers/7/invoices
+      - /getInvoicesForCustomer?7
+      - /invoices/delete/7
+      - /7
+    answer: 0
+    why: A nested address puts the owning thing first, then the collection that belongs to it. /invoices?customer_id=7 means the same, in the query string style.
 cards:
   - id: crud
     front: Map create, read, update and delete to REST requests on orders.
@@ -236,6 +355,18 @@ cards:
   - id: created
     front: What do 201 and 204 mean, and what's the Location header?
     back: "201 Created: a new resource was made, and Location says its address, like /orders/104. 204 No Content: it worked, and there's nothing to send back, typical after a DELETE."
+  - id: resource-collection
+    front: Resource vs. collection?
+    back: "Collection: all things of one kind, like /orders, which answers with a list. Resource: one thing with its own address, like /orders/101, which answers with one object."
+  - id: put-patch
+    front: PUT vs. PATCH, in one line each?
+    back: "PUT: replace the whole resource with exactly what you send. PATCH: change only the fields you send, and leave the rest alone."
+  - id: query-params
+    front: What's a query string, and how does Python's requests build one?
+    back: "The part after ? in an address, as name=value pairs joined by &, like ?customer=Ada&status=shipped. In Python, params={\"customer\": \"Ada\"} builds it for you, safely encoded."
+  - id: nested
+    front: What's a nested address?
+    back: An address for things that belong to another thing, like /customers/7/orders. Same meaning as /orders?customer_id=7. Keep nesting to one level.
 testOut:
   - id: t1
     type: mcq
@@ -262,6 +393,8 @@ docs:
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods
   - title: "MDN: Idempotent"
     url: https://developer.mozilla.org/en-US/docs/Glossary/Idempotent
+  - title: "MDN: Location header"
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Location
   - title: "Requests: Passing parameters in URLs"
     url: https://requests.readthedocs.io/en/latest/user/quickstart/#passing-parameters-in-urls
 videos: []
@@ -272,19 +405,110 @@ videos: []
 In *APIs and JSON* you met REST and called an API to read orders. This module goes deeper into APIs, starting with how a good one is **designed**. That matters even if you never build one, because you'll judge them, and a well-designed API is easier and safer to use:
 
 - **Resources** and **collections**: nouns in the address.
-- The four everyday actions (**CRUD**) and their methods, including **PUT versus PATCH**.
-- **Query strings** for filtering, and **nested** addresses.
+- The four everyday actions (**CRUD**) and their methods.
+- **201**, **204** and the **Location** header: what success looks like.
+- **PUT versus PATCH**: two ways to change something.
+- **Query strings** for filtering, Python's **`params=`**, and **nested** addresses.
 - **Safe** and **idempotent** methods: which requests can be repeated without harm.
-- **201**, **204** and the **Location** header.
 
-## Nouns in the address, verbs in the method
+You'll do all of it for real against Groundwork's practice API: first by hand with curl, so you can read every answer, then from Python.
 
-REST's central idea fits in one sentence: **the address names a thing, and the method says what to do with it.**
+## What travels in a request, and what comes back
 
-- A **resource** is one thing the API knows about: order 102, customer 7, invoice 5501. Its address is like `/orders/102`.
-- A **collection** is the set of all things of one kind: `/orders`. It's usually plural.
+Everything in this module is built from the same two messages you met in *HTTP*. It's worth having the full picture in front of you before adding anything to it.
 
-The methods do the rest. Almost everything an app does to data is one of four actions, called **CRUD** (create, read, update, delete):
+A **request** has up to four parts:
+
+1. A **method**: what you want done, like GET or POST.
+2. An **address**: which thing you mean, like `/orders/101`.
+3. **Headers**: extra notes, like `X-API-Key: practice-key` or `Content-Type: application/json`.
+4. Sometimes a **body**: data you're sending, like the details of a new order, as JSON.
+
+A **response** has three:
+
+1. A **status line**: a status code and its name, like `200 OK`.
+2. **Headers**: notes from the server.
+3. Usually a **body**: the answer, often JSON.
+
+So far you've mostly sent GET requests, which have no body, and read the body that came back. This lesson adds requests that **send** a body and **change** things. That's where design starts to matter.
+
+## Resources and collections: nouns in the address
+
+### The problem
+
+Imagine an API whose addresses were made up one at a time, as each feature was needed:
+
+```text
+/getOrders
+/fetchOrderById?id=102
+/createNewOrder
+/order_delete?orderId=102
+/updateOrderStatus
+```
+
+Every address is a surprise. Is it `get` or `fetch`? `id` or `orderId`? To use it, you have to look up every single one, and the next API you meet will be different again.
+
+REST fixes this with one central idea: **the address names a thing, and the method says what to do with it.** Once you know an API has orders, you can almost guess every address.
+
+### Resources
+
+A **resource** is one thing the API knows about: order 101, customer 7, invoice 5501. Each one has its own address, usually the kind of thing, then its id:
+
+```text
+/orders/101
+```
+
+Ask for it with GET, and you get that one order back, as one JSON object. Here's the real answer from the practice API:
+
+```text
+PS> curl.exe -s http://localhost:4314/orders/101
+{"id":101,"customer":"Ada","item":"Keyboard","total":49,"status":"shipped"}
+```
+
+The `{ }` braces mean "one object": one order, with its fields.
+
+### Collections
+
+A **collection** is the set of all things of one kind. Its address is the plural word on its own:
+
+```text
+/orders
+```
+
+GET it, and you get a **list**, in `[ ]` square brackets, with one object per order. Trimmed to the three orders the practice API always has:
+
+```text
+PS> curl.exe -s http://localhost:4314/orders
+[{"id":101,"customer":"Ada","item":"Keyboard","total":49,"status":"shipped"},{"id":102,"customer":"Grace","item":"Monitor","total":189,"status":"processing"},{"id":103,"customer":"Ada","item":"USB cable","total":9,"status":"delivered"}]
+```
+
+(You may see more. Orders you create in this module are added to the end.)
+
+So a collection and a resource are related like a filing cabinet drawer and one folder in it. `/orders` is the drawer, `/orders/101` is one folder.
+
+### When the resource isn't there
+
+Ask for a resource that doesn't exist, and a good API says so with a status code, not just an empty answer:
+
+```text
+PS> curl.exe -s -i http://localhost:4314/orders/999
+HTTP/1.1 404 Not Found
+content-type: application/json
+...
+{"error":"No order with that id"}
+```
+
+(`...` marks lines left out here. You'll see them all in the task.)
+
+<details>
+<summary>Quick check: is `/customers` a resource or a collection? What about `/customers/7`?</summary>
+
+`/customers` is the collection: all customers, answered with a list. `/customers/7` is a resource: customer 7, answered with one object.
+</details>
+
+## CRUD: the four everyday actions
+
+Almost everything an app does to data is one of four actions, called **CRUD**: **c**reate, **r**ead, **u**pdate, **d**elete. In REST, each one is an HTTP method, sent to either the collection or one resource:
 
 | Action | Request | Typical answer |
 | --- | --- | --- |
@@ -295,83 +519,382 @@ The methods do the rest. Almost everything an app does to data is one of four ac
 | **Replace** a whole order | `PUT /orders/102` with every field | `200 OK` |
 | **Delete** an order | `DELETE /orders/102` | `204 No Content` |
 
-So there's no `/getOrders`, `/createOrder` or `/deleteOrder`. Once you know an API is RESTful and has orders, you can almost guess its addresses.
+Notice the pattern. You **create** by POSTing to the **collection**, because the new order doesn't have an address yet: the server picks its id. Everything else goes to the **resource's** own address.
 
-## PUT versus PATCH
+So there's no `/getOrders`, `/createOrder` or `/deleteOrder`. The verbs are in the methods, not the addresses.
 
-Both change an existing resource, but differently:
+### Creating one, by hand
 
-- **PUT** means "**replace** it with exactly this". You send the **whole** resource. Anything you leave out could be wiped.
-- **PATCH** means "**change** just these fields". `PATCH /orders/104` with `{"status": "shipped"}` changes the status and leaves everything else alone.
+To create an order, you send a POST to `/orders` with the details in the body, as JSON. With curl, you put the JSON in a file first. Typing JSON straight into a PowerShell command goes wrong, because PowerShell strips out some of the double quotes before curl sees them. A file avoids that completely:
 
-Many APIs use PATCH for everyday edits because it's harder to get wrong. Groundwork's practice API refuses a PUT that's missing fields, with a 400 explaining why. The task's `ship()` needs PATCH.
+```powershell
+Set-Content new-order.json '{"customer": "Lin", "item": "Desk lamp", "total": 35}'
+```
+
+Then send it:
+
+```powershell
+curl.exe -s -i -H "Content-Type: application/json" -H "X-API-Key: practice-key" -d "@new-order.json" http://localhost:4314/orders
+```
+
+That's a long command, so take it apart:
+
+| Part | What it does |
+| --- | --- |
+| `curl.exe` | The program that sends web requests, from *What "npm run dev" actually does* |
+| `-s` | Silent: hide curl's progress messages |
+| `-i` | Include the response's status line and headers in what's shown, not just the body |
+| `-H "Content-Type: application/json"` | Add a header telling the server "the body is JSON" |
+| `-H "X-API-Key: practice-key"` | Add a second header: the API key, needed to change data |
+| `-d "@new-order.json"` | Send a body. The `@` means "read it from this file". Sending a body also makes curl use POST |
+| `http://localhost:4314/orders` | The collection's address |
+
+Without the key, the practice API refuses. Here's the real answer:
+
+```text
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+x-lab: groundwork-practice-api
+content-length: 77
+Date: Sun, 22 Nov 2026 22:56:32 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Missing or wrong API key. Send the header X-API-Key: practice-key"}
+```
+
+With the key, it works. That answer is the next section.
 
 <details>
-<summary>Quick check: you want to change only an order's status. PUT or PATCH?</summary>
+<summary>Quick check: why does a create go to `/orders` and not `/orders/104`?</summary>
 
-PATCH, sending only the status. PUT would replace the whole order with what you send.
+Because the order doesn't exist yet, so it has no id or address. You POST to the collection, and the server chooses the new order's id and tells you.
 </details>
 
-## 201, 204 and Location
+## 201, 204 and Location: what success looks like
 
-Two success codes you'll see constantly in REST APIs:
+"It worked" isn't always `200 OK`. REST APIs use two other success codes, and each tells you something useful.
 
-- **201 Created** answers a POST that made something. A good API also sends a **Location** header with the new resource's address, like `Location: /orders/104`, and usually the new resource in the body, including its new `id`.
-- **204 No Content** means "done, and there's nothing to send back". It's typical after a DELETE. There's no body, so don't call `.json()` on it.
+### 201 Created, and the Location header
+
+Here's the real answer to the create request above, with the key, line by line:
+
+```text
+HTTP/1.1 201 Created
+content-type: application/json
+location: /orders/104
+x-lab: groundwork-practice-api
+content-length: 79
+Date: Sun, 22 Nov 2026 22:56:32 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"id":104,"customer":"Lin","item":"Desk lamp","total":35,"status":"processing"}
+```
+
+- `HTTP/1.1 201 Created`: **201** means "a new resource was made". It's more specific than 200.
+- `content-type: application/json`: the body is JSON.
+- `location: /orders/104`: the **Location** header gives the new resource's **address**. From now on, that's where order 104 lives.
+- `x-lab`, `content-length`, `Date`, `Connection`, `Keep-Alive`: other notes. `x-lab` is the practice API saying who answered, and the rest are about the connection, from *Faster HTTP*. You can ignore them here.
+- The blank line separates the headers from the body.
+- The body is the new order, including the `id` the server chose (104) and a `status` it filled in for you (`processing`).
+
+Header names are written in lowercase by some servers, like this one, and with capitals by others (`Location`). They mean the same thing either way.
+
+Your id may not be 104. The server counts up from 104, and every order anyone creates in the practice API uses the next number.
+
+### 204 No Content
+
+**204 No Content** means "done, and there's nothing to send back". It's typical after a DELETE:
+
+```text
+HTTP/1.1 204 No Content
+x-lab: groundwork-practice-api
+Date: Sun, 22 Nov 2026 22:56:46 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+```
+
+There's no `content-type`, and nothing after the blank line. That has a practical consequence in Python: there's no JSON to read, so **don't call `.json()`** on a 204 response. It fails with an error, because an empty body isn't valid JSON.
+
+<details>
+<summary>Quick check: a POST answers `201 Created`. Where can you find the new resource's address?</summary>
+
+In the Location header (like `location: /orders/104`). Its id is also in the body.
+</details>
+
+## PUT versus PATCH: two ways to change something
+
+### The problem
+
+Order 104 has four fields you can change: customer, item, total and status. Most of the time, you want to change just **one**, like marking it shipped. But sometimes you want to replace the whole record, for example when a form has every field on it. HTTP has a method for each.
+
+### PATCH: change just these fields
+
+**PATCH** means "change only the fields I send, and leave everything else alone". You send a small body with just the change:
+
+```json
+{"status": "shipped"}
+```
+
+Real answer from the practice API, with `-X PATCH` (curl's way of choosing the method):
+
+```text
+HTTP/1.1 200 OK
+content-type: application/json
+...
+{"id":105,"customer":"Lin","item":"Desk lamp","total":35,"status":"shipped"}
+```
+
+The status changed. The customer, item and total are exactly as they were.
+
+### PUT: replace it with exactly this
+
+**PUT** means "**replace** the whole resource with exactly what I send". You're expected to send **every** field. Anything you leave out could be wiped, because "exactly this" didn't include it.
+
+Picture the order as a card in a box. PATCH takes the card out, crosses out one line and writes the new value. PUT throws the card away and puts in the new one you handed over. If your new card only says "status: shipped", that's all that's left.
+
+Real APIs handle a too-small PUT in different ways. Some really do wipe the missing fields. Some fill in defaults. Groundwork's practice API plays safe and refuses. Here's the real answer to the same small body, sent with PUT:
+
+```text
+HTTP/1.1 400 Bad Request
+content-type: application/json
+...
+{"error":"PUT replaces the whole order, so send all four fields: customer, item, total and status. To change just one field, use PATCH."}
+```
+
+That's why many APIs use PATCH for everyday edits: it's much harder to get wrong. The Python task's `ship()` needs PATCH, and its tests check that PUT isn't used.
+
+<details>
+<summary>Quick check: you want to change only an order's total. You send `{"total": 40}` with PUT to an API that doesn't refuse it. What might happen to the order's customer and item?</summary>
+
+They could be wiped, because PUT means "replace the whole order with exactly this", and this only had a total. Use PATCH to change one field.
+</details>
 
 ## Filtering with query strings
 
-A list can be huge, so APIs let you ask for just part of it with a **query string**: everything after a `?` in the address, as `name=value` pairs joined by `&`:
+### The problem
+
+A real shop's `/orders` might hold a million orders. You only want Ada's shipped ones. Downloading all million and picking them out in your own code would be slow for you, slow for the server, and a waste of everyone's network.
+
+So APIs let you ask for just part of a collection with a **query string**: everything after a `?` in the address, as `name=value` pairs joined by `&`:
 
 ```text
 GET /orders?customer=Ada&status=shipped
 ```
 
-It's the standard way to **filter**, **search** and **sort**. Asking the API to filter is much better than downloading everything and filtering in your own code, because the server does the work and sends far less.
+Read it as "the orders collection, where customer is Ada and status is shipped". The path still names the collection. The query string narrows it down. The server does the filtering and sends back only what matches:
 
-In Python, `requests` builds the query string for you with **`params=`**:
-
-```python
-requests.get(BASE + "/orders", params={"customer": "Ada", "status": "shipped"})
+```text
+PS> curl.exe -s "http://localhost:4314/orders?customer=Ada&status=shipped"
+[{"id":101,"customer":"Ada","item":"Keyboard","total":49,"status":"shipped"}]
 ```
 
-It turns the dictionary into `?customer=Ada&status=shipped`, and safely encodes any spaces or symbols, which is easy to get wrong when gluing text together yourself.
+Query strings are the standard way to **filter**, **search** and **sort** a collection. Each API chooses its own names, like `status`, `sort` or `q`, so the documentation tells you which ones it accepts.
 
-### Nested addresses
+### The & trap in PowerShell
 
-When one thing belongs to another, a **nested** address can read naturally: `/customers/7/orders` means "customer 7's orders". It's the same as `/orders?customer_id=7`, and both styles are common. Keep nesting to one level, because `/customers/7/orders/102/items/3/notes` gets unwieldy fast.
+The address above is in **double quotes**, and it has to be. Without them, PowerShell reads `&` as one of its own special characters and refuses to run the command at all:
 
-## Safe and idempotent: can I send it again?
+```text
+The ampersand (&) character is not allowed. The & operator is reserved for future use; wrap an ampersand in double quotation marks ("&") to pass it as part of a string.
+```
 
-Networks fail. A request times out, and you don't know whether it arrived. Can you just send it again? That depends on the method, and REST gives two promises:
+If you see that, put the whole address in double quotes.
 
-- **Safe** methods only **read**. GET is safe. It must never change anything, which is why browsers, caches, link previews and search engines send GET requests freely.
-- **Idempotent** methods have the **same effect whether you send them once or five times**. GET, PUT and DELETE are idempotent: deleting order 102 twice still leaves it deleted (the second attempt probably answers 404, but nothing extra happens). **POST is not**: sending "create an order" twice usually creates **two** orders.
+<details>
+<summary>Quick check: in `/orders?customer=Ada&status=shipped`, which part says which collection, and which part filters it?</summary>
 
-| Method | Safe? | Idempotent? |
-| --- | --- | --- |
-| GET | Yes | Yes |
-| PUT | No | Yes |
-| DELETE | No | Yes |
-| PATCH | No | Usually not guaranteed |
-| POST | No | No |
+`/orders` names the collection. `?customer=Ada&status=shipped` is the query string, which filters it to Ada's shipped orders.
+</details>
 
-That's why the API review task's `GET /orders/102/delete` is dangerous, and why retrying a POST needs care. Stage 4 covers how payment APIs make POST safe to retry.
+## params=: let Python build the query string
+
+You could build a query string in Python by gluing text together: `BASE + "/orders?customer=" + name`. That breaks as soon as a value has a space, an `&` or a `?` in it, because those characters mean something in an address.
+
+Python's `requests` builds it for you with **`params=`**. You give it a dictionary:
+
+```python
+response = requests.get(BASE + "/orders", params={"customer": "Ada", "status": "shipped"})
+print(response.url)
+print(response.json())
+```
+
+Real output, from Groundwork's Python editor:
+
+```text
+http://localhost:4314/orders?customer=Ada&status=shipped
+[{'id': 101, 'customer': 'Ada', 'item': 'Keyboard', 'total': 49, 'status': 'shipped'}]
+```
+
+- `params=` is a keyword argument. Each key becomes a name, and each value becomes its value.
+- `response.url` is the full address that was really sent. It's handy for checking what `params=` built.
+
+Now a value with awkward characters:
+
+```python
+print(requests.get(BASE + "/orders", params={"customer": "Ada Lovelace & co"}).url)
+```
+
+```text
+http://localhost:4314/orders?customer=Ada+Lovelace+%26+co
+```
+
+The spaces became `+` and the `&` became `%26`, so the server sees one value, "Ada Lovelace & co", instead of a broken address. This is called **encoding**, and `params=` does it every time, so you never have to.
+
+<details>
+<summary>Quick check: why not write `BASE + "/orders?customer=" + name` yourself?</summary>
+
+If the name contains a space, `&`, `?` or similar, the address breaks or means something else. params= encodes those characters safely.
+</details>
+
+## Nested addresses
+
+When one thing belongs to another, a **nested** address can read naturally:
+
+```text
+GET /customers/7/orders
+```
+
+Read it left to right: "customer 7, then that customer's orders". It means the same as the query string style:
+
+```text
+GET /orders?customer_id=7
+```
+
+Both styles are common, and you'll meet both. Groundwork's practice API uses the query string style (`/orders?customer=Ada`), so it has no nested addresses for you to try. Many real APIs, like GitHub's (`/repos/{owner}/{repo}/issues`), use nesting a lot.
+
+One rule of thumb: keep nesting to **one level**. `/customers/7/orders` is clear. `/customers/7/orders/102/items/3/notes` is hard to read and hard to change later. Once something has its own id, it usually gets its own top-level address, like `/orders/102`.
+
+<details>
+<summary>Quick check: rewrite `/invoices?customer_id=7` as a nested address.</summary>
+
+`/customers/7/invoices`: customer 7, then that customer's invoices.
+</details>
+
+## Safe methods: GET must only read
+
+### The problem
+
+Lots of software sends GET requests on its own, without anyone clicking anything:
+
+- **Browsers** fetch links ahead of time, so the page opens faster if you click.
+- **Chat apps** fetch a link the moment you paste it, to show a preview.
+- **Search engines** follow every link they find.
+- **Caches and proxies** may repeat a GET whenever they think it helps.
+
+All of them assume one thing: a GET only **reads**.
+
+### The rule
+
+A **safe** method is one that never changes anything on the server. GET is safe. (So is HEAD, which is GET without the body.) POST, PUT, PATCH and DELETE are not: they exist to change things.
+
+Now picture an API with `GET /orders/102/delete`. Someone pastes that link into a team chat to ask about it. The chat app fetches it for a preview, and order 102 is gone. Nobody clicked anything. That's why the API review task's line 4 is dangerous, and why the REST way is `DELETE /orders/102`.
+
+<details>
+<summary>Quick check: a page has a "Cancel my subscription" link that does `GET /subscription/cancel`. What could go wrong?</summary>
+
+Anything that follows links, like a browser prefetching or an email scanner checking links, could cancel the subscription without the person choosing to. Cancelling changes data, so it should be a POST or DELETE.
+</details>
+
+## Idempotent methods: can I send it again?
+
+### The problem
+
+Networks fail. Your code sends a request, and the connection drops before the answer arrives. Did the server get it? You can't tell. Can you just send it again?
+
+It depends on the method. A method is **idempotent** (said "eye-dem-POH-tent") when sending it **once or five times has the same effect**. The answers may differ, but what's left on the server is the same.
+
+### DELETE twice
+
+You saw this in the task. Deleting order 105 once:
+
+```text
+HTTP/1.1 204 No Content
+```
+
+Deleting it again:
+
+```text
+HTTP/1.1 404 Not Found
+...
+{"error":"No order with that id"}
+```
+
+The second **answer** is different, but the **result** isn't: order 105 is gone either way, and nothing extra happened. So if a DELETE times out, sending it again is safe.
+
+### POST twice
+
+Now POST. Send the same "create an order" body twice, and the practice API creates **two** orders, with two different ids (104 and 105 in the run above). If your code retries a POST that actually worked the first time, the customer is charged twice, or gets two parcels. POST is **not** idempotent.
+
+### The whole table
+
+| Method | Safe? | Idempotent? | Why |
+| --- | --- | --- | --- |
+| GET | Yes | Yes | Only reads |
+| PUT | No | Yes | Replacing with the same thing twice leaves the same thing |
+| DELETE | No | Yes | Gone once, still gone |
+| PATCH | No | Not guaranteed | Setting status to shipped twice is fine, but a PATCH like "add 1 to the total" would add 2 |
+| POST | No | No | Each one usually creates a new thing |
+
+Safe always implies idempotent (reading twice changes nothing), but not the other way round: DELETE is idempotent, but certainly not safe.
+
+That's why retrying needs care, which the next lesson takes further. Stage 4 shows how payment APIs make even a POST safe to retry.
+
+<details>
+<summary>Quick check: a PUT that sets order 104 to a full new set of fields times out. Is it safe to send again?</summary>
+
+Yes. PUT is idempotent: replacing the order with the same fields a second time leaves exactly the same order.
+</details>
 
 ## Sending changes from Python
 
-The `requests` methods match the HTTP methods:
+The `requests` package has one function per HTTP method, named after it:
 
 ```python
 KEY = {"X-API-Key": "practice-key"}
 
-requests.post(BASE + "/orders", json={"customer": "Lin", "item": "Desk lamp", "total": 35}, headers=KEY)
-requests.patch(BASE + "/orders/104", json={"status": "shipped"}, headers=KEY)
-requests.delete(BASE + "/orders/104", headers=KEY)
+response = requests.post(BASE + "/orders", json={"customer": "Lin", "item": "Desk lamp", "total": 35}, headers=KEY)
+print(response.status_code)
+print(response.headers["Location"])
+print(response.json())
 ```
 
-- **`json=`** turns a Python dictionary into a JSON body and sets the `Content-Type: application/json` header for you.
-- **`headers=`** adds headers, here the API key. The practice API answers 401 without it.
+Real output:
+
+```text
+201
+/orders/118
+{'id': 118, 'customer': 'Lin', 'item': 'Desk lamp', 'total': 35, 'status': 'processing'}
+```
+
+- **`requests.post(...)`** sends a POST. There's also `requests.patch`, `requests.put` and `requests.delete`, which work the same way.
+- **`json=`** takes a Python dictionary, turns it into a JSON body, and adds the `Content-Type: application/json` header for you. It does what `-d "@new-order.json"` and the first `-H` did in curl.
+- **`headers=`** adds headers, here the API key, like the second `-H`.
+- **`response.headers["Location"]`** reads one response header. Capitals don't matter here: `"location"` works too.
+
+Changing and deleting follow the same pattern:
+
+```python
+response = requests.patch(BASE + "/orders/118", json={"status": "shipped"}, headers=KEY)
+print(response.status_code, response.json())
+response = requests.delete(BASE + "/orders/118", headers=KEY)
+print(response.status_code, repr(response.text))
+```
+
+```text
+200 {'id': 118, 'customer': 'Lin', 'item': 'Desk lamp', 'total': 35, 'status': 'shipped'}
+204 ''
+```
+
+`response.text` is the body as plain text, and after a 204 it's empty: `''`. (`repr()` just prints it with its quotes, so you can see it's empty.)
+
+Leave out `headers=KEY`, and you get the same 401 you saw with curl:
+
+```text
+401 {'error': 'Missing or wrong API key. Send the header X-API-Key: practice-key'}
+```
 
 <ConsultantNote>
 When you evaluate a vendor's API for a client, design quality is a real signal. Consistent nouns, correct methods, proper status codes and filtering on the server usually mean a careful team and fewer surprises. Verbs in addresses, GETs that change data, and "200 OK" with an error message inside usually mean a long, expensive integration. Say so early, before the client commits.
@@ -381,14 +904,17 @@ When you evaluate a vendor's API for a client, design quality is a real signal. 
 
 | Word | Meaning |
 | --- | --- |
-| **Resource** | One thing an API knows about, like /orders/102 |
-| **Collection** | All things of one kind, like /orders |
+| **Resource** | One thing an API knows about, with its own address, like /orders/102. Answers with one object |
+| **Collection** | All things of one kind, like /orders. Answers with a list |
 | **CRUD** | Create, read, update, delete: POST, GET, PATCH/PUT, DELETE |
+| **201 Created** | A new resource was made |
+| **Location header** | Where a newly created resource lives, like /orders/104 |
+| **204 No Content** | It worked, and there's no body. Don't call .json() on it |
 | **PUT vs. PATCH** | Replace the whole resource / change only the fields sent |
+| **Query string** | The `?name=value&…` part of an address, for filtering and sorting |
+| **`params=`** | Makes requests build and encode the query string for you |
+| **Nested address** | /customers/7/orders: things that belong to another thing |
 | **Safe method** | Only reads, never changes anything (GET) |
 | **Idempotent** | Same effect whether sent once or many times (GET, PUT, DELETE) |
-| **Query string** | The `?name=value&…` part of an address, for filtering and sorting |
-| **`params=`** | Makes requests build the query string for you |
-| **Location header** | Where a newly created resource lives |
-| **Nested address** | /customers/7/orders: things that belong to another thing |
-| **201 / 204** | Created / done, with nothing to send back |
+| **`-H`, `-d "@file"`, `-X`** | curl: add a header / send a file as the body / choose the method |
+| **`json=` / `headers=`** | requests: send a dictionary as a JSON body / add headers |
