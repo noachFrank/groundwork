@@ -321,7 +321,11 @@ export class PracticeApi {
           });
           statuses.push(res.status);
           this.webhooksSent++;
-        } catch {
+        } catch (e) {
+          // A receiver that's running but slow is a different problem from one that isn't running.
+          if (e instanceof Error && e.name === 'TimeoutError') {
+            return c.json({ error: `Your receiver at ${target.href} didn't answer within 5 seconds. A real sender would count this as a failed delivery and try again later.` }, 504);
+          }
           return c.json({ error: `Couldn't reach your receiver at ${target.href}. Is it running, on that port?` }, 502);
         }
       }

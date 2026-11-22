@@ -12,6 +12,7 @@ function __gwRunJs(code, tests) {
   function fmt(v) {
     if (typeof v === 'string') return v;
     if (v === undefined) return 'undefined';
+    if (typeof v === 'number') return String(v); // JSON would print NaN and Infinity as null
     if (typeof v === 'function') return '[Function ' + (v.name || 'anonymous') + ']';
     try { var j = JSON.stringify(v); return j === undefined ? String(v) : j; } catch (e) { return String(v); }
   }

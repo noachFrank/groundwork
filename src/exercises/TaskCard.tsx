@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState, type ComponentType } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api.ts';
 import { Rich } from '../components/Rich.tsx';
 import { NeedsInternet } from '../online.tsx';
-import type { LessonProgress, Task, TaskResult } from '../../shared/types.ts';
+import type { JavascriptTask, LessonProgress, PrerequisiteInfo, PythonTask, SqlTask, Task, TaskResult } from '../../shared/types.ts';
 import { ArchitectureTaskView } from './ArchitectureTask.tsx';
 import { CaseTaskView } from './CaseTask.tsx';
 import { ExplainTaskView } from './ExplainTask.tsx';
@@ -45,7 +46,61 @@ export interface TaskApi {
   alreadyPassed: boolean;
 }
 
-export function TaskCard({ index, lessonId, task, result, onProgress }: { index: number; lessonId: string; task: Task; result?: TaskResult; onProgress: (p: LessonProgress) => void }) {
+/** Failed runs before the "Stuck?" panel appears, and before the worked answer can be opened. */
+const STUCK_AFTER = 3;
+const SHOW_ANSWER_AFTER = 5;
+
+type CodeTask = PythonTask | JavascriptTask | SqlTask;
+const isCodeTask = (t: Task): t is CodeTask => t.type === 'python' || t.type === 'javascript' || t.type === 'sql';
+const isDone = (s: PrerequisiteInfo['status']) => s === 'completed' || s === 'tested_out';
+
+/**
+ * Help for a learner who keeps failing a code task. A friend testing Groundwork ran one
+ * task 24 times without finishing the lesson it depended on, and nothing on screen said so.
+ */
+function StuckHelp({ task, failures, prerequisites }: { task: CodeTask; failures: number; prerequisites: PrerequisiteInfo[] }) {
+  const [showAnswer, setShowAnswer] = useState(false);
+  const missing = prerequisites.filter((p) => p.need === 'essential' && !isDone(p.status));
+  const language = task.type === 'sql' ? 'sql' : task.type;
+
+  return (
+    <div className="feedback neutral stuck-help">
+      <strong>Stuck? That's normal, and here's what helps.</strong>
+      {missing.length > 0 && (
+        <p>
+          This task builds on {missing.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 && (i === missing.length - 1 ? ' and ' : ', ')}
+              <Link to={`/lessons/${p.id}`}>{p.title}</Link>
+            </span>
+          ))}
+          , which you haven't done yet. {missing.length === 1 && missing[0].why ? `(${missing[0].why}) ` : ''}
+          It will make much more sense after that. Your work here is saved, so you can come back.
+        </p>
+      )}
+      <ul>
+        <li>Read the first ✗ line above. Its message says what the check expected, and what you gave it.</li>
+        <li>Change one thing at a time, then run it again, so you can see what each change does.</li>
+        <li>Go back to the Learn step and find the example closest to this task. Most tasks follow one of them closely.</li>
+        <li>Ask your AI tutor for a <em>hint</em>, not the answer: paste the task, your code and the ✗ message (see <em>Using AI as a tutor</em>).</li>
+      </ul>
+      {failures >= SHOW_ANSWER_AFTER &&
+        (showAnswer ? (
+          <>
+            <p>
+              Here's one answer that passes. Find the line where yours is different and work out <em>why</em> it matters. Then close this, press <strong>Start over</strong>, and type it yourself without looking.
+            </p>
+            <Rich text={'```' + language + '\n' + task.solution.trimEnd() + '\n```'} />
+            <button className="btn small ghost" onClick={() => setShowAnswer(false)}>Hide the answer</button>
+          </>
+        ) : (
+          <button className="btn small ghost" onClick={() => setShowAnswer(true)}>Show me a worked answer</button>
+        ))}
+    </div>
+  );
+}
+
+export function TaskCard({ index, lessonId, task, result, onProgress, prerequisites = [] }: { index: number; lessonId: string; task: Task; result?: TaskResult; onProgress: (p: LessonProgress) => void; prerequisites?: PrerequisiteInfo[] }) {
   const [error, setError] = useState<string | null>(null);
   const report = useCallback(
     async (passed: boolean, score?: number, detail?: unknown) => {
@@ -75,6 +130,9 @@ export function TaskCard({ index, lessonId, task, result, onProgress }: { index:
       <Rich text={task.instructions} />
       <View task={task} api={taskApi} />
       {error && <div className="feedback bad">{error}</div>}
+      {isCodeTask(task) && result && !result.passed && result.attempts >= STUCK_AFTER && (
+        <StuckHelp task={task} failures={result.attempts} prerequisites={prerequisites} />
+      )}
     </>
   );
 

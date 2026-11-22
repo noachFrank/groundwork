@@ -105,7 +105,7 @@ export function LessonPage() {
           {step === 'predict' && <PredictStep lesson={lesson} progress={progress} onDone={update} next={() => goTo('learn')} />}
           {step === 'learn' && <LearnStep lesson={lesson} next={() => goTo('do')} />}
           {step === 'do' && (
-            <DoStep lesson={lesson} progress={progress} onProgress={update} doPassed={doPassed} next={() => goTo('recall')} />
+            <DoStep lesson={lesson} progress={progress} prerequisites={data.prerequisites} onProgress={update} doPassed={doPassed} next={() => goTo('recall')} />
           )}
           {step === 'recall' && (
             <RecallStep
@@ -210,7 +210,7 @@ function LearnStep({ lesson, next }: { lesson: Lesson; next: () => void }) {
   );
 }
 
-function DoStep({ lesson, progress, onProgress, doPassed, next }: { lesson: Lesson; progress: LessonProgress; onProgress: (p: LessonProgress) => void; doPassed: boolean; next: () => void }) {
+function DoStep({ lesson, progress, prerequisites, onProgress, doPassed, next }: { lesson: Lesson; progress: LessonProgress; prerequisites: PrerequisiteInfo[]; onProgress: (p: LessonProgress) => void; doPassed: boolean; next: () => void }) {
   return (
     <section>
       <p className="muted do-intro">Reading isn't enough to finish a lesson. Each required task below gets checked.</p>
@@ -222,6 +222,7 @@ function DoStep({ lesson, progress, onProgress, doPassed, next }: { lesson: Less
           task={t}
           result={progress.tasks.find((r) => r.taskId === t.id)}
           onProgress={onProgress}
+          prerequisites={prerequisites}
         />
       ))}
       <div className="card next-card">

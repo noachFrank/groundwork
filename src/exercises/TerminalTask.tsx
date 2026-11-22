@@ -12,9 +12,10 @@ interface Result {
 export function TerminalTaskView({ task, api }: { task: TerminalTask; api: TaskApi }) {
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
-  const { data: about } = useApi<{ practicePath: string; nodeDir: string }>('/about');
+  const { data: about } = useApi<{ practicePath: string; nodeDir: string; appDir: string }>('/about');
   // Lessons write {{nodeDir}} for the folder holding the Node that came with Groundwork.
-  const fill = (text: string) => text.replaceAll('{{nodeDir}}', about?.nodeDir ?? '…');
+  // and {{appDir}} for Groundwork's own folder.
+  const fill = (text: string) => text.replaceAll('{{nodeDir}}', about?.nodeDir ?? '…').replaceAll('{{appDir}}', about?.appDir ?? '…');
   return (
     <>
       {about && (

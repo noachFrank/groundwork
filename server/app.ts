@@ -1,4 +1,5 @@
 import { dirname } from 'node:path';
+import { APP_ROOT } from './paths.ts';
 import { Hono } from 'hono';
 import { STEPS, type Content, type LabName, type ReviewRating, type StepName, type TerminalTask } from '../shared/types.ts';
 import type { Connectivity } from './connectivity.ts';
@@ -36,7 +37,7 @@ export function createApi({ store, content, connectivity, labs, practicePath, da
   api.get('/connectivity', async (c) => c.json({ online: await connectivity.check(c.req.query('force') === '1') }));
 
   // nodeDir is the folder of the Node that runs Groundwork, so lessons can use it with no install.
-  api.get('/about', (c) => c.json({ version, practicePath, dataPath, nodeDir: dirname(process.execPath), labsUnavailable: labs.unavailable, developerName: developerName ?? null }));
+  api.get('/about', (c) => c.json({ version, practicePath, dataPath, nodeDir: dirname(process.execPath), appDir: APP_ROOT, labsUnavailable: labs.unavailable, developerName: developerName ?? null }));
   api.get('/curriculum', (c) =>
     c.json({ curriculum: content.curriculum, modules: content.modules, lessons: store.summaries() }),
   );

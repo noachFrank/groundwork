@@ -15,6 +15,7 @@
     "test": "vitest run",
     "check-content": "tsx scripts/check-content.ts",
     "feedback-report": "tsx scripts/feedback-report.ts",
+    "check-text": "tsx scripts/check-text.ts",
     "e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {

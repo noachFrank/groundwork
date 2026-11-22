@@ -131,6 +131,9 @@ th { font-weight: 600; color: var(--muted); font-size: .82rem; }
 .feedback.bad { background: var(--bad-soft); border-color: var(--bad); }
 .feedback.neutral { background: var(--surface-2); border-color: var(--muted); }
 .feedback p:last-child { margin-bottom: 0; }
+.stuck-help ul { margin: 8px 0; padding-left: 20px; }
+.stuck-help li { margin: 4px 0; }
+.stuck-help .rich-code { margin: 8px 0; }
 .model { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; margin: 10px 0; }
 
 .checklist { list-style: none; padding: 0; }

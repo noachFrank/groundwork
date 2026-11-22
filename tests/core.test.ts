@@ -1,7 +1,7 @@
 import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { Resolver } from 'node:dns';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi } from '../server/app.ts';
 import { Connectivity } from '../server/connectivity.ts';
@@ -15,6 +15,7 @@ import { addDays, localDay, weekStart } from '../shared/dates.ts';
 import { pickNextLesson } from '../shared/next-lesson.ts';
 import { buildPlanItems, generateSchedule } from '../shared/plan.ts';
 import type { Ports } from '../shared/ports.ts';
+import type { TerminalTask } from '../shared/types.ts';
 import { findCycles, validateContent } from '../shared/validate.ts';
 
 
@@ -32,17 +33,24 @@ function makeStore(now?: () => Date) {
   return { store: new Store(db, content, now), db, dir };
 }
 
-function passLesson(store: Store, id: string) {
-  const lesson = store.lesson(id)!;
-  for (const t of lesson.tasks) if (t.required) store.recordTask(id, t.id, true, 100);
+/** Every recall answer right. Built from the lesson, so rewriting a lesson doesn't break the tests. */
+function rightRecall(store: Store, id: string) {
   const responses: Record<string, any> = {};
-  for (const q of lesson.recall) {
+  for (const q of store.lesson(id)!.recall) {
     if (q.type === 'mcq') responses[q.id] = { response: q.answer };
     if (q.type === 'short') responses[q.id] = { response: q.answerText };
     if (q.type === 'self') responses[q.id] = { response: 'x', selfCorrect: true };
   }
-  return store.recordRecall(id, responses);
+  return responses;
 }
+
+function passLesson(store: Store, id: string) {
+  const lesson = store.lesson(id)!;
+  for (const t of lesson.tasks) if (t.required) store.recordTask(id, t.id, true, 100);
+  return store.recordRecall(id, rightRecall(store, id));
+}
+
+const cardCount = (id: string) => content.lessons.find((l) => l.id === id)!.cards.length;
 
 describe('course content', () => {
   it('is valid, with all nine exercise types present', () => {
@@ -62,10 +70,12 @@ describe('progress tracking', () => {
   it('only completes a lesson once both Do and Recall pass', () => {
     const { store } = makeStore();
     const lesson = store.lesson('the-trip')!;
-    const right = { r1: { response: 1 }, r2: { response: 'DNS' }, r3: { response: 'x', selfCorrect: true } };
-    expect(store.recordRecall(lesson.id, right).passed).toBe(true);
+    expect(store.recordRecall(lesson.id, rightRecall(store, lesson.id)).passed).toBe(true);
     expect(store.progress(lesson.id).status).toBe('in_progress');
-    store.recordTask(lesson.id, lesson.tasks[0].id, true);
+    const required = lesson.tasks.filter((t) => t.required);
+    for (const t of required.slice(0, -1)) store.recordTask(lesson.id, t.id, true);
+    expect(store.progress(lesson.id).status).toBe('in_progress');
+    store.recordTask(lesson.id, required[required.length - 1].id, true);
     expect(store.progress(lesson.id).status).toBe('completed');
     expect(store.cardsForLesson(lesson.id)).toHaveLength(lesson.cards.length);
   });
@@ -107,7 +117,7 @@ describe('progress tracking', () => {
     fresh.importAll(backup);
     expect(fresh.progress('the-trip').status).toBe('completed');
     expect(fresh.progress('the-trip').seconds).toBe(60);
-    expect(fresh.cardsForLesson('the-trip')).toHaveLength(3);
+    expect(fresh.cardsForLesson('the-trip')).toHaveLength(cardCount('the-trip'));
     expect(() => fresh.importAll({ hello: 'world' })).toThrow(/not a Groundwork backup/);
   });
 
@@ -146,11 +156,11 @@ describe('review scheduling', () => {
     passLesson(store, 'the-trip');
     expect(store.dueCards().cards).toHaveLength(0);
     now = new Date('2026-07-01T12:00:00');
-    const due = store.dueCards().cards;
-    expect(due).toHaveLength(3);
+    const due = store.dueCards(true).cards;
+    expect(due).toHaveLength(cardCount('the-trip'));
     const next = store.rateCard(due[0].id, 'good')!;
     expect(new Date(next.due).getTime()).toBeGreaterThan(now.getTime());
-    expect(store.dueCards().cards).toHaveLength(2);
+    expect(store.dueCards(true).cards).toHaveLength(cardCount('the-trip') - 1);
   });
 
   it('"Need to review" brings cards back today, first in line', () => {
@@ -158,8 +168,8 @@ describe('review scheduling', () => {
     const { store } = makeStore(() => now);
     passLesson(store, 'the-trip');
     store.setFlags('the-trip', { needReview: true });
-    expect(store.dueCards().cards).toHaveLength(3);
-    for (const c of store.dueCards().cards) store.rateCard(c.id, 'good');
+    expect(store.dueCards(true).cards).toHaveLength(cardCount('the-trip'));
+    for (const c of store.dueCards(true).cards) store.rateCard(c.id, 'good');
     expect(store.progress('the-trip').needReview).toBe(false);
   });
 
@@ -170,7 +180,7 @@ describe('review scheduling', () => {
     passLesson(store, 'the-trip');
     now = new Date('2026-08-01T12:00:00');
     expect(store.dueCards().cards).toHaveLength(2);
-    expect(store.dueCards(true).cards).toHaveLength(3);
+    expect(store.dueCards(true).cards).toHaveLength(cardCount('the-trip'));
   });
 });
 
@@ -341,9 +351,12 @@ describe('API and labs', () => {
     mkdirSync(practice, { recursive: true });
     let r = await (await call('/lessons/the-trip/tasks/first-request/check', { method: 'POST', body: '{}' })).json();
     expect(r.result.passed).toBe(false);
-    writeFileSync(join(practice, 'hello.txt'), 'Hello from the Groundwork lab');
-    writeFileSync(join(practice, 'fetch.bat'), 'curl.exe ...');
-    writeFileSync(join(practice, 'from-bat.txt'), 'Hello from the Groundwork lab');
+    // Make exactly the files the task's checks look for.
+    const task = content.lessons.find((l) => l.id === 'the-trip')!.tasks.find((t) => t.id === 'first-request') as TerminalTask;
+    for (const c of task.checks) {
+      mkdirSync(dirname(join(practice, c.path)), { recursive: true });
+      writeFileSync(join(practice, c.path), c.contains ?? 'done');
+    }
     r = await (await call('/lessons/the-trip/tasks/first-request/check', { method: 'POST', body: '{}' })).json();
     expect(r.result.passed).toBe(true);
     expect(r.progress.tasks[0].passed).toBe(true);

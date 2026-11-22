@@ -75,7 +75,7 @@ function PortsLab({ task, api }: { task: LabTask; api: TaskApi }) {
       <p>Open PowerShell (press the Windows key, type <code>powershell</code>, press Enter) and run these one at a time. Same computer, different port:</p>
       <CommandLine command={`curl.exe http://localhost:${PORTS.site}/whoami`} />
       <CommandLine command={`curl.exe http://localhost:${PORTS.http}/whoami`} />
-      <p className="muted small">Then try a port where nothing is listening, <code>curl.exe http://localhost:4399/whoami</code>. You'll get a "connection refused" kind of error. That's what a closed port looks like.</p>
+      <p className="muted small">Then try a port where nothing is listening, <code>curl.exe http://localhost:4389/whoami</code>. You'll get a "connection refused" kind of error. That's what a closed port looks like.</p>
       <Goals state={state} api={api} />
       <LogView state={state} />
     </>
