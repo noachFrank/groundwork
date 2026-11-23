@@ -44,9 +44,9 @@ tasks:
       - text: Ask which HTTP version a request used. `-w` prints a detail about the request when it's done, and `-o NUL` throws the body away. The practice server speaks HTTP/1.1.
         command: curl.exe -s -o NUL -w "%{http_version}" http://localhost:4314/hello > version.txt; Get-Content version.txt
       - text: "See keep-alive. Give curl the same address twice, and it sends both requests. `-v --stderr reuse.txt` saves curl's notes, and `Select-String` picks out the two lines that matter: one **Established connection**, then **Reusing existing connection** for the second request. One handshake, two requests."
-        command: curl.exe -s -v --stderr reuse.txt -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello; Select-String "Established|Reusing" reuse.txt
+        command: curl.exe -s -v --stderr reuse.txt -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello; Select-String "Established|Connected to|Reusing|Re-using" reuse.txt
       - text: "Now the contrast. `-H \"Connection: close\"` asks the server to hang up after each answer, the way the earliest HTTP worked. This time you'll see **two** Established lines: a new connection, and a new handshake, for each request."
-        command: 'curl.exe -s -v --stderr no-reuse.txt -H "Connection: close" -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello; Select-String "Established|Reusing" no-reuse.txt'
+        command: 'curl.exe -s -v --stderr no-reuse.txt -H "Connection: close" -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello; Select-String "Established|Connected to|Reusing|Re-using" no-reuse.txt'
       - text: Fetch the catalog. `-D` saves the response headers to a file. Find the ETag and Cache-Control headers.
         command: curl.exe -s -D first-headers.txt -o catalog.json http://localhost:4314/catalog; Get-Content first-headers.txt
       - text: Ask again, sending the ETag back in an If-None-Match header, the way a browser would. The server answers 304 Not Modified, with no body at all.
@@ -59,7 +59,7 @@ tasks:
         contains: "1.1"
         hint: Run the `-w "%{http_version}"` step, with Groundwork running.
       - path: cache-lesson/reuse.txt
-        contains: Reusing existing
+        contains: existing
         hint: Run the keep-alive step, giving curl the same address twice in one command.
       - path: cache-lesson/no-reuse.txt
         contains: "Connection: close"
@@ -317,7 +317,7 @@ If you give curl the same address twice in one command, it sends both requests. 
 
 ```text
 > curl.exe -s -v --stderr reuse.txt -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello
-> Select-String "Established|Reusing" reuse.txt
+> Select-String "Established|Connected to|Reusing|Re-using" reuse.txt
 
 reuse.txt:7:* Established connection to localhost (127.0.0.1 port 4314) from 127.0.0.1 port 52556
 reuse.txt:38:* Reusing existing http: connection with host localhost
@@ -326,13 +326,14 @@ reuse.txt:38:* Reusing existing http: connection with host localhost
 - `-o NUL -o NUL`: one `-o` for each address. `NUL` is Windows' "throw it away" file, because here you only care about the connection, not the replies.
 - **Established connection**: the first request opens a connection. That's the handshake.
 - **Reusing existing … connection**: the second request rides on the same one. No handshake.
-- `Select-String "Established|Reusing" reuse.txt` searches the file for lines containing either word (`|` means "or" here) and shows the file name and line number of each match.
+- `Select-String "Established|Connected to|Reusing|Re-using" reuse.txt` searches the file for lines containing any of those words (`|` means "or" here) and shows the file name and line number of each match.
+- Older versions of curl, which come with older versions of Windows, word these lines differently: `Connected to localhost` instead of **Established connection**, and `Re-using existing connection` instead of **Reusing existing**. They mean the same thing, which is why the search looks for both.
 
 Now the contrast. The request header `Connection: close` asks the server to hang up after each answer, the old way:
 
 ```text
 > curl.exe -s -v --stderr no-reuse.txt -H "Connection: close" -o NUL -o NUL http://localhost:4314/hello http://localhost:4314/hello
-> Select-String "Established|Reusing" no-reuse.txt
+> Select-String "Established|Connected to|Reusing|Re-using" no-reuse.txt
 
 no-reuse.txt:7:* Established connection to localhost (127.0.0.1 port 4314) from 127.0.0.1 port 52558
 no-reuse.txt:45:* Established connection to localhost (127.0.0.1 port 4314) from 127.0.0.1 port 52560

@@ -47,8 +47,8 @@ tasks:
         command: Remove-Item $HOME\Groundwork-Practice\bash-lesson\*.log; Get-ChildItem | Out-File after-delete.txt; Get-Content after-delete.txt
       - text: "No undo: open the Recycle Bin. The two .log files aren't there. Deleting from a terminal skips the Recycle Bin, on Windows and on Linux. Close the Recycle Bin window when you've looked."
         command: explorer.exe shell:RecycleBinFolder
-      - text: "A failed step that carries on: try to go into a folder called `releases`, which doesn't exist, then ask where you are and save it. Read the red error, then the answer: you're still in bash-lesson. The command after the failed `cd` ran anyway, in the old folder. If it had been a delete, it would have deleted here."
-        command: cd releases; Get-Location | Out-File where-am-i.txt; Get-Content where-am-i.txt
+      - text: "A failed step that carries on: try to go into a folder called `releases`, which doesn't exist, then ask where you are and save it. Read the red error, then the answer: you're still in bash-lesson. The command after the failed `cd` ran anyway, in the old folder. If it had been a delete, it would have deleted here. (`-Width 500` stops PowerShell cutting a long folder path short with `...` when it saves it.)"
+        command: cd releases; Get-Location | Out-File where-am-i.txt -Width 500; Get-Content where-am-i.txt
     checks:
       - path: bash-lesson/after-delete.txt
         contains: Logo.txt
@@ -56,7 +56,7 @@ tasks:
         hint: "Make the four files first, then run the `Remove-Item ...\\*.log; Get-ChildItem | Out-File after-delete.txt` step, inside the bash-lesson folder."
       - path: bash-lesson/where-am-i.txt
         contains: bash-lesson
-        hint: "Run the `cd releases; Get-Location | Out-File where-am-i.txt` step while you're in the bash-lesson folder. The red error is expected."
+        hint: "Run the `cd releases; Get-Location | Out-File where-am-i.txt -Width 500` step while you're in the bash-lesson folder. The red error is expected."
   - id: deploy-script
     type: flaw
     title: The deploy script that deleted the wrong thing
