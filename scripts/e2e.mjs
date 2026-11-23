@@ -1,5 +1,8 @@
 // `npm run e2e`. Drives a real browser through the app against a running copy.
-//   node scripts/e2e.mjs [--offline] [--screenshots=<folder>]
+//   node scripts/e2e.mjs [--offline] [--screenshots=<folder>] [--from=<lesson-id>]
+//
+// --from starts at that lesson, to retry a failure without redoing the whole course. Lessons
+// before it aren't done, so a later lesson that builds on their files may still fail.
 //
 // Start the app first. For the offline run, start it with GROUNDWORK_FORCE_OFFLINE=1 too.
 // Any request to an outside address is recorded and blocked, and fails the run.
@@ -13,6 +16,7 @@ import { parse } from 'yaml';
 const APP = 'http://localhost:4310';
 const offline = process.argv.includes('--offline');
 const shots = process.argv.find((a) => a.startsWith('--screenshots='))?.split('=')[1];
+const from = process.argv.find((a) => a.startsWith('--from='))?.split('=')[1];
 if (shots) mkdirSync(shots, { recursive: true });
 
 const browserPath = [
@@ -104,13 +108,19 @@ async function recall(lesson) {
 // Like a learner at a terminal: an error message is still output to read, not a crash.
 // Git gets its own settings file, so the run never touches this computer's Git setup.
 const gitConfig = join(tmpdir(), `groundwork-e2e-gitconfig-${process.pid}`);
+// A learner's PowerShell finds Windows' own tools first (curl.exe, ping, where.exe). A
+// developer's PATH may put others first, such as the older curl that comes with Git Bash,
+// whose messages are worded differently, so put System32 back in front.
+const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+const learnerPath = `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32;${process.env[pathKey] ?? ''}`;
 function ps(command) {
   try {
     return execFileSync('powershell', ['-NoProfile', '-Command', command], {
       encoding: 'utf8',
       cwd: practice,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, GIT_CONFIG_GLOBAL: gitConfig },
+      // No Git command may stop and wait for an editor or a password.
+      env: { ...process.env, [pathKey]: learnerPath, GIT_CONFIG_GLOBAL: gitConfig, GIT_EDITOR: 'true', GIT_TERMINAL_PROMPT: '0' },
       timeout: 300000,
     });
   } catch (e) {
@@ -143,30 +153,47 @@ fs.writeFileSync("orders.js", s.replace(/async function notifyBoard\\(order\\) \
 `,
 );
 
+// Steps that only open something for the learner to look at, or that need a person at the
+// keyboard (typing into cmd, then `exit`). Skipping them changes nothing the checks look at.
+const LOOK_ONLY = /^(explorer(\.exe)? |Invoke-Item |start \S+\.html$|cls$|Get-Help |cmd$|exit$|Start-Process https?:)/;
+// Scripts that keep running and listening, which a learner starts in a window of its own.
+const SERVER = /^(server|sse-server|proxy|receiver|board|orders|gateway)\.js$/;
+
 function runTerminalTask(lessonId, t) {
-  const lines = ['$started = @()'];
+  // Every server or window this task starts, so they can all be stopped at the end.
+  const lines = ['$started = @{}'];
+  let n = 0;
   for (const s of t.steps) {
     if (!s.command) continue;
-    let c = s.command.replaceAll('{{nodeDir}}', about.nodeDir).replaceAll('$HOME\\Groundwork-Practice', practice);
-    if (/^(explorer \.|cls|Get-Help )/.test(c)) continue;
-    if (c === 'notepad index.html' && lessonId === 'conflicts') {
-      c = `Set-Content index.html '<h1>Welcome to my homepage</h1>', '<p>Made by me.</p>', '<a href="about.html">About</a>'`;
-    }
-    if (c === 'notepad orders.js' && lessonId === 'milestone-live-app') c = `node "${ordersFixer}"`;
-    if (c === 'npm.cmd run dev') {
-      c = "$dev = Start-Process npm.cmd -ArgumentList 'run', 'dev' -PassThru -WindowStyle Hidden; Start-Sleep 4";
-    }
-    // A server that keeps its window busy runs in the background, as if in another window.
-    c = c.replace(/(^|; )node (\w+\.js)$/, (_m, pre, file) => `${pre}$started += Start-Process node -ArgumentList '${file}' -PassThru -WindowStyle Hidden; Start-Sleep 2`);
+    let c = s.command.replaceAll('{{nodeDir}}', about.nodeDir).replaceAll('{{appDir}}', about.appDir).replaceAll('$HOME\\Groundwork-Practice', practice);
     // Opening a page in the browser: connect to its live stream the way the page would.
     if (c === 'Start-Process http://localhost:4397') {
       c = "Start-Process curl.exe -ArgumentList '-s','-N','--max-time','4','-o','NUL','http://localhost:4397/stream' -WindowStyle Hidden; Start-Sleep 1";
+    } else if (LOOK_ONLY.test(c)) continue;
+    // The learner presses Ctrl+C to stop it.
+    if (c === 'ping -t localhost') c = 'ping -n 2 localhost';
+    // The learner fixes the conflict in Notepad, keeping one heading.
+    if (c === 'notepad index.html' && lessonId === 'conflicts') {
+      c = "$t = Get-Content index.html -Raw; $t = $t -replace '(?s)<<<<<<<.*?>>>>>>>[^\\r\\n]*\\r?\\n', \"<h1>Welcome to my homepage</h1>`r`n\"; Set-Content index.html $t -NoNewline";
     }
-    if (c.startsWith('Start-Process ping')) c += '; Start-Sleep 1';
-    lines.push(c);
+    if (c === 'notepad orders.js' && lessonId === 'milestone-live-app') c = `node "${ordersFixer}"`;
+    // The learner copies the lost commit's ID from their own reflog.
+    c = c.replace(/git switch -c rescued [0-9a-f]{7,40}/, "git switch -c rescued ((git log -g --format='%h %s' | Select-String 'Try a risky idea' | Select-Object -First 1).Line.Split(' ')[0])");
+    // "Click window 1 and press Ctrl+C to stop the board", just before the third order.
+    if (lessonId === 'milestone-live-app' && c.includes('order-3.txt')) c = `taskkill /PID $started['board.js'].Id /T /F | Out-Null; Start-Sleep 1; ${c}`;
+    if (c === 'npm.cmd run dev') c = "$started['dev'] = Start-Process npm.cmd -ArgumentList 'run', 'dev' -PassThru -WindowStyle Hidden; Start-Sleep 4";
+    // A server that keeps its window busy runs in the background, as if in another window.
+    c = c.replace(/(^|; )node ([\w-]+\.js)$/, (m, pre, file) =>
+      SERVER.test(file) ? `${pre}$started['${file}'] = Start-Process node -ArgumentList '${file}' -PassThru -WindowStyle Hidden; Start-Sleep 2` : m);
+    // Anything else started in a new window: hidden, and stopped at the end.
+    if (/^Start-Process (?!https?:)/.test(c) && !c.includes('-WindowStyle')) c = `$started['p${++n}'] = ${c} -PassThru -WindowStyle Hidden; Start-Sleep 2`;
+    // Each step runs on its own, like a line typed at the prompt: a step that's broken on
+    // purpose (a typo, a missing &) shows its error and the next step still runs.
+    // Invoke-Expression keeps the folder, variables and $env changes for the next step.
+    lines.push(`try { Invoke-Expression @'\n${c}\n'@ } catch { $_ | Out-String }`);
   }
-  if (t.id === 'own-server') lines.push('taskkill /PID $dev.Id /T /F | Out-Null');
-  lines.push('Start-Sleep 1; $started | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }');
+  // taskkill /T also stops what each one started, such as the node under npm run dev.
+  lines.push("Start-Sleep 1; $started.Values | ForEach-Object { taskkill /PID $_.Id /T /F 2>$null | Out-Null }");
   return ps(lines.join('\n'));
 }
 
@@ -177,11 +204,17 @@ const bestChoices = async (el, def) => {
   }
 };
 
-/** Stage 1 lessons are driven straight from their lesson files, task by task. */
-async function genericDo(lesson) {
+/**
+ * Drives a lesson's tasks straight from its lesson file, task by task. `done` lists tasks a
+ * lesson's own driver in `dos` has already handled, such as labs.
+ */
+async function genericDo(lesson, done = []) {
   for (const t of lesson.tasks) {
+    if (done.includes(t.id)) continue;
     const el = task(t.id);
     const internetOnly = t.connectivity === 'needs-internet';
+    // Optional extras on outside websites, which can change or fail on their own.
+    if (internetOnly && t.required === false) continue;
     if (internetOnly && (offline || lesson.id === 'publish-a-page')) {
       if (offline) await el.getByText("You're offline").first().waitFor();
       // Later Git lessons build on the first one's repository, and Git itself is
@@ -191,7 +224,7 @@ async function genericDo(lesson) {
     }
     switch (t.type) {
       case 'terminal': {
-        if ((await el.getByText('{{nodeDir}}').count()) > 0) throw new Error(`${t.id}: {{nodeDir}} was not filled in`);
+        for (const p of ['{{nodeDir}}', '{{appDir}}']) if ((await el.getByText(p).count()) > 0) throw new Error(`${t.id}: ${p} was not filled in`);
         runTerminalTask(lesson.id, t);
         await el.getByRole('button', { name: 'Check my work' }).click();
         break;
@@ -219,7 +252,8 @@ async function genericDo(lesson) {
         await el.getByRole('button', { name: /Submit my score/ }).click();
         break;
       case 'python':
-      case 'javascript': {
+      case 'javascript':
+      case 'sql': {
         await page.waitForFunction((id) => {
           const b = [...document.querySelectorAll(`[data-task="${id}"] button`)].find((x) => x.textContent === 'Run and check');
           return b && !b.disabled;
@@ -229,7 +263,7 @@ async function genericDo(lesson) {
         break;
       }
       default:
-        throw new Error(`no driver for ${t.type}`);
+        throw new Error(`no driver for ${t.type} (${lesson.id}/${t.id}): give it one in \`dos\``);
     }
     try {
       await passed(t.id);
@@ -264,18 +298,17 @@ const dos = {
     ok('"Check my work" says not yet with an empty folder');
     await shot('terminal-mission-not-yet');
     // The real commands from the lesson, run in a real PowerShell.
-    for (const s of lessonById['the-trip'].tasks[0].steps) {
-      if (!s.command || s.command.startsWith('cd ')) continue;
-      ps(s.command);
-    }
+    runTerminalTask('the-trip', lessonById['the-trip'].tasks.find((t) => t.id === 'first-request'));
     await task('first-request').getByRole('button', { name: 'Check my work' }).click();
     await passed('first-request');
     ok('terminal mission passes after running the lesson\'s real commands');
+    await genericDo(lessonById['the-trip'], ['first-request']);
   },
   async 'addresses-and-ports'() {
     ps('curl.exe -s http://localhost:4311/whoami; curl.exe -s http://localhost:4314/whoami');
     await passed('two-services');
     ok('the ports lab saw both requests');
+    await genericDo(lessonById['addresses-and-ports'], ['two-services']);
   },
   async dns() {
     const lookup = (name) => ps(`nslookup ${name} 127.0.0.1 2>&1`);
@@ -303,6 +336,7 @@ const dos = {
       ok('offline: the real-DNS bonus task says to connect to the internet');
       await shot('offline-gate');
     }
+    await genericDo(lessonById.dns, ['run-dns', 'explain-dns', 'real-dns']);
   },
   async http() {
     const lab = task('status-codes');
@@ -339,6 +373,7 @@ const dos = {
     await passed('parse-status');
     ok('Python solution passes the hidden tests');
     await shot('python-task');
+    await genericDo(lessonById.http, ['status-codes', 'parse-status']);
   },
   async https() {
     const t = task('spot-verify-false');
@@ -348,6 +383,7 @@ const dos = {
     await passed('spot-verify-false');
     ok('find-the-flaw explains wrong picks and accepts the right line');
     await shot('find-the-flaw');
+    await genericDo(lessonById.https, ['spot-verify-false']);
   },
   async apis() {
     const py = task('call-api');
@@ -377,6 +413,7 @@ const dos = {
     await passed('join-sql');
     ok('SQL solution passes against the expected result');
     await shot('sql-task');
+    await genericDo(lessonById.apis, ['call-api', 'join-sql']);
   },
   async cors() {
     const lab = task('cors-lab');
@@ -416,6 +453,7 @@ const dos = {
     await c.getByRole('button', { name: /Submit my recommendations/ }).click();
     await passed('cors-case');
     ok('consultant case scores and passes');
+    await genericDo(lessonById.cors, ['cors-lab', 'spot-cors-flaw', 'cors-case']);
   },
   async 'live-updates'() {
     const lab = task('live-lab');
@@ -454,6 +492,7 @@ const dos = {
     await a.getByText('Model answer:').waitFor();
     ok('architecture builder checks the design, then compares with a model answer');
     await shot('architecture');
+    await genericDo(lessonById['live-updates'], ['live-lab', 'choose-wisely', 'tracker-design']);
   },
 };
 
@@ -473,7 +512,11 @@ try {
   ok('a plan is built and Today suggests the first Stage 1 lesson');
   await shot('today');
 
+  if (from && !lessonById[from]) throw new Error(`--from: no lesson called ${from}`);
+  let reached = !from;
   for (const lesson of lessons) {
+    if (!reached && lesson.id !== from) continue;
+    reached = true;
     console.log(`Lesson: ${lesson.title}`);
     await predict(lesson);
     if (lesson.id === 'the-trip') {
@@ -501,11 +544,14 @@ try {
 
   // Lessons that need the internet can't be finished in the offline run, and the
   // GitHub Pages milestone needs a real GitHub account in either run.
+  // (Skipped with --from, when the earlier lessons weren't done.)
   await page.goto(`${APP}/today`);
   const leftTitle = offline ? 'Installing Python by hand' : 'Milestone: put your page on the internet';
-  await page.getByRole('heading', { name: leftTitle }).waitFor();
-  await shot('today-end');
-  ok(`Today offers what's left: "${leftTitle}"`);
+  if (!from) {
+    await page.getByRole('heading', { name: leftTitle }).waitFor();
+    await shot('today-end');
+    ok(`Today offers what's left: "${leftTitle}"`);
+  }
   for (const [path, name] of [['plan', 'plan'], ['course', 'course'], ['progress', 'progress'], ['settings', 'settings'], ['visualizations', 'visualizations']]) {
     await page.goto(`${APP}/${path}`);
     await page.locator('h1').waitFor();

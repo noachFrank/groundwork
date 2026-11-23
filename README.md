@@ -144,6 +144,8 @@ The name in "Send feedback to …" comes from `developerName` in `groundwork.con
 
 For an offline browser run, start the app with `GROUNDWORK_FORCE_OFFLINE=1`, then run `npm run e2e -- --offline`. The script blocks and reports any request to an outside address.
 
+The e2e run really executes every terminal task's commands, so give it its own folders: start the app with fresh `GROUNDWORK_DATA_DIR` and `GROUNDWORK_PRACTICE_DIR` folders (it expects the first-run welcome screen), and run e2e with the same `GROUNDWORK_PRACTICE_DIR`. A full run takes about an hour. To retry from a failure, add `-- --from=<lesson-id>`; lessons before it are skipped, so one that builds on their files may still fail.
+
 Useful environment variables: `GROUNDWORK_DATA_DIR`, `GROUNDWORK_PRACTICE_DIR`, `GROUNDWORK_FORCE_OFFLINE=1`, `GROUNDWORK_NO_BROWSER=1`, and `GROUNDWORK_NO_SHORTCUT=1`.
 
 ### Project layout
