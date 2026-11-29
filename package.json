@@ -12,7 +12,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node scripts/test.mjs",
     "check-content": "tsx scripts/check-content.ts",
     "feedback-report": "tsx scripts/feedback-report.ts",
     "check-text": "tsx scripts/check-text.ts",
