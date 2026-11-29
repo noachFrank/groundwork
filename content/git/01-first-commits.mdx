@@ -19,7 +19,7 @@ prerequisites:
   - id: npm-run-dev
     need: helpful
     why: Explains that a website is files a browser downloads and draws.
-revision: 3
+revision: 4
 teaches: [version-control, git, repository, commit, staging, git-status, git-add, git-commit, git-diff, git-log, commit-message, git-vs-github, html-intro, html-tags, add-content, git-config, text-editor, branch-intro]
 uses: [terminal, powershell, command, command-parts, folder, file, file-extension, practice-folder, path-variable, not-recognized, new-terminal-fix, hidden-files, redirect, dot-paths, browser, reading-errors]
 predict:
@@ -213,7 +213,30 @@ recall:
     prompt: Which command lists the commits, one per line, newest first?
     accept: ['git log --oneline', 'git log']
     answerText: git log --oneline
+  - id: r14
+    type: mcq
+    prompt: You've just made a commit. What happens next?
+    options:
+      - The project is finished and locked
+      - You keep editing, and make another commit when the next small piece is done
+      - You must start a new repository
+      - Git deletes the earlier commits
+    answer: 1
+    why: A commit is a checkpoint, not a final draft. Projects have hundreds or thousands of them, and the newest is just the latest so far.
+  - id: r15
+    type: mcq
+    prompt: 'You edit index.html and run `git add index.html`. Where is the change now?'
+    options:
+      - Only in your folder
+      - In your folder and in the staging area, ready for the next commit, but not in the history yet
+      - In the history
+      - On GitHub
+    answer: 1
+    why: git add copies the change into the staging area. Only git commit puts it into the history.
 cards:
+  - id: not-final
+    front: Does "commit" mean the work is final?
+    back: No. A commit is a checkpoint, "the project as it is right now". You keep working and commit again. Every earlier commit stays in the history.
   - id: commit
     front: What is a commit?
     back: A saved snapshot of the project, with a message, an author and a date. Git keeps every commit, so you can always go back.
@@ -688,6 +711,27 @@ This trips people up. **Saving a file** (Ctrl+S, or `Set-Content`) writes it to 
 No. Git only keeps versions you've committed. If you'd committed before the accident, you could. That's the habit to build: commit whenever something works.
 </details>
 
+### "Commit" doesn't mean final
+
+The word is confusing. In everyday English, "committing" sounds serious and permanent, like a final draft you can't change. In Git it's much smaller than that.
+
+A commit is a **checkpoint**, not a finished product. It means "record the project as it is right now", and that's all. You carry on editing straight afterwards, and make another commit when you've done the next bit. Developers often commit many times a day, and a project can have thousands of commits. None of them is "the final version". The newest one is just the latest checkpoint so far.
+
+| Everyday "final draft" | A Git commit |
+| --- | --- |
+| Happens once, at the end | Happens many times, whenever a small piece of work is done |
+| You stop editing afterwards | You keep editing straight away |
+| Replaces the earlier drafts | Adds to the history. Every earlier commit is still there |
+| Should be perfect | Can be small or unfinished-feeling, as long as it's one clear step |
+
+The part of the everyday meaning that **does** fit: a commit is a record you can rely on. Once made, that snapshot doesn't change, which is exactly why you can always go back to it. (If you commit a mistake, you don't edit the old commit. You make a new commit that fixes it. *Undoing mistakes safely*, later in this module, covers the other ways back.)
+
+<details>
+<summary>Quick check: you've finished the first of three pages for a website. Should you wait until all three are done before committing?</summary>
+
+No. Commit now: "Add the home page". A commit is a checkpoint, not a finished product. Committing each page separately gives you three clear steps in the history, and a safe point to come back to after each one.
+</details>
+
 ## Three places a change can be
 
 Before the commands, one picture. In a Git repository, a change can be in one of three places:
@@ -1034,6 +1078,35 @@ You can use Git without GitHub, and that's what you'll do for most of this modul
 <summary>Quick check: a friend says "I can't use Git, I don't have a GitHub account". Are they right?</summary>
 
 No. Git works on its own, on their computer, with no account at all. GitHub is only needed to share a repository online.
+</details>
+
+## How the pieces connect: one change, start to finish
+
+Each command above does one small job. Here's how they fit together, following one change all the way through: adding a line to `index.html`. Watch the three places from earlier (your folder, the staging area, the history) after each step.
+
+| Step | What you do | Your folder | Staging area | History | What `git status` says |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Nothing yet. Everything is committed. | Same as the last commit | Empty | Ends at the last commit | `nothing to commit, working tree clean` |
+| 1 | Edit and save `index.html` (`Add-Content`) | **Has the new line** | Empty | Unchanged | `Changes not staged for commit: modified: index.html` |
+| 2 | `git diff` | Unchanged | Empty | Unchanged | (Same. `git diff` only looks.) It shows the new line with a `+`. |
+| 3 | `git add index.html` | Has the new line | **Has the new line** | Unchanged | `Changes to be committed: modified: index.html` |
+| 4 | `git commit -m "Add a line about me"` | Has the new line | Empty again | **A new commit, with the new line** | `nothing to commit, working tree clean` |
+| 5 | `git log --oneline` | Unchanged | Empty | Unchanged | (Same. `git log` only looks.) It lists the new commit at the top. |
+
+Read it as a story:
+
+- **Editing** changes only your folder. Git notices, but keeps nothing.
+- **`git status` and `git diff` only look.** They never change anything. `status` says *which* files changed and where they are. `diff` says *which lines*.
+- **`git add` copies the change into the staging area**, lining it up for the next commit.
+- **`git commit` takes everything in the staging area** and makes a snapshot in the history, with your message, your name from `git config`, and the time. The staging area is empty again, and the folder matches the newest commit, so status says "clean".
+- **`git log`** reads the history back to you.
+
+And then it starts again: the next edit puts you back at step 1. That's all the "connection" there is. Each command moves a change one place to the right, or looks at where things are.
+
+<details>
+<summary>Quick check: you edited a file, ran `git add`, then edited the same file again. What does `git status` show?</summary>
+
+The file twice: under "Changes to be committed" (the first edit, staged) and under "Changes not staged for commit" (the second edit, only in your folder). `git add` copied the file as it was at that moment. Run `git add` again to stage the newer version too.
 </details>
 
 ## The routine

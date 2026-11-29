@@ -19,7 +19,7 @@ prerequisites:
   - id: python-decisions
     need: helpful
     why: The Python task returns True or False from a comparison.
-revision: 3
+revision: 4
 teaches: [http, http-method, url-path, http-header, status-code, response-body, status-families, content-type, stateless, cookie, str-split]
 uses: [curl-verbose, http-intro, request-response, request-trip, five-stages, curl-output-file, pipe, browser, server-program, json, curl, network-tab, terminal, powershell, practice-folder, port, localhost, function, return-statement, list-index, type-conversion, comparison-operators, bool-type, run-and-check, tutor-not-ghostwriter]
 predict:
@@ -39,16 +39,25 @@ tasks:
     lab: http
     title: Earn four status codes
     instructions: |
-      This sends real requests to a practice API on your computer. Use the quick buttons or type your own, and read each response. The lab server is watching for four specific results.
+      **What you're doing:** sending four requests to a practice API (a small server on your computer that keeps a list of shop orders) and getting four different status codes back. The task passes when the lab server has seen all four, and each one ticks off in the list as it happens.
 
-      The goal isn't just to click. Before each Send, predict the status code.
+      **How the box below works:** a quick button only **fills in** the request (the method, the path, the key checkbox and the body). Nothing is sent until you press **Send**. The response then appears under it: the status code in color, then the headers, then the body.
+
+      Do these in order. Before each Send, say out loud which status code you expect, then check.
+
+      1. Press **List orders**, then **Send**. You're reading (GET) the path `/orders`, which exists. Expect **200 OK**, and a body listing the orders as JSON.
+      2. Press **Order 999**, then **Send**. There's no order 999. Expect **404 Not Found**.
+      3. Press **New order, no key**, then **Send**. This creates an order (POST), but without the API key header. Expect **401 Unauthorized**, and read the body: it says what's missing.
+      4. Press **New order, with key**, then **Send**. Same request, plus the `X-API-Key` header (the checkbox is now ticked). Expect **201 Created**, and your new order in the body.
+
+      Then try your own: change the path, the method or the checkbox, and predict before each Send. The *Paths*, *Methods* and *Status codes* sections of Learn explain each result.
   - id: http-by-hand
     type: terminal
     title: HTTP by hand, with curl
     instructions: |
       You'll use: curl with `-i`, `-s` and `-o` (from *The trip a web request takes*). New in this task: `-v`, `-X`, `-H`, `-d`, `-c` and `-b`, each explained in the step that uses it and in the Learn section.
 
-      The lab above sent requests for you. Here you'll send them yourself, change one part at a time, and watch what changes in the answer.
+      The lab above sent requests for you. Here you'll send them yourself, change one part at a time, and watch what changes in the answer. Run each step's command in PowerShell, read what comes back, and compare it with what the step says you should see. The checks at the end look for three files the steps create.
     steps:
       - text: Open PowerShell and move into your practice folder.
         command: cd $HOME\Groundwork-Practice
@@ -86,6 +95,8 @@ tasks:
     type: python
     title: Read a status line with Python
     instructions: |
+      **Why:** a script that checks whether a website's pages are working has to read each response's status line and decide "is this an error?". You'll write the two small functions at the heart of that check. (The *Splitting a status line in Python* section of Learn explains when this comes up for real.)
+
       Reading code matters more here than writing it, so this comes with plenty of help. Code runs right here in the app, with nothing to install.
 
       You'll use: `.split()` from this lesson, list positions (`[1]` is the second item), `int()` to turn text into a number, and a comparison that gives True or False.
@@ -198,6 +209,26 @@ recall:
       - "['H', 'T', 'T', 'P']"
     answer: 1
     why: .split() breaks text into a list of pieces wherever there are spaces. The pieces are still text, so '200' needs int() to become a number.
+  - id: r11
+    type: mcq
+    prompt: 'A status line says `HTTP/2 404`. What does the `HTTP/2` tell you?'
+    options:
+      - The request was sent twice
+      - Which edition of HTTP's rules the message was sent with. The 404 means the same as in HTTP/1.1
+      - The server has two errors
+      - The page is on port 2
+    answer: 1
+    why: The version is the edition of the rules. Client and server agree on it by themselves, and methods, headers and status codes mean the same in every version.
+  - id: r12
+    type: mcq
+    prompt: '`/orders/102` works on the practice API, but there''s no file called 102 on the server. How?'
+    options:
+      - It's a mistake, and it shouldn't work
+      - The server's code recognizes paths starting /orders/ and looks the order up in its list
+      - The browser makes up the answer
+      - DNS stores the orders
+    answer: 1
+    why: A path is part of the request, and the server program decides what it means. A simple website maps paths to files in a folder. An API usually matches them in its code.
   - id: r10
     type: mcq
     prompt: What does a server send to make the browser store a cookie?
@@ -219,13 +250,16 @@ cards:
     back: "401: not logged in, or no valid credentials. 403: you're known, but not allowed."
   - id: path
     front: What is the path in a web address?
-    back: The part after the name and port, like `/orders/102`. It says which thing on the server you want. A wrong path usually gets a 404.
+    back: "The part after the name and port, like `/orders/102`. It says which thing on the server you want. It isn't stored anywhere: the server program decides what it means, either a file in a folder or a route in its code. A wrong path usually gets a 404."
   - id: content-type
     front: What does the Content-Type header say?
     back: What kind of content the body is, like `text/html` (a web page), `application/json` (JSON data) or `text/plain` (plain text).
   - id: stateless-cookie
     front: HTTP is stateless. So how does a site keep you logged in?
     back: When you log in, the response's Set-Cookie header gives your browser a cookie. The browser sends it back in a Cookie header with every request to that site, and the server recognizes it.
+  - id: version
+    front: What does `HTTP/1.1` in a request or status line mean?
+    back: The version of HTTP's rules the message follows (1.0, 1.1, 2 or 3). Client and server agree on it themselves. Methods, headers and status codes mean the same in every version.
   - id: split
     front: What does `.split()` do in Python?
     back: 'Breaks text into a list of pieces wherever there are spaces. `"HTTP/1.1 404 Not Found".split()` gives `[''HTTP/1.1'', ''404'', ''Not'', ''Found'']`.'
@@ -315,6 +349,35 @@ That's all of HTTP's layout. Every page you've ever loaded was a conversation li
 Lines starting `>` went out: your request. Lines starting `<` came back: the response's status line and headers. The body is printed on its own after them.
 </details>
 
+### `HTTP/1.1`: which version of the rules
+
+Both first lines contain `HTTP/1.1`. What is that?
+
+HTTP's rules are written down in public documents, and they've been revised a few times since the web began. Each revision has a version number:
+
+| Version | Year | What changed, in short |
+| --- | --- | --- |
+| HTTP/1.0 | 1996 | The first version written down properly. A new connection for every single request. |
+| **HTTP/1.1** | 1997 | Connections can be reused for many requests (the `Connection: keep-alive` header above). Still the most common text version, and what Groundwork's servers speak. |
+| HTTP/2 | 2015 | The same methods, headers and status codes, but packed into a compact binary form, with many requests sharing one connection at once. Faster. |
+| HTTP/3 | 2022 | The same again, carried a different way underneath, to be faster on poor connections. |
+
+Think of a form with "Form version 1.1" printed in the corner. The questions on version 2 might be laid out differently, but they still ask for the same things. Writing the version at the top of every message tells the other side which rules this one follows, so it reads it correctly.
+
+What it means for you:
+
+- **You never choose it.** curl, your browser and the server agree on a version by themselves, at the start of the connection.
+- **The parts are the same in every version.** Methods, paths, headers, status codes and bodies all mean the same in 1.1, 2 and 3. That's why this lesson can teach them with 1.1, where they're plain text you can read.
+- **You'll see others with real websites.** Ask a big real site with curl, and the status line may say `HTTP/2 200` instead. Same meaning: status code 200.
+
+So when you read a status line, you can pass over the version, and look at the number after it. (*Faster HTTP: versions and caching*, later in Stage 2, goes into what versions 2 and 3 changed.)
+
+<details>
+<summary>Quick check: one response starts `HTTP/1.1 404 Not Found`, and another starts `HTTP/2 404`. Do they mean something different?</summary>
+
+No. Both are a 404: nothing at that path. The version only says which edition of HTTP's rules the message was sent with, and the status codes mean the same in all of them.
+</details>
+
 ## Methods: what do you want to do?
 
 ### The problem
@@ -358,27 +421,95 @@ No. The address bar always sends GET, which only reads. Deleting needs a DELETE 
 
 ## Paths: which thing?
 
-The **path** is the part of a web address after the name and port. It says which thing on that server you mean. Take one address apart:
+### Reading a web address, piece by piece
 
-| Part | What it is |
-| --- | --- |
-| `http://` | The **scheme**: which protocol to use. `https://` for the encrypted kind. |
-| `localhost` | The host: which computer (looked up with DNS, lesson 3). |
-| `:4314` | The port: which program on it (lesson 2). |
-| `/orders/102` | The **path**: which thing that program should give you. |
+A web address is several pieces of information squeezed into one line. Take the one from the task apart, left to right:
 
-Only the path, not the host or port, appears in the request line: `GET /orders/102 HTTP/1.1`. The host travels in the `Host` header instead, and the port was used to make the connection.
+```text
+http://localhost:4314/orders/102
+└─┬──┘ └───┬───┘└─┬─┘└────┬────┘
+scheme    host   port    path
+```
 
-Paths often read like folders: `/orders` is all the orders, and `/orders/102` is one of them. That's a convention, not a rule. The server program decides what every path means.
+| Piece | In this address | What it answers | Where you learned it |
+| --- | --- | --- | --- |
+| **Scheme** | `http://` | Which set of rules to talk with. `https://` for the encrypted kind. | This lesson, and lesson 5 |
+| **Host** | `localhost` | **Which computer.** A name, looked up with DNS. | Lesson 3 |
+| **Port** | `:4314` | **Which program** on that computer. | Lesson 2 |
+| **Path** | `/orders/102` | **Which thing** you want from that program. | Here |
+
+So "the path is the part after the name and port" just means: once the host and port have got you to the right program, everything from the next `/` onwards is the path. It always starts with `/`.
+
+Most real addresses don't show a port at all, because the browser fills in the standard one (80 for `http`, 443 for `https`, from lesson 2). Then the path starts straight after the name:
+
+| Address | Host | Port | Path |
+| --- | --- | --- | --- |
+| `http://localhost:4314/orders/102` | `localhost` | 4314 | `/orders/102` |
+| `https://shop.example/products/lamp` | `shop.example` | 443 (not shown) | `/products/lamp` |
+| `https://shop.example/` | `shop.example` | 443 (not shown) | `/`, the "home" path |
+| `https://shop.example` | `shop.example` | 443 (not shown) | `/` again. With nothing after the name, the browser sends `/`. |
+
+Only the path, not the host or port, appears in the request line: `GET /orders/102 HTTP/1.1`. The host travels in the `Host` header instead, and the port was already used to make the connection. By the time the request arrives, the server program only needs to know which thing you want.
 
 Sometimes a path is followed by a `?` and extra settings, like `/orders?customer=ada`. That part is the **query**. The practice API reads it as "only Ada's orders". You'll meet queries properly with APIs, in lesson 6.
 
-A path the server doesn't recognize gets `404 Not Found`, as you saw with `/nope` in lesson 1. If you get a 404, check the path for typos first, including capital letters: servers often treat `/Orders` and `/orders` as different paths.
+### Where is a path "stored"?
+
+Nowhere, as such. A path isn't a thing kept on the server. It's part of the **question**: the browser sends it, and the server program decides what it means. There are two common ways it decides.
+
+**1. The path names a file in a folder.** A simple website is a folder of files. The server program is told "serve this folder", and it treats the path as a file's location inside it:
+
+```text
+path in the request          file the server sends back
+/                       →    my-site\index.html     (the usual file for "/")
+/about.html             →    my-site\about.html
+/images/logo.png        →    my-site\images\logo.png
+```
+
+Groundwork's own page works this way. The server in its black window is told to serve its `dist` folder (from *What "npm run dev" actually does*), so a path starting `/assets/` gets a file from `distssets`.
+
+**2. The path is matched by the program's code.** An API doesn't have a file for every order. Instead, its code has a list of paths it understands, and what to do for each. This is the real list from the practice API, written out in plain words:
+
+| Method and path | What the code does |
+| --- | --- |
+| `GET /hello` | Answers with the text "Hello from the Groundwork lab server!" |
+| `GET /orders` | Answers with every order in its list, as JSON |
+| `GET /orders/` then a number | Looks for an order with that number. Answers with it if found, or 404 if not |
+| `POST /orders` | Checks for the API key, then adds a new order to the list |
+| Anything else | `404 Not Found` |
+
+The orders themselves are kept in the program's memory (a real shop would keep them in a database, which comes later in the course). `/orders/102` isn't a file called `102` anywhere. It's an instruction the code reads as "find order 102 in the list".
+
+In Python, which you know, the same idea looks something like this:
+
+```python
+def answer(path):
+    if path == "/hello":
+        return "Hello from the Groundwork lab server!"
+    elif path == "/orders":
+        return "every order, as JSON"
+    else:
+        return "404 Not Found"
+```
+
+Real server code is more capable than this, but the shape is the same: compare the path, and choose what to send back. Each path a program understands like this is often called a **route**.
+
+Either way, what a path means is **up to the program**. Paths often read like folders (`/orders` is all the orders, `/orders/102` is one of them), but that's a habit, not a rule.
+
+### When the path is wrong
+
+A path the program doesn't recognize gets `404 Not Found`, as you saw with `/nope` in lesson 1. If you get a 404, check the path for typos first, including capital letters: servers often treat `/Orders` and `/orders` as different paths, because `"/Orders" == "/orders"` is `False`.
 
 <details>
 <summary>Quick check: what's the path in `https://shop.example/products/lamp?color=red`?</summary>
 
-`/products/lamp`. Everything after the name (and port, if there is one), up to the `?`. The `?color=red` part is the query.
+`/products/lamp`. There's no port shown, so the path starts straight after the name, and runs up to the `?`. The `?color=red` part is the query.
+</details>
+
+<details>
+<summary>Quick check: a server has no file called `102` anywhere, yet `/orders/102` works. How?</summary>
+
+The path doesn't have to be a file. The server's code recognizes paths that start `/orders/`, takes the number after it, and looks that order up in its list.
 </details>
 
 ## Headers: everything else
@@ -645,7 +776,16 @@ The first task sends real requests to the practice API from inside Groundwork, a
 
 ## Splitting a status line in Python
 
-The Python task asks you to pull the number out of a status line like `"HTTP/1.1 404 Not Found"`, and decide whether it's an error. Programs that check responses do this constantly.
+The Python task asks you to pull the number out of a status line like `"HTTP/1.1 404 Not Found"`, and decide whether it's an error.
+
+### Why would you ever do that?
+
+Fair question. Here's a real situation. A client has twenty pages on their website, and wants to know every morning whether any of them are broken. Checking twenty pages by hand every day is tedious. A short script can do it instead: ask for each page, read the status code from each response, and list the ones that came back 400 or higher. You've already got the raw material: the `order-102.txt` file you saved with `curl -i` in the task starts with exactly this kind of line. Read that first line, split it, look at the number.
+
+To be honest about it: you won't often split status lines by hand. Python has add-on libraries for HTTP (you'll meet one, called `requests`, later) that hand you the status code as a number straight away. So why practise on it?
+
+- **Splitting text into pieces is everywhere.** Log files, lines of command output, rows of data separated by commas: the job is always "break this line into parts, pick the part I want". `.split()` is the tool, and a status line is a short, real line to learn it on.
+- **It's the same check every tool does.** Whether it's a library, the browser's Network tab or a monitoring service, something reads that number and asks "is it 400 or more?". Doing it once yourself shows there's no magic in it.
 
 ### .split()
 
@@ -715,7 +855,9 @@ A status code cuts through a confusing bug report fast. "The app is broken" coul
 | **Request line** | A request's first line: method, path, version, like `GET /orders/102 HTTP/1.1` |
 | **Method** | What a request wants to do: GET reads, POST creates, PUT updates, DELETE removes |
 | **Scheme** | The `http://` or `https://` at the start of an address |
-| **Path** | Which thing a request is about, like `/orders/102` |
+| **Path** | Which thing a request is about, like `/orders/102`: everything from the first `/` after the name (and port, if shown). The server program decides what it means. |
+| **Route** | One path a server program's code recognizes, and what it does for it |
+| **HTTP version** | Which edition of HTTP's rules a message follows, like `HTTP/1.1` or `HTTP/2`. You never choose it, and the parts mean the same in each. |
 | **Query** | Extra settings after a `?` in an address, like `?customer=ada` |
 | **Header** | Extra information on a request or response, as `Name: value` |
 | **Status line** | A response's first line, like `HTTP/1.1 200 OK` |

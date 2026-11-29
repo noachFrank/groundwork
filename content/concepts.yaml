@@ -1209,7 +1209,7 @@ dns-records:
   definition: "A, AAAA, CNAME, MX and TXT entries, each doing a different job."
 ttl-caching:
   name: "TTL and caching"
-  definition: "Each DNS answer may be saved for its TTL, in seconds."
+  definition: "DNS answers are remembered (cached) for a while, and each one's TTL says for how many seconds."
 dns-propagation:
   name: "Why DNS changes take time"
   definition: "Old saved answers keep being used until they expire."
@@ -1224,7 +1224,7 @@ http-method:
   definition: "GET reads, POST creates, PUT updates, DELETE removes."
 url-path:
   name: "Paths in web addresses"
-  definition: "The part of an address after the name and port, like /orders/102."
+  definition: "The part of a web address after the name (and port, if shown), like /orders/102. The server program decides what it means."
 http-header:
   name: "Headers"
   definition: "Extra information on a request or response, written as Name, colon, value."

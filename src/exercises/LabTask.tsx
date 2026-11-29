@@ -116,6 +116,8 @@ function HttpLab({ task, api }: { task: LabTask; api: TaskApi }) {
   if (!state) return <p className="muted">Connecting to the lab…</p>;
   return (
     <>
+      <Goals state={state} api={api} />
+      <p className="muted small">Quick buttons fill in the request. Nothing is sent until you press <strong>Send</strong>.</p>
       <div className="chips samples">
         {SAMPLE_REQUESTS.map((s) => (
           <button key={s.label} className="chip" onClick={() => { setMethod(s.method); setPath(s.path); setUseKey(s.key); setBody(s.body); }}>{s.label}</button>
@@ -140,7 +142,6 @@ function HttpLab({ task, api }: { task: LabTask; api: TaskApi }) {
           <pre className="output">{resp.headers.map(([k, v]) => `${k}: ${v}`).join('\n')}{'\n\n'}{resp.body}</pre>
         </div>
       )}
-      <Goals state={state} api={api} />
     </>
   );
 }

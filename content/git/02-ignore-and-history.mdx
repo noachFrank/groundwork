@@ -16,7 +16,7 @@ prerequisites:
   - id: packages
     need: helpful
     why: Explains node_modules, the other thing every project ignores.
-revision: 3
+revision: 4
 teaches: [gitignore, secrets-in-history, git-ls-files, head-ref, commit-id, git-show, git-blame, css-intro]
 uses: [repository, commit, staging, git-add, git-commit, git-status, git-log, git-diff, git-config, wildcard, hidden-files, comment, dotenv-file, secret, api-key, node-modules, virtual-env, dist-folder, build-step, html-intro, html-tags, add-content, branch-intro, browser, redirect, dot-paths, terminal]
 predict:
@@ -70,6 +70,10 @@ tasks:
         command: Remove-Item settings.txt; git add .; git commit -m "Remove the password"; Get-ChildItem
       - text: "Now ask Git to show the commit before the latest one, and save it. There's the password, in full, on a `+` line. Anyone with a copy of this repository can do the same."
         command: git show HEAD~1 > ..\leaked.txt; Get-Content ..\leaked.txt
+      - text: "Who has a copy? Sharing a repository means sharing its folder, hidden `.git` included. Pretend you're a teammate getting a copy: go up a folder and copy the whole `secret-demo` folder as `teammate-copy`. (`-Recurse` copies a folder with everything inside it.) Then go into the copy and list it. The only thing inside is the `.git` folder (copying doesn't keep it hidden, so you can see it this time). There's no `settings.txt`."
+        command: cd ..; Copy-Item -Recurse secret-demo teammate-copy; cd teammate-copy; Get-ChildItem
+      - text: "But the teammate's copy has the whole history, because it came inside `.git`. Ask it for the same old commit. The password is there in their copy too."
+        command: git log --oneline; git show HEAD~1 > ..\teammate-saw.txt; Get-Content ..\teammate-saw.txt
     checks:
       - path: git-lesson/my-site/.gitignore
         contains: .env
@@ -87,6 +91,9 @@ tasks:
       - path: git-lesson/leaked.txt
         contains: PASSWORD=pretend-123
         hint: Inside secret-demo, make both commits (add settings.txt, then delete it), then run `git show HEAD~1 > ..\leaked.txt`.
+      - path: git-lesson/teammate-saw.txt
+        contains: PASSWORD=pretend-123
+        hint: "From git-lesson, run `Copy-Item -Recurse secret-demo teammate-copy`, then `cd teammate-copy` and `git show HEAD~1 > ..\\teammate-saw.txt`. If teammate-copy already existed, Copy-Item put secret-demo inside it: delete teammate-copy and copy again."
 recall:
   - id: r1
     type: mcq
@@ -160,7 +167,33 @@ recall:
       - You need to restart the computer
     answer: 1
     why: A stylesheet does nothing on its own. The page needs `<link rel="stylesheet" href="style.css">`, and the file name must match exactly.
+  - id: r11
+    type: mcq
+    prompt: You pushed a repository to GitHub last week. Yesterday you deleted a committed password file and pushed again. Who can still read the password?
+    options:
+      - Nobody, it's deleted
+      - Anyone who can see the repository, by looking at an older commit, plus anyone who already copied it
+      - Only you
+      - Only GitHub staff
+    answer: 1
+    why: Sharing a repository shares its whole history, which lives in .git. The old commit still holds the password, and every copy made has it too.
+  - id: r12
+    type: mcq
+    prompt: When does Git read `.gitignore`?
+    options:
+      - Once, when you create it
+      - Every time a Git command like git status or git add looks at the folder
+      - Only when you push to GitHub
+      - Never. Windows reads it
+    answer: 1
+    why: It's a note for Git, checked each time Git looks at your files. It doesn't affect any other program.
 cards:
+  - id: copy-history
+    front: Why does a deleted secret stay readable in a shared repository?
+    back: Sharing a repository shares its .git folder, which holds every commit. Anyone with a copy, or who can see it on GitHub, can show the old commit that still contains it.
+  - id: three-states
+    front: Tracked, untracked and ignored. What's the difference?
+    back: "Tracked: in a commit, and watched. Untracked: new, noticed but never saved, and `git add .` would stage it. Ignored: matches .gitignore, so Git acts as if it isn't there."
   - id: gitignore
     front: What is `.gitignore` for?
     back: Listing files Git should never track, like `.env` (secrets), `node_modules/` (installed packages) and build output.
@@ -273,6 +306,29 @@ The rules:
 - **`*` is a wildcard**, as in *Bash: the language of servers*. `*.log` means every file whose name ends in `.log`.
 - **Lines starting with `#` are comments**, for people to read. Git ignores them.
 
+### Who reads it, and when
+
+`.gitignore` doesn't do anything by itself, and it doesn't protect the file in any way. It's a note **for Git**. Every time you run a Git command that looks at your folder, like `git status` or `git add .`, Git first reads `.gitignore`, then looks at the files, and skips any that match:
+
+```text
+you run git add .  →  Git reads .gitignore  →  looks at every file in the folder
+                   →  skips .env (it matches a line)  →  stages the rest
+```
+
+So it only affects Git. Notepad can still open `.env`, your programs can still read it, and anyone who can open your folder can still see it. It just never ends up in a commit, which means it never ends up in the history, or in any copy of the repository you share.
+
+After this lesson, every file in your folder is in one of three states:
+
+| State | What it means | Where you see it |
+| --- | --- | --- |
+| **Tracked** | Git has it in a commit, and watches it for changes | `git ls-files` lists it. Changes show as `modified`. |
+| **Untracked** | New. Git has noticed it, but never saved it | `git status`, under "Untracked files". `git add .` **would** stage it. |
+| **Ignored** | Matches a line in `.gitignore`. Git acts as if it isn't there | Nowhere, unless you ask with `git status --ignored`. `git add .` skips it. |
+
+`.gitignore` is what moves a file from "untracked" to "ignored". That difference is the whole point: an untracked `.env` is one careless `git add .` away from being committed. An ignored one isn't.
+
+### Its name
+
 Notice its name starts with a dot, like `.env` and `.git`: the Linux tradition for settings files. The name has to be exactly `.gitignore`. If Notepad saves it as `.gitignore.txt`, Git won't read it, and nothing is ignored. Making it with `Set-Content`, as the task does, avoids that.
 
 ### What changes, and what doesn't
@@ -319,6 +375,12 @@ The command `git rm --cached .env` tells Git to stop tracking the file while lea
 <summary>Quick check: you add `.env` to .gitignore. Is .env deleted?</summary>
 
 No. The file stays on your computer, exactly as it was. Git just stops noticing it, so it never gets committed.
+</details>
+
+<details>
+<summary>Quick check: does `.gitignore` stop other programs, like Notepad or your own app, from reading `.env`?</summary>
+
+No. Only Git reads `.gitignore`, and it only changes what Git puts into commits. Your app still needs to read `.env`, and it can.
 </details>
 
 ## A little CSS
@@ -554,7 +616,21 @@ index 0000000..d3b40ce
 +PASSWORD=pretend-123
 ```
 
-Anyone with a copy of the repository can run that command. Once a repository is shared, on GitHub for example, that's a lot of people, and you can't take their copies back.
+Anyone with a copy of the repository can run that command.
+
+### Who has "a copy"?
+
+This is the part that's easy to miss. A repository isn't just the files you can see. It's the folder **plus the hidden `.git` folder inside it**, and `.git` holds every commit ever made. So when a repository is shared, the whole history goes with it:
+
+- **Copying the folder** to someone, on a USB stick or in a zip file, copies `.git` too. You'll do this at the end of the task: the copy has no password file, only the `.git` folder, but its history still shows the password.
+- **Putting it on GitHub** (later in this module) uploads the whole history. Anyone who can see the repository on GitHub can click back to any old commit, in a web page, and read it. If the repository is public, that's anyone in the world.
+- **Each teammate who downloads it** gets their own full copy of the history, on their own computer.
+
+So deleting the file in a new commit only changes **your** latest snapshot. Every copy already made keeps the old commits, and you can't reach into other people's computers to change them.
+
+### Why can't Git just forget one commit?
+
+Git can be forced to rewrite history, but it's slow and fiddly, for a reason you already know: each commit's ID is worked out from its contents **and the commit before it**. Change an old commit, and its ID changes. Then the next commit, which records the old ID as "the one before me", has to change too, and so on all the way to the newest. Rewriting one commit means replacing every commit after it, and every teammate has to throw away their copy and fetch the new one. And copies that already left (on someone's laptop, or downloaded by a stranger from GitHub) still hold the original.
 
 <Callout kind="warn" title="Git never forgets">
 A secret committed once stays in the history **even after you delete the file**. If a password or key is ever committed, especially to GitHub, **change it immediately**: make a new one and cancel the old one. Automated programs scan public repositories for keys within minutes. Removing it from the history is possible, but it's slow and fiddly, and it can't undo copies that were already made.
@@ -578,6 +654,7 @@ On a security review, one of the first checks is searching a client's Git histor
 | --- | --- |
 | **.gitignore** | A file listing what Git should never track |
 | **Ignored file** | A file in the folder that Git deliberately doesn't notice. `git status --ignored` lists them. |
+| **Tracked / untracked** | Tracked: Git has it in a commit and watches it. Untracked: new, noticed, but never saved. |
 | **CSS** | The language that controls how web pages look |
 | **Stylesheet** | A `.css` file of style rules |
 | **CSS rule** | Which elements to style, then settings in braces, like `h1 { color: teal; }` |
