@@ -32,6 +32,7 @@ predict:
   why: The IP address gets a message to the right computer. The port gets it to the right program on that computer.
 tasks:
   - id: two-services
+    afterPart: 2
     type: lab
     lab: ports
     title: Two services, one computer
@@ -205,6 +206,8 @@ videos:
     note: The first five minutes cover what you need.
 ---
 
+<Part title="IP addresses: finding computers" />
+
 ## In this lesson
 
 - What an **IP address** is, how to see your own, and the two formats: **IPv4** and **IPv6**.
@@ -249,11 +252,15 @@ Wireless LAN adapter Wi-Fi:
 
 In the task, you'll run `ipconfig` on your own computer and find these two lines: your address and your router's.
 
-<details>
-<summary>Quick check: does every device in your house have the same IP address?</summary>
+<Check
+  question="Does every device in your house have the same IP address?"
+  options={["Yes, they all have the same address", "No, each device on your home network has its own", "Only computers get one: phones don't need an address"]}
+  answer={1}
+>
 
 No. On your home network, each device has its own address, like 192.168.1.154 for one laptop and 192.168.1.160 for a phone. They do share one address **out on the internet**, though: the router's. That's coming up.
-</details>
+
+</Check>
 
 ## IPv4 and IPv6: two formats
 
@@ -296,11 +303,15 @@ You'll see this in the task. `localhost` means both `::1` and `127.0.0.1`, and c
 
 This happens all the time without you noticing, and it only costs a moment.
 
-<details>
-<summary>Quick check: is `fe80::404e:39a4:bbe4:660d` an IPv4 or an IPv6 address?</summary>
+<Check
+  question="Is `fe80::404e:39a4:bbe4:660d` an IPv4 or an IPv6 address?"
+  options={["IPv4, written in a longer style", "It isn't a valid address", "IPv6"]}
+  answer={2}
+>
 
 IPv6. It has colons and letters, and a `::`. IPv4 addresses are always four plain numbers with dots.
-</details>
+
+</Check>
 
 ## Private and public addresses
 
@@ -322,11 +333,15 @@ Some ranges of addresses are set aside as **private**. They only mean something 
 
 So the `192.168.1.154` above is private. Thousands of other laptops have exactly that address right now, each in a different home. A real website's server, like `104.20.23.154` from lesson 1, has a public address: there's only one of it in the world, so anyone can reach it.
 
-<details>
-<summary>Quick check: a colleague says "my server is at 10.0.0.8, connect to it". You're at home. Will it work?</summary>
+<Check
+  question="A colleague says their server is at 10.0.0.8, and asks you to connect to it. You're at home. Will it work?"
+  options={["Yes: any IP address works from anywhere", "Only if your colleague's computer is switched on", "No: 10.x.x.x only means something inside their network"]}
+  answer={2}
+>
 
 No, not from your home. 10.x.x.x is private: it only means something inside your colleague's network. From your home, 10.0.0.8 is either nothing, or some other device on **your** network.
-</details>
+
+</Check>
 
 ## Routers: one public address for the whole house
 
@@ -358,11 +373,17 @@ Real servers, the ones websites run on, are set up the other way round: they hav
 
 (IPv6 has so many addresses that devices often get a public one each, like the `IPv6 Address` lines in `ipconfig`. Your router still blocks unasked-for requests from outside, using a firewall, which is coming up.)
 
-<details>
-<summary>Quick check: a website you visit logs your IP address. Which address does it see: your laptop's 192.168.x.x one, or another?</summary>
+<Check
+  question="A website you visit logs your IP address. Which address does it see: your laptop's 192.168.x.x one, or another?"
+  options={["Your router's public address", "Your laptop's 192.168.x.x address", "None: websites can't see your address"]}
+  answer={0}
+>
 
 Another one: your router's public address. The private 192.168 address never leaves your home network. The router swapped it for its own public address on the way out.
-</details>
+
+</Check>
+
+<Part title="Ports, packets, TCP and UDP" />
 
 ## Ports find programs
 
@@ -400,11 +421,15 @@ That's why you rarely see port numbers on real websites. `https://example.com` r
 
 Mixing them up gives confusing failures. `http://example.com:443` asks for plain HTTP on the HTTPS port, and the server, expecting encryption, can't make sense of it. If an address with an unusual port fails, check the scheme (`http` or `https`) matches the port.
 
-<details>
-<summary>Quick check: `https://shop.example` and `https://shop.example:443`. Same place, or different?</summary>
+<Check
+  question="`https://shop.example` and `https://shop.example:443`. Same place, or different?"
+  options={["The same: 443 is the standard port for HTTPS", "Different: the first one has no port at all", "Different: 443 is another program on the server"]}
+  answer={0}
+>
 
 The same. 443 is the standard port for HTTPS, so the browser uses it whenever you don't give one.
-</details>
+
+</Check>
 
 ## Packets: how data actually travels
 
@@ -440,11 +465,15 @@ Approximate round trip times in milli-seconds:
 
 Ping your router (the Default Gateway from `ipconfig`) and the times will be a few milliseconds. Ping a server on another continent and they'll be closer to 100. Many servers ignore pings on purpose, though, so no reply doesn't always mean nothing is there.
 
-<details>
-<summary>Quick check: you download a 3 MB photo. How many separate pieces travelled to your computer?</summary>
+<Check
+  question="You download a 3 MB photo. How many separate pieces travelled to your computer?"
+  options={["One: the photo travels as a single piece", "About three, one for each megabyte", "About two thousand packets"]}
+  answer={2}
+>
 
 About two thousand packets, each up to about 1,500 bytes, put back together by your computer into the one photo.
-</details>
+
+</Check>
 
 ## TCP: the reliable way
 
@@ -477,11 +506,11 @@ LocalAddress    LocalPort RemoteAddress    RemotePort State       AppliedSetting
 
 `Listen` means each one is waiting for the first step of a handshake. `127.0.0.1` means they only accept connections from this computer.
 
-<details>
-<summary>Quick check: why does a web page use TCP rather than just firing off packets?</summary>
+<Check question="Why does a web page use TCP rather than just firing off packets? Answer in a sentence or two.">
 
 Because every part of a page has to arrive, in order. TCP confirms each packet arrived, re-sends lost ones, and puts them back in order. Without that, pages would arrive with holes in them.
-</details>
+
+</Check>
 
 ## UDP: the fast way
 
@@ -509,11 +538,17 @@ LocalAddress                             LocalPort
 
 Port **53**, the standard DNS port, is the practice DNS server. (If something else on your computer already had port 53, it uses 4315 instead.) Notice what's missing compared with the TCP list: there's no State column, no `Listen`. UDP has no connections, so there's nothing to be in a state. A UDP program just waits for packets to arrive.
 
-<details>
-<summary>Quick check: a DNS answer gets lost on the way. What happens, given that DNS uses UDP?</summary>
+<Check
+  question="A DNS answer gets lost on the way. What happens, given that DNS uses UDP?"
+  options={["TCP notices it was lost and re-sends it", "Your computer waits a moment, gets no answer, and asks again", "The lookup fails, and the site can't be reached for good"]}
+  answer={1}
+>
 
 Nothing tells your computer it was lost. It just notices no answer came back within a moment, and asks again. That's quicker than TCP's connection setup would have been in the first place.
-</details>
+
+</Check>
+
+<Part title="When connecting fails, and firewalls" />
 
 ## When connecting fails: refused or timed out?
 
@@ -554,11 +589,15 @@ This time, your computer sent "can we talk?" and **nothing came back at all**. N
 | Most likely cause | The program isn't running, or wrong port | Wrong address, computer off, or a firewall |
 | What to check | Is the server program running? Right port? | Right address? Is the computer up? Firewall rules? |
 
-<details>
-<summary>Quick check: a client's website gives `ERR_CONNECTION_REFUSED`. Is their server computer switched off?</summary>
+<Check
+  question="A client's website gives `ERR_CONNECTION_REFUSED`. Is their server computer switched off?"
+  options={["Yes: refused means nothing is at that address at all", "Probably not: it's up, but nothing is listening on that port", "Yes: a switched-off computer always refuses connections"]}
+  answer={1}
+>
 
 Probably not. "Refused" means something at that address answered. The computer is up, but the web server program on it isn't listening: it has probably stopped or crashed. Check that first.
-</details>
+
+</Check>
 
 ## Firewalls: blocking on purpose
 
@@ -578,11 +617,15 @@ A **firewall** is something that blocks some network connections on purpose, by 
 
 Most firewalls **drop** blocked packets silently: no reply at all, so whoever's knocking can't even tell anything is there. So a firewall usually shows up as a **timeout**, not a refusal. That's the most useful thing to remember: refused means "the computer's there, the program isn't". Timed out often means "something is in the way".
 
-<details>
-<summary>Quick check: you start a server on a cloud computer, listening on port 8080. From your laptop, the connection times out. What's the first thing to check?</summary>
+<Check
+  question="You start a server on a cloud computer, listening on port 8080. From your laptop, the connection times out. What's the first thing to check?"
+  options={["The firewall rules for that server", "Whether the server program is running at all", "Whether you typed https instead of http"]}
+  answer={0}
+>
 
 The firewall rules for that server. A timeout means nothing answered, which is exactly what a firewall that doesn't allow port 8080 looks like. If the program had simply not been running, you'd more likely get a fast refusal.
-</details>
+
+</Check>
 
 <ConsultantNote>
 "Connection refused" and "connection timed out" are clues worth asking for by name. **Refused** means the computer answered but nothing is listening on that port, so the service is probably down. **Timed out** means nothing answered at all, so suspect a firewall or the wrong address. Asking a client "does it fail instantly, or after a long wait?" often tells you which, even when they didn't read the error.

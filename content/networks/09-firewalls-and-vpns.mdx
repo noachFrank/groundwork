@@ -40,6 +40,7 @@ tasks:
   - id: own-firewall
     type: terminal
     title: Read your own computer's firewall
+    afterPart: 1
     instructions: |
       Windows has a firewall built in, and PowerShell can show you its settings and rules. You'll only **look**: nothing here changes any setting, and none of it needs administrator rights.
 
@@ -338,6 +339,8 @@ docs:
 videos: []
 ---
 
+<Part title="Firewall rules and default deny" />
+
 ## In this lesson
 
 In *Addresses and ports* you met a **firewall** as "something that blocks some connections on purpose", the usual reason a connection times out. This lesson looks at how they decide, and at **VPNs**, which are often sold as security but do something quite specific:
@@ -397,11 +400,15 @@ So every rule has the same few parts:
 
 The firewall checks the rules **in order**, and the **first** rule that matches decides. In the JavaScript task you'll write exactly that decision.
 
-<details>
-<summary>Quick check: a rule says "Inbound, TCP, port 22, from 10.0.0.x, Allow". A connection arrives on port 22 from 203.0.113.9. Does this rule let it in?</summary>
+<Check
+  question="A rule says 'Inbound, TCP, port 22, from 10.0.0.x, Allow'. A connection arrives on port 22 from 203.0.113.9. Does this rule let it in?"
+  options={["Yes, because the port matches", "No, because the source doesn't match", "Yes, inbound rules let any source in"]}
+  answer={1}
+>
 
 No. The port matches, but the source doesn't: 203.0.113.9 doesn't start with 10.0.0. The rule doesn't apply, so the firewall moves on to the next rule.
-</details>
+
+</Check>
 
 ## Inbound and outbound
 
@@ -414,11 +421,15 @@ The common confusion: when you open a website, the page comes **in** to your com
 
 That's why the most common setting for an ordinary computer is: **block inbound, allow outbound**. You can open any website you like, and nobody out there can start a connection to you. Your own computer is almost certainly set up like that, as you'll see next.
 
-<details>
-<summary>Quick check: your firewall blocks all inbound connections. Can you still download a file in your browser?</summary>
+<Check
+  question="Your firewall blocks all inbound connections. Can you still download a file in your browser?"
+  options={["Yes, it's the reply to your own outbound connection", "No, the download is coming in, so it is blocked", "Only if the file is small"]}
+  answer={0}
+>
 
 Yes. The download is the reply to a connection your browser started, which is outbound. Replies to your own outbound connections are let back in.
-</details>
+
+</Check>
 
 ## Default deny
 
@@ -468,11 +479,17 @@ Then the inbound **allow** rules are the holes in that default deny. The task co
 Without it, `Get-NetFirewallProfile` often shows `NotConfigured` instead of Block and Allow. That means "nobody changed this, so Windows' built-in default applies". Asking for the **active** settings shows what's actually in force.
 </Callout>
 
-<details>
-<summary>Quick check: with the table of rules above, can someone at home connect to port 22?</summary>
+<Check
+  question="With the table of rules above, can someone at home connect to port 22?"
+  options={["Yes, rule 2 allows port 22", "Yes, as long as they know the password", "No, default deny blocks them"]}
+  answer={2}
+>
 
 No. Rule 2 only allows the office's addresses, so default deny blocks them. (They'd use the VPN, coming up.)
-</details>
+
+</Check>
+
+<Part title="Where firewalls live, and network segmentation" />
 
 ## A firewall when it blocks: silence
 
@@ -517,11 +534,15 @@ Your home router is a simple one, even if it doesn't say so. Because of NAT, fro
 
 Real setups use **both**. The network firewall keeps the outside world out, and each host firewall limits the damage if something inside goes wrong.
 
-<details>
-<summary>Quick check: the office has a good network firewall. A staff member takes their laptop to a café. Which firewall protects it there?</summary>
+<Check
+  question="The office has a good network firewall. A staff member takes their laptop to a café. Which firewall protects it there?"
+  options={["The office's network firewall, from a distance", "Only its own host firewall", "None at all, until it is back at the office"]}
+  answer={1}
+>
 
 Only its own host firewall. The office's network firewall only guards devices behind it, in the office.
-</details>
+
+</Check>
 
 ## Security groups: firewalls in the cloud
 
@@ -542,11 +563,15 @@ One feature is especially useful: the **source** can be **another security group
 
 The failure you'll see when a rule is missing is the silence from above. "My database tool says connection timed out" usually means there's no rule allowing that port from where you are. For a database, that's usually **correct**: the fix is to come in through the VPN, not to open the port.
 
-<details>
-<summary>Quick check: a new cloud server's website times out for everyone, though the web server program is running fine. What do you check first?</summary>
+<Check
+  question="A new cloud server's website times out for everyone, though the web server program is running fine. What do you check first?"
+  options={["The security group", "The web server program's settings", "The domain's DNS records"]}
+  answer={0}
+>
 
 The security group. With default deny, if nobody added a rule allowing port 443 from 0.0.0.0/0, every visitor's connection is silently dropped.
-</details>
+
+</Check>
 
 ## Network segmentation: not everything belongs on the internet
 
@@ -572,11 +597,17 @@ The same idea protects a CDN's origin, from the last lesson: the origin's firewa
 Databases, remote desktop (port 3389) and admin panels left open to the internet "just for now" are among the most common causes of real break-ins. Automated scanners sweep the whole internet constantly, and they find an open database port within hours. If a developer needs access from home, that's what a VPN is for.
 </Callout>
 
-<details>
-<summary>Quick check: which parts of a shop belong in the public zone?</summary>
+<Check
+  question="Which parts of a shop belong in the public zone?"
+  options={["The database and the app servers", "Everything, behind strong passwords", "Only the load balancer on 443 and the VPN gateway"]}
+  answer={2}
+>
 
 Only the parts visitors must reach directly: the load balancer (or website) on 443, and the VPN gateway for staff. App servers, the database and admin tools go in the private zone.
-</details>
+
+</Check>
+
+<Part title="VPNs and zero trust" />
 
 ## VPNs: a private road through a public network
 
@@ -600,11 +631,15 @@ One way to see the tunnel from your own computer: with a VPN on, `tracert` shows
 
 There are two quite different uses of this same tool.
 
-<details>
-<summary>Quick check: on café Wi-Fi with a VPN on, what can the café's network see?</summary>
+<Check
+  question="On café Wi-Fi with a VPN on, what can the café's network see?"
+  options={["Every website you visit, but not what you send", "Scrambled packets to the VPN server, and roughly how much", "Nothing at all: the VPN hides everything"]}
+  answer={1}
+>
 
 That you're sending scrambled packets to the VPN server's address, and roughly how much. Not which websites you're visiting, and not what you're sending.
-</details>
+
+</Check>
 
 ## The corporate VPN
 
@@ -616,11 +651,11 @@ What it gives the company:
 - One place to control access: when someone leaves, their VPN account is switched off.
 - Traffic between home and office is encrypted, even over home Wi-Fi.
 
-<details>
-<summary>Quick check: why is "open the admin panel to the internet, but with a strong password" worse than putting it behind a corporate VPN?</summary>
+<Check question="Why is 'open the admin panel to the internet, but with a strong password' worse than putting it behind a corporate VPN? Answer in a sentence or two.">
 
 Because then the admin panel itself is exposed to every scanner on the internet, and any weakness in it can be attacked directly. Behind the VPN, an attacker first has to get through the VPN login, and the admin panel isn't reachable at all from outside.
-</details>
+
+</Check>
 
 ## Split tunneling
 
@@ -640,11 +675,15 @@ With split tunneling on, the laptop sorts each connection by its destination:
 
 It's faster and cheaper, which is why it's common. The cost: the company can't see or filter the traffic that doesn't go through the tunnel, so a laptop with split tunneling is only as protected as its own host firewall and antivirus for everything else.
 
-<details>
-<summary>Quick check: with split tunneling, a staff member visits a dodgy website. Does the company's web filter see it?</summary>
+<Check
+  question="With split tunneling, a staff member visits a dodgy website. Does the company's web filter see it?"
+  options={["No, it went straight out through her home connection", "Yes, all her traffic goes through the company"]}
+  answer={0}
+>
 
 No. That traffic went straight out through her home connection, not through the tunnel, so it never passed the company's filter.
-</details>
+
+</Check>
 
 ## The consumer VPN
 
@@ -670,11 +709,15 @@ Read the table and the trade is clear. A consumer VPN **moves** your trust from 
 
 Sometimes that's a good trade, but it isn't "security" in general.
 
-<details>
-<summary>Quick check: you log in to your email through a consumer VPN. Does your email provider know it's you?</summary>
+<Check
+  question="You log in to your email through a consumer VPN. Does your email provider know it's you?"
+  options={["No, the VPN hides who you are", "Yes, because you logged in", "Only if the VPN is switched off"]}
+  answer={1}
+>
 
 Yes. You logged in. The VPN only changes which IP address the email provider sees, not who's logged in.
-</details>
+
+</Check>
 
 ## Zero trust
 
@@ -694,11 +737,15 @@ With zero trust, the stolen password alone gets the attacker nowhere: they don't
 
 In practice, a zero-trust access tool sits in front of each internal app, often in place of the traditional VPN. Tools like Cloudflare Access, Microsoft Entra and Tailscale do this. You'll come back to it in Stage 4's security lessons.
 
-<details>
-<summary>Quick check: under zero trust, does a request from inside the office get less checking than one from home?</summary>
+<Check
+  question="Under zero trust, does a request from inside the office get less checking than one from home?"
+  options={["No, both are checked the same way", "Yes, the office network is trusted", "Yes, home requests need an extra password"]}
+  answer={0}
+>
 
 No. Location earns nothing. Both have to prove who the user is and that the device is healthy, for each app.
-</details>
+
+</Check>
 
 ## JavaScript: && and ||
 

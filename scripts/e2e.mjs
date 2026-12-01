@@ -85,7 +85,38 @@ async function predict(lesson) {
   await page.locator('.option').nth(0).click();
   await page.getByRole('button', { name: 'Lock in my guess' }).click();
   await page.getByRole('button', { name: /Continue to Learn/ }).click();
+}
+
+/** Answers every check in the part showing, and confirms each one gives its explanation. */
+async function answerChecks() {
+  const checks = page.locator('.check:visible');
+  const n = await checks.count();
+  for (let i = 0; i < n; i++) {
+    const check = checks.nth(i);
+    if (await check.locator('.option').count()) {
+      await check.locator('.option').first().click();
+      await check.getByRole('button', { name: 'Check' }).click();
+    } else {
+      await check.getByRole('button', { name: /not sure, show me/ }).click();
+    }
+    await check.locator('.feedback').waitFor();
+  }
+  return n;
+}
+
+/** Reads the lesson part by part, answering the checks. `eachPart` runs on every part. */
+async function readParts(lesson, eachPart) {
+  let checks = 0;
+  for (let part = 1; ; part++) {
+    await page.locator('.prose h2:visible, .prose h3:visible').first().waitFor();
+    checks += await answerChecks();
+    if (eachPart) await eachPart(part);
+    const next = page.getByRole('button', { name: /^Part d+: / });
+    if ((await next.count()) === 0) break;
+    await next.click();
+  }
   await page.getByRole('button', { name: /Continue to Do/ }).waitFor();
+  if (checks === 0) throw new Error(`${lesson.id}: no checks answered in the reading`);
 }
 
 async function recall(lesson) {
@@ -519,11 +550,19 @@ try {
     reached = true;
     console.log(`Lesson: ${lesson.title}`);
     await predict(lesson);
-    if (lesson.id === 'the-trip') {
-      await shot('lesson-learn');
-      await page.getByRole('button', { name: 'Next →' }).click();
+    let vizTried = false;
+    await readParts(lesson, async (part) => {
+      if (lesson.id !== 'the-trip' || vizTried) return;
+      if (part === 1) await shot('lesson-learn');
+      const step = page.locator('button:visible', { hasText: 'Next →' });
+      if ((await step.count()) === 0) return;
+      await step.first().click();
       await page.getByText('Ask for the address').waitFor();
       ok('step-through visualization works');
+      vizTried = true;
+    });
+    if (lesson.id === 'the-trip') {
+      if (!vizTried) throw new Error('the-trip: the step-through visualization was not found in any part');
       if (offline) {
         await page.getByText("You're offline").first().waitFor();
         await page.locator('iframe').waitFor({ state: 'detached', timeout: 1000 }).catch(() => {});

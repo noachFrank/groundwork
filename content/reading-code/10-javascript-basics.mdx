@@ -33,6 +33,7 @@ tasks:
   - id: shipping-js
     type: javascript
     title: Translate the shipping rules into JavaScript
+    afterPart: 3
     instructions: |
       You'll use: `function`, `if` / `else if` / `else` with braces, `return`, and template literals, all from this lesson.
 
@@ -122,6 +123,7 @@ tasks:
   - id: text-prices
     type: flaw
     title: "The basket total of \"04.502.00\""
+    afterPart: 3
     language: javascript
     instructions: |
       A shop's basket page reads prices from the page, so they arrive as text, like `["4.50", "2.00"]`. Customers report a basket total of **04.502.00**. Which line causes it?
@@ -309,6 +311,8 @@ docs:
 videos: []
 ---
 
+<Part title="From Python to JavaScript: braces, semicolons and functions" />
+
 ## In this lesson
 
 - Why JavaScript matters so much.
@@ -393,11 +397,15 @@ Exactly what the Python prints. The **meaning** is identical: a function with th
 
 So when you read JavaScript, you don't need new ideas, just new spelling. The rest of the lesson takes each row in turn. At the end there's a full translation table to come back to.
 
-<details>
-<summary>Quick check: in the JavaScript above, which line is Python's `elif total >= 50:`?</summary>
+<Check
+  question="In the JavaScript above, which line is Python's `elif total >= 50:`?"
+  options={["`if (total >= 50) {`", "`} else if (total >= 50) {`", "`} elif (total >= 50) {`", "`else if total >= 50:`"]}
+  answer={1}
+>
 
 `} else if (total >= 50) {`. The `}` at the start closes the block above it, `else if` is `elif`, the condition is in round brackets, and the `{` opens the block that belongs to it.
-</details>
+
+</Check>
 
 ## Braces group lines
 
@@ -465,11 +473,15 @@ SyntaxError: Unexpected end of input
 
 "Unexpected end of input" means: "I reached the end of the file while still waiting for a `}`". Groundwork's exercise box may word it differently, for example `SyntaxError: Unexpected token`. Either way, a SyntaxError in JavaScript usually means: **count your braces**. Each `{` needs a `}`, and code editors highlight the matching one when you click next to a brace.
 
-<details>
-<summary>Quick check: a JavaScript function's lines are all indented the same, but the `return` sits after the `}` that closes the `if`. Is the `return` inside the `if`?</summary>
+<Check
+  question="A JavaScript function's lines are all indented the same, but the `return` sits after the `}` that closes the `if`. Is the `return` inside the `if`?"
+  options={["No. The `}` closed the `if`, so it's outside", "Yes, because it's indented like the lines inside", "Only if it ends with a semicolon"]}
+  answer={0}
+>
 
 No. The braces decide, not the indentation. Once the `}` has closed the `if` block, anything after it is outside, however it's indented.
-</details>
+
+</Check>
 
 ## Semicolons
 
@@ -503,11 +515,15 @@ The rule that keeps you safe: write semicolons at the end of statements, and **n
 
 Lines that open a block, like `if (...) {` or `function name() {`, and a closing `}`, don't get a semicolon. They aren't statements on their own; they wrap around them.
 
-<details>
-<summary>Quick check: you forget one semicolon at the end of a `console.log(...)` line. Does the program break?</summary>
+<Check
+  question="You forget one semicolon at the end of a `console.log(...)` line. Does the program break?"
+  options={["Yes. It stops with an error on that line", "Yes, but only inside a function", "Almost certainly not. JavaScript fills it in"]}
+  answer={2}
+>
 
 Almost certainly not. JavaScript fills it in. Semicolons are a strong habit, not usually a crash, unlike a missing brace.
-</details>
+
+</Check>
 
 ## `function`: JavaScript's `def`
 
@@ -545,15 +561,21 @@ undefined
 
 The function worked out 10, then threw it away, because nothing said `return`. Exactly the None trap from Python, with a different name. You'll see `undefined` in the exercise's checks until each branch of your `if` has a `return`.
 
-<details>
-<summary>Quick check: what's the JavaScript for `def area(width, height):` followed by `return width * height`?</summary>
+<Check
+  question="What's the JavaScript for `def area(width, height):` followed by `return width * height`?"
+  options={["`def area(width, height) { return width * height; }`", "`function area(width, height) { return width * height; }`", "`function area(width, height): return width * height`"]}
+  answer={1}
+>
 
 ```javascript
 function area(width, height) {
   return width * height;
 }
 ```
-</details>
+
+</Check>
+
+<Part title="Variables, objects and arrays" />
 
 ## `const` and `let`
 
@@ -606,11 +628,15 @@ ReferenceError: totl is not defined
 
 Use **`const` by default**, and **`let`** only when you'll reassign. Then, reading someone's code, `const` tells you "this never changes, stop worrying about it". You'll also see `var` in older code. It's the original word for this, and it behaves in confusing ways, so don't use it in new code.
 
-<details>
-<summary>Quick check: `const prices = [10, 20, 30];` is fine. Why is `const total = 0;` a problem in a running total?</summary>
+<Check
+  question="`const prices = [10, 20, 30];` is fine. Why is `const total = 0;` a problem in a running total?"
+  options={["`const` can only hold lists and objects", "A `const` can't start at 0", "The total gets a new value each time round, and `const` forbids that"]}
+  answer={2}
+>
 
 The running total gets a new value each time round the loop (`total = total + price`), and `const` forbids that. `prices` never gets replaced, so `const` suits it. Use `let` for the total.
-</details>
+
+</Check>
 
 ## camelCase names
 
@@ -631,11 +657,15 @@ ReferenceError: shipping_cost is not defined
 
 That's a very common slip when translating Python into JavaScript.
 
-<details>
-<summary>Quick check: what's `is_international` in camelCase?</summary>
+<Check
+  question="What's `is_international` in camelCase?"
+  options={["`IsInternational`", "`is-international`", "`isinternational`", "`isInternational`"]}
+  answer={3}
+>
 
 `isInternational`.
-</details>
+
+</Check>
 
 ## Objects: JavaScript's dictionaries
 
@@ -722,11 +752,15 @@ undefined
 
 `order[field]` looks up the key held in `field`, which is "customer". `order.field` looks for a key literally called "field", which doesn't exist.
 
-<details>
-<summary>Quick check: with `const item = { name: "Lamp", price: 22 }`, what's `item.price`? And `item.colour`?</summary>
+<Check
+  question="With `const item = { name: 'Lamp', price: 22 }`, what's `item.price`? And `item.colour`?"
+  options={["`22`, and `undefined`", "`22`, and an error saying there's no such key", "`22`, and `null`"]}
+  answer={0}
+>
 
 `item.price` is `22`. `item.colour` is `undefined`: no such key, but no error.
-</details>
+
+</Check>
 
 ## Arrays: JavaScript's lists
 
@@ -753,11 +787,15 @@ Line by line:
 
 Arrays often hold objects, which is the shape of most real data, just like a Python list of dictionaries: `orders[0].customer` is the first order's customer.
 
-<details>
-<summary>Quick check: what's `["a", "b"].length`? And `["a", "b"][2]`?</summary>
+<Check
+  question="What's `['a', 'b'].length`? And `['a', 'b'][2]`?"
+  options={["`2`, and `'b'`", "`2`, and an IndexError", "`2`, and `undefined`", "`1`, and `undefined`"]}
+  answer={2}
+>
 
 `2`, and `undefined`. Position 2 would be the third item, and there are only two.
-</details>
+
+</Check>
 
 ## `for...of`: looping over an array
 
@@ -807,11 +845,17 @@ console.log(total);
 
 Not 60. `price` was "0", then "1", then "2", as text, and adding text joins it (more on that trap below). For arrays, you almost always want **`of`**.
 
-<details>
-<summary>Quick check: what does `for (const name of ["Ada", "Grace"])` give `name`, the first time round?</summary>
+<Check
+  question="What does `for (const name of ['Ada', 'Grace'])` give `name`, the first time round?"
+  options={["`0`, the position of the first item", "`'Ada'`, the first item", "The whole array, `['Ada', 'Grace']`"]}
+  answer={1}
+>
 
 `"Ada"`, the first item. With `in` instead of `of`, it would be `"0"`.
-</details>
+
+</Check>
+
+<Part title="Text, missing values and JavaScript's traps" />
 
 ## Template literals: JavaScript's f-strings
 
@@ -851,11 +895,15 @@ ${name} ordered ${items} items
 
 It's exactly Python's "forgot the f" mistake. If you see `${` in your output, look for quote marks that should be backticks.
 
-<details>
-<summary>Quick check: what's the JavaScript for Python's `f"{customer} owes {total}"`?</summary>
+<Check
+  question="What's the JavaScript for Python's `f'{customer} owes {total}'`?"
+  options={["`` `{customer} owes {total}` ``", "`'${customer} owes ${total}'`", "`` f`{customer} owes {total}` ``", "`` `${customer} owes ${total}` ``"]}
+  answer={3}
+>
 
 `` `${customer} owes ${total}` ``. Backticks around it, and a `$` before each `{`.
-</details>
+
+</Check>
 
 ## `undefined` and `null`
 
@@ -898,11 +946,11 @@ Line by line:
 
 In practice, both mean "there's no value here", and you check for both. The important lesson is where `undefined` comes from: wherever Python would crash, with a KeyError, an IndexError, or None from a missing return, JavaScript **gives `undefined` and keeps going**. The program doesn't stop at the mistake; it stops later, somewhere else, or never stops and just shows the wrong thing. When you see `undefined` where a value should be, work backwards to where it came from.
 
-<details>
-<summary>Quick check: a page shows "Hello undefined". What are the likely causes?</summary>
+<Check question="A page shows 'Hello undefined'. What are the likely causes? Answer in a sentence or two.">
 
 The name was never set, or it was read from a key that doesn't exist (often a typo, or a capital letter), or it came from a function with no `return`. Find where that value came from.
-</details>
+
+</Check>
 
 ## Trap 1: silent type conversion
 
@@ -937,11 +985,15 @@ Line by line:
 
 That last one is the start of the "04.502.00" bug in the second task. Data from forms, web pages, URLs and CSV files always arrives as **text**, even when it looks like a number. In JavaScript, nothing warns you. It just joins.
 
-<details>
-<summary>Quick check: a form gives `quantity` as the text "3". What does `quantity + 1` give? What about `quantity * 2`?</summary>
+<Check
+  question="A form gives `quantity` as the text '3'. What does `quantity + 1` give? What about `quantity * 2`?"
+  options={["`4`, and `6`", "`'31'`, and `6`", "`'31'`, and `'33'`", "An error, because you can't do maths with text"]}
+  answer={1}
+>
 
 `"31"`, because `+` with text joins. And `6`, because `*` converts to a number. Mixed results like that are a clue to this trap.
-</details>
+
+</Check>
 
 ## `Number()`: convert on purpose
 
@@ -977,11 +1029,15 @@ So the fixed basket line from the second task is:
 total = total + Number(price);
 ```
 
-<details>
-<summary>Quick check: a basket total shows NaN. What should you look for?</summary>
+<Check
+  question="A basket total shows NaN. What should you look for?"
+  options={["A price that wasn't really a number, like '£4.50'", "A total too large for JavaScript to hold", "A line that's missing its semicolon"]}
+  answer={0}
+>
 
 A price that wasn't really a number: text like "£4.50" or "4,50", or something undefined. One NaN anywhere makes the whole sum NaN, so check each value that went into it.
-</details>
+
+</Check>
 
 ## Trap 2: `==` versus `===`
 
@@ -1012,11 +1068,17 @@ The rule is simple: **always use `===`**, and **`!==`** for "not equal". `5 !== 
 
 (Don't confuse any of these with a single `=`, which stores a value, as in Python.)
 
-<details>
-<summary>Quick check: what does `"0" === 0` give? And `"0" == 0`?</summary>
+<Check
+  question="What does `'0' === 0` give? And `'0' == 0`?"
+  options={["`true`, and `true`", "`false`, and `false`", "`true`, and `false`", "`false`, and `true`"]}
+  answer={3}
+>
 
 `false`, because one is text and one is a number. And `true`, because `==` converts "0" to 0 first.
-</details>
+
+</Check>
+
+<Part title="TypeScript and the full translation table" />
 
 ## TypeScript
 
@@ -1054,11 +1116,25 @@ shop.ts(10,14): error TS2345: Argument of type 'string' is not assignable to par
 
 Then the labels are removed, and what runs is plain JavaScript. TypeScript files end in **`.ts`**. It's become the standard on serious projects, and Groundwork itself is written in TypeScript. You won't write it in this course, but you'll read it: it's JavaScript with `: something` after some names.
 
-<details>
-<summary>Quick check: does TypeScript change what your code does when it runs?</summary>
+<Check
+  question="In TypeScript, what does `let total: number = 0;` say about `total`?"
+  options={["Text put into it is turned into a number as the code runs", "It always holds a number, and the checker complains if it doesn't", "It starts at 0 and can never be changed"]}
+  answer={1}
+>
+
+`: number` is a label meaning "this always holds a number". The checker reads the code before it runs and complains about anything that breaks the label, like `total = "4.50"`. It doesn't convert anything, and `let` still means the value can change.
+
+</Check>
+
+<Check
+  question="Does TypeScript change what your code does when it runs?"
+  options={["Yes. It converts values to the right type as the code runs", "No. It checks beforehand, then plain JavaScript runs", "Yes. It stops the program when a label is broken"]}
+  answer={1}
+>
 
 No. It checks the code beforehand, then the labels are removed and ordinary JavaScript runs. Its value is the mistakes it finds first.
-</details>
+
+</Check>
 
 <ConsultantNote>
 If a client's large JavaScript codebase keeps having "undefined" bugs, gradually moving to TypeScript is a common recommendation. It catches many type mistakes before the code ever runs.
@@ -1088,6 +1164,16 @@ Everything in this lesson, in one place, to come back to:
 | `==` | `===` |
 | KeyError, IndexError, None from no return | `undefined`, and no error |
 | NameError | ReferenceError |
+
+<Check
+  question="Using the table, what's the JavaScript for Python's `for price in prices:`?"
+  options={["`for price of prices {`", "`for (const price in prices) {`", "`for (const price of prices) {`"]}
+  answer={2}
+>
+
+`for (const price of prices) {`. Round brackets around it, `const` before the name, `of` (not `in`), and a `{` to open the block. With `in`, `price` would be each position, `"0"`, `"1"` and so on, not each price.
+
+</Check>
 
 ## Words in this lesson
 

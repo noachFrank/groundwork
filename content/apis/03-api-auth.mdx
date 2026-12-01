@@ -106,6 +106,7 @@ tasks:
         contains: reports:read
         hint: Run the JWT step as one line. It sets $jwt and decodes its middle chunk.
   - id: token-call
+    afterPart: 2
     type: python
     title: Get a token, then use it
     instructions: |
@@ -388,6 +389,8 @@ docs:
 videos: []
 ---
 
+<Part title="Who's calling: keys, tokens and scopes" />
+
 ## In this lesson
 
 In *APIs and JSON* you sent an API key in an `X-API-Key` header. That's one way for a program to prove who it is. This lesson covers the others, and why they exist:
@@ -417,11 +420,15 @@ They always happen in that order: the API can't decide what you may do until it 
 
 The names are confusing, because 401 says "Unauthorized" when it really means "unauthenticated". That's just a historical accident. Remember it by the question: 401 is "who?", 403 is "not you".
 
-<details>
-<summary>Quick check: a script's API key was deleted by an admin. Will its next request get 401 or 403?</summary>
+<Check
+  question="A script's API key was deleted by an admin. Will its next request get 401 or 403?"
+  options={["403 Forbidden", "401 Unauthorized"]}
+  answer={1}
+>
 
 401. The API no longer recognizes the key, so it doesn't know who's calling. That's authentication failing.
-</details>
+
+</Check>
 
 ## API keys: simple, but blunt
 
@@ -496,11 +503,17 @@ content-type: application/json
 
 So a token that can only read reports can't delete anything, even if it's stolen.
 
-<details>
-<summary>Quick check: a token is valid but only has the orders:read scope. It asks for the sales report, which needs reports:read. What status comes back?</summary>
+<Check
+  question="A token is valid but only has the orders:read scope. It asks for the sales report, which needs reports:read. What status comes back?"
+  options={["403 Forbidden", "401 Unauthorized", "200 OK, with only the orders part of the report"]}
+  answer={0}
+>
 
 403 Forbidden. The API knows who's calling (authentication worked) but that token isn't allowed to read reports (authorization failed).
-</details>
+
+</Check>
+
+<Part title="Sending a token, and getting one" />
 
 ## The Authorization header and bearer tokens
 
@@ -565,11 +578,15 @@ response = requests.get(BASE + "/reports/sales", headers={"Authorization": "Bear
 
 Notice the space after `Bearer`, inside the quotes. Without it, you'd send `Bearerat_f2d...`, which fails the same way.
 
-<details>
-<summary>Quick check: someone finds a valid bearer token in an old log file. Can they use it?</summary>
+<Check
+  question="Someone finds a valid bearer token in an old log file. Can they use it?"
+  options={["No: it only works for the program it was issued to", "Yes, until it expires: whoever holds a bearer token may use it", "Only if they also know the client secret it came from"]}
+  answer={1}
+>
 
 Yes, until it expires. Whoever holds a bearer token may use it. That's why tokens must never be logged, and why they expire.
-</details>
+
+</Check>
 
 ## Getting a token: client credentials
 
@@ -645,11 +662,17 @@ Which one? Whichever the API's documentation asks for. Token endpoints almost al
 
 This exchange is one part of a standard called **OAuth 2.0**. The next lesson covers its most famous part, "Log in with Google".
 
-<details>
-<summary>Quick check: in the client credentials flow, how often does the program send its client secret?</summary>
+<Check
+  question="In the client credentials flow, how often does the program send its client secret?"
+  options={["With every API request, next to the token", "Never: only the client id is ever sent", "Once ever, when the program is first registered", "Only when it asks the token endpoint for a new token, about once an hour"]}
+  answer={3}
+>
 
 Only when it asks the token endpoint for a new token, about once an hour. Every other request sends the short-lived token instead. So the long-lived secret travels much less often.
-</details>
+
+</Check>
+
+<Part title="Basic auth, JWTs, and keeping credentials safe" />
 
 ## Basic auth: a password with every request
 
@@ -686,11 +709,15 @@ So Basic auth has two weaknesses:
 
 Tokens are usually a better choice. But Basic auth is common in older systems, internal tools, and for sending a client id and secret to token endpoints.
 
-<details>
-<summary>Quick check: a colleague says "it's fine, Basic auth scrambles the password". Is it?</summary>
+<Check
+  question="A colleague says 'it's fine, Basic auth scrambles the password'. Is it?"
+  options={["Yes: base64 keeps the password hidden from anyone on the network", "Yes, as long as the password itself is long enough", "No: it's base64, which anyone can decode. Only HTTPS hides it"]}
+  answer={2}
+>
 
 No. It's base64, which anyone can decode in one line. Only HTTPS keeps it hidden on the network, and the password is still sent every time.
-</details>
+
+</Check>
 
 ## JWTs: tokens you can read
 
@@ -719,11 +746,15 @@ The **signature** is made by the server with a secret key only it knows. If anyo
 
 The important lesson: **anyone can read a JWT.** The signature stops it being **changed**, not being **read**. So a JWT must never hold secrets, like passwords or card numbers. JWTs come back in the Stage 4 security lessons.
 
-<details>
-<summary>Quick check: someone decodes a JWT, changes "reports:read" to "admin" in the middle, and sends it. What happens?</summary>
+<Check
+  question="Someone decodes a JWT, changes 'reports:read' to 'admin' in the middle chunk, and sends it. What happens?"
+  options={["The server rejects it: the signature no longer matches the changed middle chunk", "It works: the payload now says admin, and the server reads it from there", "It works, but only until the token expires"]}
+  answer={0}
+>
 
 The server rejects it. The signature was made for the original middle chunk, and only the server can make a new one, so the changed token doesn't match.
-</details>
+
+</Check>
 
 ## Sessions, keys and tokens side by side
 
@@ -763,11 +794,15 @@ Good teams rotate keys regularly, every few months, so it's a practiced routine 
 
 After a leak, the order changes: **revoke first**, then clean up. Deleting the key from the code doesn't help while the old key still works, and it's still in the Git history anyway.
 
-<details>
-<summary>Quick check: a key leaked in a public repository. A teammate deletes it from the code and pushes. Are you safe?</summary>
+<Check
+  question="A key leaked in a public repository. A teammate deletes it from the code and pushes. Are you safe?"
+  options={["Yes: once it's gone from the code, nobody can find it", "No: the key still works, and it's still in the Git history. Revoke it first", "Yes, as long as the repository is made private now"]}
+  answer={1}
+>
 
 No. The key still works, and it's still in the Git history. Revoke or rotate it at the service first, then clean up the code.
-</details>
+
+</Check>
 
 ## Least privilege
 
@@ -783,11 +818,11 @@ Then, if the reporting tool's token leaks, the attacker can read reports for an 
 
 Stage 4 builds on this idea a lot.
 
-<details>
-<summary>Quick check: why give each system its own key, rather than one shared key?</summary>
+<Check question="Why give each system its own key, rather than one shared key? Answer in a sentence or two.">
 
 So a leak only exposes one system's access, and you can revoke that one key without breaking all the others. You can also see which system made which requests.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Ask early in any engagement: "Where are your API keys, who can see them, and when were they last rotated?" You'll often find one all-powerful key shared by five systems and two ex-employees, written in a document. Moving to one scoped credential per system, kept in environment variables or a secret manager, is a cheap, high-value recommendation, and it makes the next leak a ten-minute fix instead of a crisis.

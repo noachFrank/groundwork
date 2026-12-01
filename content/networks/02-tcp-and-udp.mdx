@@ -34,6 +34,7 @@ tasks:
   - id: reassemble
     type: python
     title: Put the packets back together
+    afterPart: 2
     instructions: |
       You'll use: a dictionary, a `for` loop, `sorted()`, `range()` and `in` (from *Writing a small, useful script*).
 
@@ -314,6 +315,8 @@ docs:
 videos: []
 ---
 
+<Part title="Why networks are messy: loss and round trips" />
+
 ## In this lesson
 
 In *Addresses and ports* you met **TCP** (reliable, like a phone call) and **UDP** (fast, no guarantees, like postcards). This lesson opens them up:
@@ -370,11 +373,15 @@ One of the four never came back: **25% loss**. (With only four pings, one unluck
 
 What packet loss **does** to you depends on what's carrying your data. TCP turns it into a **delay**. UDP turns it into a **gap**. The rest of this lesson explains both.
 
-<details>
-<summary>Quick check: a ping test shows `Lost = 0 (0% loss)` to your router, but `Lost = 6 (30% loss)` to a server on the internet. Where is the loss happening?</summary>
+<Check
+  question="A ping test shows `Lost = 0 (0% loss)` to your router, but `Lost = 6 (30% loss)` to a server on the internet. Where is the loss happening?"
+  options={["On your own computer", "Between your laptop and your router", "Somewhere beyond your router", "Nowhere: ping always loses some"]}
+  answer={2}
+>
 
 Somewhere beyond your router: the provider, or further along the path. Your local network got every packet through. That's the troubleshooting ladder from the last lesson, applied to loss.
-</details>
+
+</Check>
 
 ## Round trips
 
@@ -427,11 +434,17 @@ connect: 0.000635s  first byte: 2.002171s  total: 2.002199s
 
 The connection was just as fast as before. The extra 2 seconds were spent **waiting for the server to work**, not travelling. When someone says "the network is slow", this measurement tells you whether that's true. You'll see both in the task.
 
-<details>
-<summary>Quick check: a request shows `connect: 0.010s first byte: 3.200s`. Is the network slow?</summary>
+<Check
+  question="A request shows `connect: 0.010s first byte: 3.200s`. Is the network slow?"
+  options={["Yes, 3 seconds means the network is slow", "No, the time went to the server working on the answer", "Yes, the connection took 3 seconds to open"]}
+  answer={1}
+>
 
 No. Connecting took 10 milliseconds, so round trips are quick. The 3 seconds before the first byte were the server working on the answer. Look at the server, not the network.
-</details>
+
+</Check>
+
+<Part title="How TCP makes delivery reliable" />
 
 ## Step 1: the handshake
 
@@ -464,11 +477,15 @@ Now you can see the two failures from *Addresses and ports* from the inside:
 - **Connection refused**: the SYN reached the computer, and its answer wasn't a SYN-ACK but a "nothing is listening on that port" reply. Clear, and quick.
 - **Connection timed out**: the SYN got no answer at all. TCP sends the SYN again a few times, waiting longer each time, then gives up. That's why a timeout takes many seconds.
 
-<details>
-<summary>Quick check: what are the three messages of the TCP handshake, and how many round trips do they cost?</summary>
+<Check
+  question="What are the three messages of the TCP handshake, and how many round trips do they cost?"
+  options={["SYN, ACK, SYN-ACK: two round trips", "SYN, SYN-ACK, ACK: three round trips", "SYN, SYN-ACK, ACK: one round trip"]}
+  answer={2}
+>
 
 SYN, SYN-ACK, ACK. One round trip: the client can send its request straight after its ACK.
-</details>
+
+</Check>
 
 ## Step 2: sequence numbers
 
@@ -500,11 +517,15 @@ Here's one stream, in the order things arrive:
 
 In the Python task you'll write the receiver's side of this: put packets back in order, ignore repeats, and work out which sequence numbers are missing.
 
-<details>
-<summary>Quick check: packets 0, 1, 3 and 4 have arrived. What does the receiver confirm?</summary>
+<Check
+  question="Packets 0, 1, 3 and 4 have arrived. What does the receiver confirm?"
+  options={["Everything up to 4", "Everything up to 1", "Packets 0, 1, 3 and 4", "Nothing, until every packet has arrived"]}
+  answer={1}
+>
 
 "Everything up to 1". It can't confirm 3 and 4 as part of an unbroken stream until 2 arrives, so it keeps confirming only up to the gap.
-</details>
+
+</Check>
 
 ## Step 3: retransmission
 
@@ -531,11 +552,17 @@ While TCP waits for the missing packet, **everything after it waits too**, even 
 
 So with TCP, packet loss doesn't cause a gap. It causes a **delay**: at least one more round trip for the resend. That's why a bad connection makes web pages hang and then appear, rather than appear with holes.
 
-<details>
-<summary>Quick check: why does a lost packet slow down data that arrived perfectly well?</summary>
+<Check
+  question="Why does a lost packet slow down data that arrived perfectly well?"
+  options={["TCP hands data over only in order, so later packets wait for the gap", "The lost packet makes TCP start a new handshake for everything", "The packets after a lost one usually get lost too"]}
+  answer={0}
+>
 
 Because TCP only hands data to the program in order. Packets after the gap wait inside TCP until the resent packet fills it.
-</details>
+
+</Check>
+
+<Part title="UDP, latency and bandwidth" />
 
 ## UDP: no handshake, no promises
 
@@ -583,11 +610,11 @@ Each `DNS request timed out` is nslookup sending its question again, by itself, 
 
 And the newest version of HTTP, HTTP/3, runs on top of UDP with its own smarter version of TCP's guarantees. You'll see why in *Faster HTTP*.
 
-<details>
-<summary>Quick check: why would a video call choose UDP even though it loses packets?</summary>
+<Check question="Why would a video call choose UDP even though it loses packets? Answer in a sentence or two.">
 
 Because a late packet is useless: that moment of the call has passed. Waiting for a resend would freeze the call, while skipping it causes only a tiny glitch.
-</details>
+
+</Check>
 
 ## Latency
 
@@ -616,11 +643,15 @@ Mostly **distance**. Signals in fiber-optic cable travel at about two-thirds of 
 
 Busy routers and Wi-Fi add more on top, which is why latency jumps about.
 
-<details>
-<summary>Quick check: a client moves their server from London to a much more powerful machine in Sydney. Their customers are in the UK. Do their round trips get faster?</summary>
+<Check
+  question="A client moves their server from London to a much more powerful machine in Sydney. Their customers are in the UK. Do their round trips get faster?"
+  options={["Yes, a more powerful machine answers faster", "No, they get much slower", "They stay about the same"]}
+  answer={1}
+>
 
 No, much slower. Every round trip now crosses the world, about 250ms or more. A more powerful machine works faster, but it can't make the trip shorter.
-</details>
+
+</Check>
 
 ## Bandwidth
 
@@ -643,11 +674,15 @@ Bandwidth decides how long **big** things take: downloading a large file, stream
 
 For loading an ordinary web page, it usually matters much less than you'd think, for the reason in the next section.
 
-<details>
-<summary>Quick check: a 50 MB video takes 40 seconds to download. Roughly what bandwidth is that connection really giving you?</summary>
+<Check
+  question="A 50 MB video takes 40 seconds to download. Roughly what bandwidth is that connection really giving you?"
+  options={["About 100 Mbps", "About 1.25 Mbps", "About 10 Mbps"]}
+  answer={2}
+>
 
 50 MB is 400 megabits. 400 ÷ 40 = 10 Mbps. If the plan says 100 Mbps, something is sharing the line or slowing it down, like weak Wi-Fi.
-</details>
+
+</Check>
 
 ## Why latency usually wins
 

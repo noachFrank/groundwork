@@ -417,6 +417,8 @@ docs:
 videos: []
 ---
 
+<Part title="Who answers for a name: registrars, renewal and name servers" />
+
 ## In this lesson
 
 In *DNS* you learned how a name becomes an IP address. This lesson is DNS from the side of someone who **owns** a domain, which is what your clients will be:
@@ -468,11 +470,15 @@ When you register a name, the registrar records:
 
 Everything about the domain is managed through an **account** at the registrar: a login, like any website. Whoever holds that login controls the domain.
 
-<details>
-<summary>Quick check: a client says "our domain is with Squarespace, our email is with Microsoft, and the site is on GitHub Pages". Is something wrong?</summary>
+<Check
+  question="A client says their domain is with Squarespace, their email is with Microsoft, and the site is on GitHub Pages. Is something wrong?"
+  options={["Yes, the domain, email and site should be with one company", "No, that's three companies doing three different jobs", "Yes, the registrar has to host the website too"]}
+  answer={1}
+>
 
 No. That's three companies doing three jobs: registrar (Squarespace), email (Microsoft, found through MX records) and web host (GitHub Pages). It's very common.
-</details>
+
+</Check>
 
 ## TLDs: the ending of the name
 
@@ -483,11 +489,15 @@ The last part of a domain name is the **TLD** (top-level domain): `.com`, `.org`
 
 Each TLD is run by one organization, called the **registry**, which keeps the master list of every name under it and runs the servers in step 2 of the picture. Registrars are the shops. The registry is the warehouse behind all of them. That's why prices differ by ending: the registry sets the wholesale price. A `.com` might cost $10–15 a year, and some fancy endings far more, sometimes with a cheap first year and an expensive renewal.
 
-<details>
-<summary>Quick check: in `bookings.smiledental.co.uk`, which part is the TLD?</summary>
+<Check
+  question="In `bookings.smiledental.co.uk`, which part is the TLD?"
+  options={["`.uk`", "`.co.uk`", "`smiledental.co.uk`", "`bookings`"]}
+  answer={0}
+>
 
 `.uk`. `.co.uk` is the UK's own second level, `smiledental` is the name that was registered, and `bookings` is a subdomain in front of it.
-</details>
+
+</Check>
 
 ## Domain renewal: the trap
 
@@ -510,11 +520,15 @@ Almost never because nobody wanted to pay. Usually the reminders went to an ex-e
 Turn on **auto-renew**, make sure the contact email is one someone actually reads, keep a valid card on the account, and know which account the domain lives in. Ask every new client: "Who controls your domain, and when does it renew?" Many don't know.
 </Callout>
 
-<details>
-<summary>Quick check: a client's site shows adverts from their registrar, two days after the renewal date. Is the name lost?</summary>
+<Check
+  question="A client's site shows adverts from their registrar, two days after the renewal date. Is the name lost?"
+  options={["Yes, someone else has already bought it", "Yes, it was deleted the day after it ran out", "Almost certainly not: it's in the grace period"]}
+  answer={2}
+>
 
 Almost certainly not yet. It's in the grace period: renew it now, at the normal price, and the site and email come back. Then switch on auto-renew.
-</details>
+
+</Check>
 
 ## Name servers: who answers for your domain
 
@@ -544,11 +558,17 @@ github.com	nameserver = dns2.p08.nsone.net
 
 Changing the name servers at the registrar hands **all** the domain's DNS to a different company. From then on, nobody asks the old DNS host anything. Every record must already exist at the new one, or it simply stops existing for the rest of the world. That's the cause of the most common domain disaster, at the end of this lesson.
 
-<details>
-<summary>Quick check: you add an MX record at Cloudflare, but the domain's name servers point at GoDaddy. Will email follow your new record?</summary>
+<Check
+  question="You add an MX record at Cloudflare, but the domain's name servers point at GoDaddy. Will email follow your new record?"
+  options={["Yes, a record at any DNS host counts", "No, the world asks GoDaddy's name servers", "Yes, once the new record has spread"]}
+  answer={1}
+>
 
 No. The world asks GoDaddy's name servers, which don't have your new record. Records only count at the DNS host the name servers point to.
-</details>
+
+</Check>
+
+<Part title="DNS records: A, CNAME, subdomains and MX" />
 
 ## A records: a name to an address
 
@@ -574,11 +594,15 @@ Addresses:  2606:4700:10::6814:179a
 
 Two IPv6 addresses (from AAAA records) and two IPv4 addresses (from A records). If one of those servers is down, visitors still get through.
 
-<details>
-<summary>Quick check: a web host gives you the address 198.51.100.7 for your site. Which record do you add?</summary>
+<Check
+  question="A web host gives you the address 198.51.100.7 for your site. Which record do you add?"
+  options={["An A record", "A CNAME record", "An MX record", "A TXT record"]}
+  answer={0}
+>
 
 An A record for your name, with the value 198.51.100.7. (If they gave an IPv6 address, an AAAA record.)
-</details>
+
+</Check>
 
 ## CNAME records: a name for another name
 
@@ -629,11 +653,15 @@ A CNAME pointing at a name that has no records (a typo, or a host that deleted y
 
 Following a CNAME is exactly what you'll code in the Python task: look up the name, and if it's a CNAME, look up the name it points to, until you reach an A record.
 
-<details>
-<summary>Quick check: a hosting company tells you "point www at shops.hostco.example". Which record do you add?</summary>
+<Check
+  question="A hosting company tells you 'point www at shops.hostco.example'. Which record do you add?"
+  options={["An A record for `www` with the value `shops.hostco.example`", "An MX record for `www` with the value `shops.hostco.example`", "A CNAME for `www` with the value `shops.hostco.example`"]}
+  answer={2}
+>
 
 A CNAME for `www` with the value `shops.hostco.example`.
-</details>
+
+</Check>
 
 ## Subdomains: as many names as you like
 
@@ -655,11 +683,15 @@ This lets a small business use several services under one name. The booking comp
 
 `www` is just a subdomain too. There's nothing special about it, except habit.
 
-<details>
-<summary>Quick check: the dental practice wants `shop.smiledental.example` for a new online shop. Do they need to buy anything from the registrar?</summary>
+<Check
+  question="The dental practice wants `shop.smiledental.example` for a new online shop. Do they need to buy anything from the registrar?"
+  options={["Yes, every new name must be bought from the registrar", "No, they add a record for `shop` at their DNS host", "Only if the shop runs at a different company"]}
+  answer={1}
+>
 
 No. They already own the domain. They add a record for `shop` at their DNS host, pointing at wherever the shop runs.
-</details>
+
+</Check>
 
 ## The apex: the bare domain
 
@@ -676,11 +708,15 @@ www.smiledental.example.  CNAME  smiledental.example.
 
 Some DNS hosts offer a special **alias** record (called ALIAS, ANAME or "CNAME flattening", depending on the company). You set it up like a CNAME, but the DNS host looks up the target itself and answers with A records, so the rule isn't broken.
 
-<details>
-<summary>Quick check: a web host says "add a CNAME for your domain pointing at sites.host.example". The client wants the bare domain to work. What do you do?</summary>
+<Check
+  question="A web host says 'add a CNAME for your domain pointing at sites.host.example'. The client wants the bare domain to work. What do you do?"
+  options={["A CNAME on `www`, and A records or an alias record for the apex", "Add the CNAME for the bare domain, as the host says", "Move the domain to the web host's registrar first"]}
+  answer={0}
+>
 
 Put the CNAME on `www`, and give the apex either the host's A record addresses or the DNS host's alias record. A plain CNAME at the apex isn't allowed.
-</details>
+
+</Check>
 
 ## MX records: where email goes
 
@@ -733,11 +769,17 @@ github.io
 
 That's DNS saying "the domain exists, here's who's in charge of it, but there's no MX record". github.io doesn't receive email, so that's correct for it. For a business, it's an emergency.
 
-<details>
-<summary>Quick check: a domain has `MX 10 mx1.mailhost.example` and `MX 50 backup.mailhost.example`. mx1 is down for an hour. Is email lost?</summary>
+<Check
+  question="A domain has `MX 10 mx1.mailhost.example` and `MX 50 backup.mailhost.example`. mx1 is down for an hour. Is email lost?"
+  options={["Yes, it bounces until mx1 is back", "About half is lost, since mail is split between the two", "No, senders try mx1, then deliver to the backup"]}
+  answer={2}
+>
 
 No. Senders try mx1 first, get no answer, and deliver to the backup (50) instead. That's why domains have more than one.
-</details>
+
+</Check>
+
+<Part title="Proving email is genuine, and reading a real domain" />
 
 ## TXT records: notes anyone can read
 
@@ -768,11 +810,15 @@ A service (Google, Microsoft, a newsletter tool, a certificate authority) needs 
 
 That's the next section.
 
-<details>
-<summary>Quick check: a client's domain has six TXT records, most of them long random codes. Can you safely delete the ones you don't recognize?</summary>
+<Check
+  question="A client's domain has six TXT records, most of them long random codes. Can you safely delete the ones you don't recognize?"
+  options={["Yes, TXT records are only notes, so nothing uses them", "Not without finding out what each one is for first", "Yes, as long as you keep the SPF record"]}
+  answer={1}
+>
 
 Not without checking. Each one may be proving ownership to a service the client still uses, and some services check again later. Find out what each is for first, and keep a copy before changing anything.
-</details>
+
+</Check>
 
 ## SPF, DKIM and DMARC: proving an email is genuine
 
@@ -822,11 +868,15 @@ When an email claiming to be from `boss@smiledental.example` arrives at a receiv
 
 When these records are missing or wrong, a business's genuine invoices and replies quietly land in customers' spam folders, or bounce with a message about failing "SPF" or "DMARC". Big email providers like Gmail now reject bulk email from domains without them. The usual fix is to copy the exact records the email provider (Microsoft 365, Google Workspace, a newsletter tool) gives you into the DNS host.
 
-<details>
-<summary>Quick check: a client switches their newsletter to a new service, and the newsletters start landing in spam. Their own everyday email is fine. Which record should you look at first?</summary>
+<Check
+  question="A client switches their newsletter to a new service, and the newsletters start landing in spam. Their own everyday email is fine. Which record should you look at first?"
+  options={["The MX records", "The A record", "SPF, and the new service's DKIM key", "The name servers"]}
+  answer={2}
+>
 
 SPF (and the new service's DKIM key). The new service's servers probably aren't on the domain's list of allowed senders, so receivers treat its email as possibly forged. Add the `include:` the service gives you, and its DKIM record.
-</details>
+
+</Check>
 
 ## Python: `in` on text
 
@@ -846,11 +896,15 @@ print("spf" in "v=spf1 -all")                           # True
 
 In the Python task you'll use it to spot SPF records among a domain's TXT records: `"v=spf1" in record["value"]`.
 
-<details>
-<summary>Quick check: what's `"mail" in "Gmail"`?</summary>
+<Check
+  question="What's `'mail' in 'Gmail'`?"
+  options={["`True`", "`False`", "`'mail'`", "An error"]}
+  answer={0}
+>
 
 `True`. "mail" appears inside "Gmail", at the end. `in` doesn't care where, only whether.
-</details>
+
+</Check>
 
 ## Looking at a real domain's records
 

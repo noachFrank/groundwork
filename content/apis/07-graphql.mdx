@@ -388,6 +388,8 @@ docs:
 videos: []
 ---
 
+<Part title="Why GraphQL, and writing a query" />
+
 ## In this lesson
 
 Most APIs you'll meet are REST. The second most common style for public and app APIs is **GraphQL**, created at Facebook for exactly the problem in the Predict question. This lesson covers:
@@ -427,11 +429,15 @@ That's two separate problems:
 
 REST teams often respond by building special endpoints for each screen, like `/order-screen-data`. That works, until there are fifty screens across three apps, and every new screen needs the backend team to build a new endpoint first.
 
-<details>
-<summary>Quick check: an app downloads every customer's full record just to show their names in a list. Over-fetching or under-fetching?</summary>
+<Check
+  question="An app downloads every customer's full record just to show their names in a list. Over-fetching or under-fetching?"
+  options={["Over-fetching", "Under-fetching", "Neither: it's just a slow server"]}
+  answer={0}
+>
 
 Over-fetching: it gets far more data than it uses. Under-fetching is when one request isn't enough, so it needs several.
-</details>
+
+</Check>
 
 ## One endpoint, one query
 
@@ -484,11 +490,15 @@ That nesting is how GraphQL follows **related data in the same request**: from a
 
 `orders` is a **list**, so the answer has `[ ]` with one object per order, each holding only `item`.
 
-<details>
-<summary>Quick check: how would you change the order query to also get the order's total?</summary>
+<Check
+  question="How would you change the order query to also get the order's total?"
+  options={["Nothing: every order's total always comes back anyway", "Add `total` inside the order's braces, next to `item`", "Send a second query, just for the total"]}
+  answer={1}
+>
 
 Add `total` inside the order's braces, next to `item`. You only get the fields you list.
-</details>
+
+</Check>
 
 ## How a query travels
 
@@ -517,6 +527,8 @@ Send a GET instead, and the practice API reminds you, with a real 405:
 ```
 
 So notice what's different from REST. In REST, the **address and method** say what you want (`GET /orders/102`). In GraphQL, the address and method are always the same (`POST /graphql`), and the **body** says what you want.
+
+<Part title="The schema, variables and mutations" />
 
 ## The schema
 
@@ -565,11 +577,15 @@ You can see the schema at work in the practice API's error messages. Ask for a f
 Cannot query field "price" on type "Order". It has: id, item, total, status, customer.
 ```
 
-<details>
-<summary>Quick check: the schema says `order(id: Int!): Order`. What happens if you write `{ order { item } }`?</summary>
+<Check
+  question="The schema says `order(id: Int!): Order`. What happens if you write `{ order { item } }`?"
+  options={["You get every order, since no id narrows it down", "You get the first order, number 101", "It's not valid: `id` is required (the `!`), so you get an error"]}
+  answer={2}
+>
 
 It's not a valid query: id is required (the `!`), and you didn't give one. The answer would come back with an error.
-</details>
+
+</Check>
 
 ## Variables
 
@@ -623,11 +639,15 @@ No error: just no orders for a customer with that odd name. As a bonus, the quer
 GraphQL is full of `{` and `}`, and so are Python f-strings. Writing a query inside an f-string means doubling every brace (`{{`), which is easy to get wrong. One more reason to use plain triple-quoted strings and variables.
 </Callout>
 
-<details>
-<summary>Quick check: in the variables part of the body, do you write `"$customer": "Ada"` or `"customer": "Ada"`?</summary>
+<Check
+  question="In the variables part of the body, is the name written with the dollar sign or without it?"
+  options={["With it: `\"$customer\": \"Ada\"`", "Without it: `\"customer\": \"Ada\"`"]}
+  answer={1}
+>
 
 `"customer": "Ada"`, without the `$`. The `$` is only used inside the query text.
-</details>
+
+</Check>
 
 ## Mutations
 
@@ -656,11 +676,17 @@ In the task, you'll then fetch that same order the REST way, `GET /orders/124`, 
 
 Mutations are GraphQL's version of REST's POST, PATCH and DELETE. But they're all sent the same way, as a POST to `/graphql`, so HTTP can't tell a read from a write by looking at the method.
 
-<details>
-<summary>Quick check: what's the GraphQL equivalent of REST's `POST /orders`?</summary>
+<Check
+  question="What's the GraphQL equivalent of REST's `POST /orders`?"
+  options={["A mutation, like `mutation { createOrder(...) { id } }`, POSTed to /graphql", "A query, sent as a GET to /graphql", "A POST to a separate address, /graphql/orders"]}
+  answer={0}
+>
 
 A mutation, like `mutation { createOrder(...) { id } }`, sent as a POST to the one /graphql address.
-</details>
+
+</Check>
+
+<Part title="Errors with 200, and the trade-offs" />
 
 ## Errors usually come back with 200
 
@@ -693,11 +719,15 @@ HTTP/1.1 400 Bad Request
 
 So GraphQL code must check the body for `errors`, not just the status code. Code that does `if response.status_code == 200:` and then reads `data` will crash on `None`, or worse, quietly carry on with nothing. The task's `has_errors()` does the right check.
 
-<details>
-<summary>Quick check: a GraphQL answer is 200 OK. Does that mean it worked?</summary>
+<Check
+  question="A GraphQL answer is 200 OK. Does that mean it worked?"
+  options={["Yes: 200 means every part of the query worked", "Not necessarily: check the body for an `errors` list", "Yes, as long as the answer came back quickly"]}
+  answer={1}
+>
 
 Not necessarily. Check the body for an errors list. GraphQL usually reports problems there, with a 200 status.
-</details>
+
+</Check>
 
 ## The trade-offs
 
@@ -728,11 +758,11 @@ It works, and the answer repeats everyone's orders inside everyone's orders. Wit
 
 GraphQL shines when **many different clients** (web, iPhone, Android, partners) need **different combinations of related data**. For one website talking to its own simple backend, REST is usually simpler and cheaper.
 
-<details>
-<summary>Quick check: why do CDNs help GraphQL less than REST?</summary>
+<Check question="Why do CDNs help GraphQL less than REST? Answer in a sentence or two.">
 
 CDNs cache by address and method. Every GraphQL request is a POST to the same /graphql address, with the real question in the body, so a CDN can't tell requests apart or reuse answers.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Clients sometimes ask for GraphQL because it sounds modern. Ask who the API's clients are and how different their needs are. If the answer is "our one website", REST is almost always the cheaper choice. If it's "four apps and partners, and the mobile team is drowning in requests", GraphQL can genuinely pay for itself. Either way, insist on query limits before it goes live.

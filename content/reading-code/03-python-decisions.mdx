@@ -31,6 +31,7 @@ tasks:
   - id: shipping
     type: python
     title: Work out the shipping cost
+    afterPart: 2
     instructions: |
       You'll use: `if`, `elif`, `else` and `>=`, and returning from inside an `if`, all from this lesson. The task is a **function**: a `def` line with two parameters that gives back its answer with `return`. Those come from the lesson before this one, *Python: your first functions*. If `def`, parameters or `return` feel unfamiliar, go back and do that lesson first: this task is much easier with it.
 
@@ -240,6 +241,8 @@ docs:
 videos: []
 ---
 
+<Part title="Comparisons and if" />
+
 ## In this lesson
 
 - How to **compare** values, and get True or False back.
@@ -322,11 +325,15 @@ TypeError: '>' not supported between instances of 'str' and 'int'
 
 "You can't ask whether text is more than a number." Same fix as in the first lesson: convert with `int(...)` or `float(...)` first.
 
-<details>
-<summary>Quick check: what does `10 >= 10` give? And `10 > 10`?</summary>
+<Check
+  question="What do `10 >= 10` and `10 > 10` give?"
+  options={["`True` and `True`", "`False` and `False`", "`True` and `False`", "`False` and `True`"]}
+  answer={2}
+>
 
 `10 >= 10` is `True`: "more than **or equal to**", and 10 is equal to 10. `10 > 10` is `False`: 10 isn't **more** than itself.
-</details>
+
+</Check>
 
 ## = and ==: storing versus asking
 
@@ -355,11 +362,15 @@ SyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?
 
 Python even guesses the fix: "Maybe you meant `==`". (The other suggestion, `:=`, is an advanced feature you can ignore.) Mixing these up is one of the classic mistakes. You'll see a nastier version in JavaScript later, where the wrong one doesn't give an error at all.
 
-<details>
-<summary>Quick check: after `x = 3`, then `x == 4`, what's in x?</summary>
+<Check
+  question="After `x = 3`, then `x == 4`, what's in x?"
+  options={["`3`", "`4`", "`False`"]}
+  answer={0}
+>
 
 Still `3`. `x == 4` only asks a question (the answer is False). It never changes x. Only `=` stores.
-</details>
+
+</Check>
 
 ## if: run some lines only when something's true
 
@@ -448,11 +459,17 @@ done
 
 `if is_international:` means the same as `if is_international == True:`, and reads better. You'll use exactly this in the exercise.
 
-<details>
-<summary>Quick check: in the first program above, why is "Thanks for your order" printed twice but "Free shipping!" only once?</summary>
+<Check
+  question="In the first program above, why is 'Thanks for your order' printed twice but 'Free shipping!' only once?"
+  options={["The `if` only runs its block once in a whole program", "'Thanks' isn't indented under the `if`, so it runs every time", "'Thanks' runs whenever the condition is False"]}
+  answer={1}
+>
 
 "Thanks for your order" isn't indented, so it isn't part of the `if`. It runs every time. "Free shipping!" is indented under the `if`, so it only runs when the condition is True, which was only for 80.
-</details>
+
+</Check>
+
+<Part title="Returning from an if, and elif and else" />
 
 ## Returning from inside an if
 
@@ -532,11 +549,15 @@ None
 
 For 30, the `if` is skipped, and the function reaches its end without meeting a `return`. You know what a function gives back then: `None`. So **every path** through a function needs a `return`. If a check ever says your function "gave back None" for some values but not others, look for the path that has no return.
 
-<details>
-<summary>Quick check: in `shipping_cost` above, what does `shipping_cost(50)` give back, and which return line gives it?</summary>
+<Check
+  question="In `shipping_cost` above, what does `shipping_cost(50)` give back, and which return line gives it?"
+  options={["`5`, from `return 5` at the end", "`0` from the `if`, then `5` from the end", "`0`, from `return 0` inside the `if`"]}
+  answer={2}
+>
 
 `0`, from `return 0` inside the `if`. 50 >= 50 is True, so the function returns there, and `return 5` never runs.
-</details>
+
+</Check>
 
 ## elif and else: more than one path
 
@@ -656,11 +677,17 @@ Read the rules out of the code: members always pay 6. Non-members aged 65 or ove
 
 This is exactly the shape of the exercise: one rule per branch, the rule that must win first, a `return` in each, and an `else` for everyone left over.
 
-<details>
-<summary>Quick check: in the first `shipping_for` above, what's shipping for an order of 10?</summary>
+<Check
+  question="In the first `shipping_for` above, what's shipping for an order of 10?"
+  options={["`2.5`", "`5`", "Nothing: no condition is True"]}
+  answer={1}
+>
 
 `5`. Neither condition is True (10 isn't 50 or more, nor 20 or more), so the `else` block runs.
-</details>
+
+</Check>
+
+<Part title="and, or, not, and boundary bugs" />
 
 ## Combining conditions: and, or, not
 
@@ -717,11 +744,15 @@ True
 
 When you read a combined condition, try it with each combination of True and False, like the table above. That's how the bug in this lesson's second task shows itself.
 
-<details>
-<summary>Quick check: a rule says "staff can see the report if they're a manager **and** in the finance team". Someone writes `if is_manager or in_finance:`. Who gets in who shouldn't?</summary>
+<Check
+  question="A rule says staff can see the report if they're a manager **and** in the finance team. Someone writes `if is_manager or in_finance:`. Who gets in who shouldn't?"
+  options={["Managers outside finance, and finance staff who aren't managers", "Nobody: `or` works the same as `and` here", "Only managers who are in the finance team"]}
+  answer={0}
+>
 
 Anyone who is **either** a manager **or** in finance: every manager in every team, and everyone in finance. `or` needs only one side to be True. The rule needs `and`.
-</details>
+
+</Check>
 
 ## Boundary bugs
 
@@ -758,11 +789,15 @@ def shipping_right(order_total):
 
 Four out of five orders agree. Only the order of exactly 50 shows the bug. A customer who spends exactly 50 is charged for shipping they were promised free. That's a **boundary bug**: a mistake at the exact edge of a range. They're some of the most common bugs in all software, because they hide from anyone who only tries "normal" values.
 
-<details>
-<summary>Quick check: "Children **under** 12 travel free." Which is right: `age < 12` or `age <= 12`?</summary>
+<Check
+  question="Children **under** 12 travel free. Which is right: `age < 12` or `age <= 12`?"
+  options={["`age <= 12`", "`age < 12`", "Either: they give the same answers"]}
+  answer={1}
+>
 
 `age < 12`. "Under 12" doesn't include 12, so a 12-year-old pays. `age <= 12` would let 12-year-olds travel free too.
-</details>
+
+</Check>
 
 ## Boundary testing: how to find them
 
@@ -786,11 +821,15 @@ The hidden checks in this lesson's exercise do exactly this. Their names give it
 
 "Exactly 50" and "just under 50" are boundary tests. If you use `>` instead of `>=`, your function still gives the right answer for 20 and for 500, but the "exactly 50" check fails, with a message pointing at `>` versus `>=`.
 
-<details>
-<summary>Quick check: a rule says "orders up to 10 kg ship by post". Which three weights would you test first?</summary>
+<Check
+  question="A rule says 'orders up to 10 kg ship by post'. Which three weights would you test first?"
+  options={["1, 5 and 20: a small, a medium and a large one", "0, 10 and 100", "Exactly 10, and just either side, like 9.99 and 10.01"]}
+  answer={2}
+>
 
 Exactly 10, and just either side, like 9.99 and 10.01. 10 kg itself should ship by post ("up to" includes it), so the code needs `<= 10`.
-</details>
+
+</Check>
 
 ## Putting it together: from rules to code
 

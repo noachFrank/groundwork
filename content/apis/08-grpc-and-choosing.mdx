@@ -35,6 +35,7 @@ predict:
   why: At that scale, every byte and millisecond is multiplied by millions, and a mismatch between services causes outages. That's the niche gRPC fills. It's fast, compact and strictly typed, at the cost of being harder for humans to read.
 tasks:
   - id: binary-vs-text
+    afterPart: 2
     type: terminal
     title: Make a protobuf message and read its bytes
     instructions: |
@@ -261,6 +262,8 @@ docs:
 videos: []
 ---
 
+<Part title="RPC, gRPC and the .proto contract" />
+
 ## In this lesson
 
 You've now met REST, GraphQL, polling, server-sent events and WebSockets. This lesson adds the last major style, **gRPC**, and then pulls everything together:
@@ -302,11 +305,15 @@ price = pricing.GetPrice(product_id=42, country="GB")
 
 There's no address to build, no JSON to read, no status code to check. Underneath, a library does all of that: it packs the inputs into a message, sends it over the network to the pricing service, waits, unpacks the reply, and hands you the result. To your code, it's just a function call.
 
-<details>
-<summary>Quick check: REST says `GET /orders/102`. How would an RPC style say the same thing?</summary>
+<Check
+  question="REST says `GET /orders/102`. How would an RPC style say the same thing?"
+  options={["As `GET /rpc/orders/102`, with rpc added to the address", "As a POST to `/orders`, with 102 in the body", "As a function call, something like `GetOrder(id=102)`"]}
+  answer={2}
+>
 
 As a function call, something like GetOrder(id=102). The function's name says what to do, instead of a method and an address.
-</details>
+
+</Check>
 
 ## gRPC and the .proto file
 
@@ -347,11 +354,17 @@ The **field numbers** (`= 1`, `= 2`) are the clever part. When a message is sent
 
 It's the same idea as an OpenAPI file or a GraphQL schema, but stricter: every field has an exact type, and nothing outside the contract can be sent at all.
 
-<details>
-<summary>Quick check: a team renames `country` to `country_code` in the .proto file, keeping `= 2`. Do other services break?</summary>
+<Check
+  question="A team renames `country` to `country_code` in the .proto file, keeping `= 2`. Do other services break?"
+  options={["Yes: every service still using the old name breaks", "No: only the field number, 2, is sent, so old and new code still agree", "Only the services written in a different language break"]}
+  answer={1}
+>
 
 No. Only the field number, 2, is sent, so old and new code still agree on the message. Changing the number would break them.
-</details>
+
+</Check>
+
+<Part title="Generated code, binary messages and streaming" />
 
 ## Code generation
 
@@ -373,11 +386,15 @@ From the one pricing.proto file, the tool makes:
 
 Both sides are built from the **same contract**, so they can't disagree about what a message contains. If the pricing team changes a type in the .proto file, the basket service's generated code changes too, and any code that no longer fits **fails to build** (like a compiler error from *Code, languages, and the programs that run them*), on a developer's computer, long before customers see anything. Compare that with REST and JSON, where a mismatch usually shows up as a confusing failure in production, like the empty name in the last lesson.
 
-<details>
-<summary>Quick check: where does a type mismatch between two gRPC services usually get caught?</summary>
+<Check
+  question="Where does a type mismatch between two gRPC services usually get caught?"
+  options={["When the code is built, since both sides are generated from the same .proto file", "In production, when a customer first hits the bug", "Never: gRPC converts between the types for you"]}
+  answer={0}
+>
 
 When the code is built, because both sides are generated from the same .proto file. With hand-written JSON code, it's often only caught when it fails in production.
-</details>
+
+</Check>
 
 ## Binary formats: protobuf
 
@@ -416,11 +433,11 @@ That's the trade-off of a binary format:
 - **For**: much smaller (often several times smaller than JSON), and much faster for computers to pack and unpack.
 - **Against**: you can't read it. Open the file as text, as you will in the task, and you see `*GB` and some invisible junk (42 happens to be the code for `*`). Logs, the browser's Network tab and curl show nothing useful without special tools.
 
-<details>
-<summary>Quick check: why are protobuf messages smaller than JSON?</summary>
+<Check question="Why are protobuf messages smaller than JSON? Answer in a sentence or two.">
 
 They're binary, and they send short field numbers instead of repeating field names as text in every message.
-</details>
+
+</Check>
 
 ## Over HTTP/2, with streaming
 
@@ -446,11 +463,17 @@ service Tracking {
 
 A plain REST request can't do this: it's one request and one answer. You've seen other ways to get live updates (polling, server-sent events and WebSockets), and gRPC streaming does that job between services.
 
-<details>
-<summary>Quick check: a service should receive a stock price update every time the price changes, for an hour. Which kind of gRPC call?</summary>
+<Check
+  question="A service should receive a stock price update every time the price changes, for an hour. Which kind of gRPC call?"
+  options={["Ordinary: one request, one reply", "Server streaming: one request, a flow of replies", "Client streaming: a flow of requests, one reply"]}
+  answer={1}
+>
 
 Server streaming: one request ("watch this stock"), and a flow of replies over the same call.
-</details>
+
+</Check>
+
+<Part title="Choosing an API style" />
 
 ## Where gRPC fits, and where it doesn't
 
@@ -461,6 +484,16 @@ Server streaming: one request ("watch this stock"), and a flow of replies over t
 - **Browsers.** They can't speak normal gRPC: browser code can't control HTTP/2 closely enough. It needs a translating proxy called **gRPC-Web**.
 - **Public and partner APIs.** Outsiders need the .proto files and gRPC tools for their language, and they can't just try it with curl or read the answer.
 - **Debugging by eye.** Binary messages can't be read in a log or the Network tab without extra tools.
+
+<Check
+  question="A partner wants to call your gRPC pricing service straight from their website's browser code. What's the catch?"
+  options={["Browsers can't speak normal gRPC: it needs a translating proxy, gRPC-Web", "None: every modern browser speaks gRPC directly", "It only works if streaming is turned off"]}
+  answer={0}
+>
+
+Browsers can't control HTTP/2 closely enough to speak normal gRPC, so it needs a translating proxy called **gRPC-Web**. As an outsider, the partner would also need your .proto files and gRPC tools. For a partner API, REST is usually the better fit.
+
+</Check>
 
 ## Choosing an API style
 
@@ -482,11 +515,11 @@ Three principles behind the table:
 
 You'll apply the table in the first case task, and explain it to a non-technical director in the second.
 
-<details>
-<summary>Quick check: a small company with one website and one developer asks whether to build its new API in gRPC "because it's faster". What would you ask first?</summary>
+<Check question="A small company with one website and one developer asks whether to build its new API in gRPC, 'because it's faster'. What would you ask first, and why?">
 
 Who calls it? If it's their own website in a browser, gRPC is a poor fit (browsers need gRPC-Web), and the speed gain won't matter at their scale. REST is almost certainly the better choice.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Technology debates inside client teams ("we should move everything to gRPC!") are common, and they're often about taste. Your value is turning them into criteria: who calls this API, how often, from where, and who maintains it? Answered honestly, those questions usually settle the argument, and a written decision ("REST for partners because…, gRPC for pricing because…") stops it coming back every six months.

@@ -162,6 +162,8 @@ docs:
 videos: []
 ---
 
+<Part title="Installing Python, and reading python -m" />
+
 ## In this lesson
 
 - Install a real programming language, Python, yourself.
@@ -198,11 +200,25 @@ You can switch these aliases off in **Settings → Apps → Advanced app setting
 
 Python on Windows also installs **`py`**, a launcher that finds whichever versions of Python you have, wherever they are. If `python` misbehaves, `py --version` is a good fallback.
 
-<details>
-<summary>Quick check: Python installed fine, but `python` says "not recognized" in a terminal you had open all along. What's the first thing to try?</summary>
+<Check
+  question="Python installed fine, but `python` says 'not recognized' in a terminal you had open all along. What's the first thing to try?"
+  options={["Uninstall Python and install it again", "Close that terminal and open a new one", "Restart the computer"]}
+  answer={1}
+>
 
 Close that terminal and open a new one, so it picks up the new PATH.
-</details>
+
+</Check>
+
+<Check
+  question="You type `python` and the Microsoft Store opens at the Python page. What does that tell you?"
+  options={["The real Python isn't on PATH, so Windows' fake alias answered", "Python is installed, but it needs updating from the Store", "Python can only be installed from the Microsoft Store"]}
+  answer={0}
+>
+
+The real Python isn't on PATH, so the app execution alias, Windows' fake `python` command, answered instead. Install Python with **Add python.exe to PATH** ticked, open a new terminal, and switch the python aliases off in Settings if they still get in the way.
+
+</Check>
 
 ## Reading `python -m`
 
@@ -237,11 +253,17 @@ Many computers end up with more than one Python: maybe an old one that came with
 
 Read it left to right: "The Python inside this project's .venv, run your pip, and install requests."
 
-<details>
-<summary>Quick check: what does `python -m pip --version` do?</summary>
+<Check
+  question="What does `python -m pip --version` do?"
+  options={["It shows the version of Python itself", "It runs a script file called pip", "It runs the pip that belongs to that python, and asks its version"]}
+  answer={2}
+>
 
 It runs the pip that belongs to that `python`, and asks it for its version. pip's answer also says which Python it belongs to, which is a handy way to check.
-</details>
+
+</Check>
+
+<Part title="Virtual environments and pip freeze" />
 
 ## Virtual environments
 
@@ -300,6 +322,16 @@ In the task you'll prove it. After installing requests into `.venv`:
 
 Same computer, same folder, different Python, different packages. That's a virtual environment working.
 
+<Check
+  question="You installed requests with `.\.venv\Scripts\python.exe -m pip install requests`. Plain `python` still says No module named 'requests'. Is the install broken?"
+  options={["Yes, pip should have installed it for every Python", "No, requests went into `.venv`, which the computer's Python can't see", "Yes, you need to install it a second time with plain `pip`"]}
+  answer={1}
+>
+
+No. That's the virtual environment working. requests went into the project's `.venv`, and only the Python inside `.venv` uses those packages. Run the script with `.\.venv\Scripts\python.exe` and it loads.
+
+</Check>
+
 ### Activating
 
 Many instructions say to **activate** the environment first:
@@ -318,11 +350,15 @@ Now plain `python` and plain `pip` mean the ones inside `.venv`, until you close
 
 Two catches. Activation only lasts for that one terminal window. And `Activate.ps1` is a PowerShell script, so Windows' script safety setting (the execution policy, from *Kinds of programs*) may block it. Running `.\.venv\Scripts\python.exe` directly does the same job without activating, which is why this course does it that way.
 
-<details>
-<summary>Quick check: you activated a virtual environment, then opened a second PowerShell window and typed `python`. Which Python runs there?</summary>
+<Check
+  question="You activated a virtual environment, then opened a second PowerShell window and typed `python`. Which Python runs there?"
+  options={["The project's Python, because the environment is activated", "The computer's Python, because activating only changed the first window", "Neither: `python` stops working until you deactivate"]}
+  answer={1}
+>
 
 The computer's Python, not the project's. Activating only changed PATH in the first window. Each window has its own copy of the environment variables.
-</details>
+
+</Check>
 
 ## Recording what's installed: pip freeze
 
@@ -361,11 +397,15 @@ Then the round trip works like this:
 
 `-r` means "read the list of packages from this file". They end up with the same packages, at the same versions, as you.
 
-<details>
-<summary>Quick check: you install one package, `flask`, then run pip freeze. It prints seven lines. Is something wrong?</summary>
+<Check
+  question="You install one package, `flask`, then run pip freeze. It prints seven lines. Is something wrong?"
+  options={["No, flask's own dependencies were installed too", "Yes, something else was installed by mistake", "Yes, pip freeze is listing every Python on the computer"]}
+  answer={0}
+>
 
 No. Flask depends on other packages, and pip installed those too. pip freeze lists every package in the environment, including the ones that came along as dependencies.
-</details>
+
+</Check>
 
 ### Python and JavaScript, side by side
 

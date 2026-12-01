@@ -37,6 +37,7 @@ tasks:
   - id: map-groundwork
     type: terminal
     title: Map a real codebase, Groundwork itself
+    afterPart: 1
     instructions: |
       You'll use: mapping a codebase, finding the entry point, searching a project with `Select-String`, and tracing a feature, all from this lesson.
 
@@ -68,6 +69,7 @@ tasks:
   - id: discount-bug
     type: flaw
     title: Review a pull request
+    afterPart: 2
     language: javascript
     instructions: |
       You'll use: reading a server route, `req.body` and destructuring, from this lesson, and the `=` versus `===` trap from *JavaScript for Python people*.
@@ -102,6 +104,7 @@ tasks:
   - id: safe-checkout
     type: javascript
     title: A checkout that doesn't trust the browser
+    afterPart: 3
     instructions: |
       You'll use: `req.body` and destructuring, and "never trust the browser", from this lesson, plus `===` and objects from *JavaScript for Python people*.
 
@@ -358,6 +361,8 @@ docs:
 videos: []
 ---
 
+<Part title="Finding your way around a codebase" />
+
 ## In this lesson
 
 - How to **map** a project you've never seen, without reading all of it: the README, the package list, and the **entry point** where it starts.
@@ -424,11 +429,15 @@ Many projects use similar folder names, so they're worth knowing:
 | `tests/` | Code that checks the rest of the code |
 | `node_modules/`, `.venv/` | Installed packages. Never read these to understand the project. |
 
-<details>
-<summary>Quick check: a project has folders called node_modules, src and tests. Which one do you not bother reading?</summary>
+<Check
+  question="A project has folders called node_modules, src and tests. Which one do you not bother reading?"
+  options={["src", "tests", "node_modules"]}
+  answer={2}
+>
 
 node_modules. It's thousands of files of other people's packages, installed by npm. The project's own code is in src, and tests shows how it's meant to behave.
-</details>
+
+</Check>
 
 ## Entry points
 
@@ -473,11 +482,15 @@ C:\Groundwork\groundwork-main\start.bat:21:".runtime\node\node.exe" "scripts\lau
 
 Same file: Groundwork's own copy of Node, running `scripts\launch.mjs`. Two clues that agree are a good sign you've found the real start. From there, launch.mjs starts the server, whose code is in `server/index.ts`, which sets up everything else.
 
-<details>
-<summary>Quick check: a project's package.json says `"start": "node src/app.js"`. Where would you begin reading?</summary>
+<Check
+  question="A project's package.json says its start script is `node src/app.js`. Where would you begin reading?"
+  options={["`src/app.js`, the file Node runs first", "`package.json` itself, from top to bottom", "Whichever file in src has the most code"]}
+  answer={0}
+>
 
 `src/app.js`. That's the file Node runs first when the project starts, so it's the entry point.
-</details>
+
+</Check>
 
 ## Searching a project
 
@@ -525,11 +538,15 @@ When a search finds nothing:
 - **Case.** Select-String ignores capitals by default, so "orders" finds "Orders" too. Some editors don't, unless you tell them to.
 - **Check where you're searching.** Searching `node_modules` too finds thousands of matches in packages. Searching the wrong folder finds nothing.
 
-<details>
-<summary>Quick check: a page shows the error "Couldn't save your booking". What would you search the project for?</summary>
+<Check
+  question="A page shows the error 'Couldn't save your booking'. What would you search the project for?"
+  options={["The word `error`, since that's what it is", "The message itself, or a piece of it like 'save your booking'", "Every file with booking in its name"]}
+  answer={1}
+>
 
 "Couldn't save your booking", or a shorter piece like "save your booking". Whatever code shows that message has to contain the text.
-</details>
+
+</Check>
 
 ## Tracing a feature
 
@@ -569,11 +586,13 @@ You can trace the `/orders` feature from the last lesson right now:
 
 The whole trace: **your script → fetch → `/orders` → the route in server\labs\index.ts → the orders list → back as JSON → your script**. You found it by searching for one address, without reading the rest of Groundwork's code.
 
-<details>
-<summary>Quick check: a client's "Book now" button saves bookings with the wrong date. Name the steps you'd trace.</summary>
+<Check question="A client's 'Book now' button saves bookings with the wrong date. Name the steps you'd trace.">
 
 The button and the page code that sends the request, the request itself (what date it sends), the route on the backend that receives it, and where it saves the booking. The wrong date could come from any step, so you check the data at each one.
-</details>
+
+</Check>
+
+<Part title="Reading a backend route" />
 
 ## Reading a backend route
 
@@ -606,11 +625,15 @@ So it reads: "When a POST request arrives for `/api/checkout`, run this function
 
 Groundwork's route used a different package, called Hono, so it looked slightly different: `app.get('/orders', (c) => { ... })`. Same idea: a kind of request, an address, and the function that answers it. Different packages, same shape. That's worth knowing when you meet a new one.
 
-<details>
-<summary>Quick check: what does `app.get("/api/bookings", ...)` set up?</summary>
+<Check
+  question="What does `app.get('/api/bookings', ...)` set up?"
+  options={["A request the server sends to /api/bookings when it starts", "A route: the function that answers GET requests for /api/bookings", "A page the browser downloads and shows at /api/bookings"]}
+  answer={1}
+>
 
 A route: whenever a GET request arrives for the address /api/bookings, the server runs that function to answer it.
-</details>
+
+</Check>
 
 ## req and res
 
@@ -633,11 +656,15 @@ Every request must get exactly one reply. A route that forgets `res.json(...)`, 
 
 In Hono, Groundwork's package, both are rolled into one object called `c` (for "context"): `c.req` is the request, and `c.json(...)` sends the reply. Same idea, different names.
 
-<details>
-<summary>Quick check: in a route, which object do you read the incoming data from, and which do you use to send the answer?</summary>
+<Check
+  question="In a route, which object do you read the incoming data from, and which do you use to send the answer?"
+  options={["Read from `req`, send with `res`", "Read from `res`, send with `req`", "Both with `req.body`, which works both ways"]}
+  answer={0}
+>
 
 Read from `req` (the request), usually `req.body`. Send with `res`, usually `res.json(...)`.
-</details>
+
+</Check>
 
 ## req.body: what the browser sent
 
@@ -653,11 +680,15 @@ The flow: **form on the page → JSON in the request body → server turns it in
 
 If the page didn't send something, it's simply missing: `req.body.discount` is `undefined`, just like reading a missing key from any object. Code that assumes a field is always there is a classic source of "Cannot read properties of undefined" errors.
 
-<details>
-<summary>Quick check: a page sends `{"name": "Ada"}`. What's `req.body.email` in the route?</summary>
+<Check
+  question="A page sends JSON with only a name in it, Ada. What's `req.body.email` in the route?"
+  options={["An empty string, `''`", "An error, because there's no such key", "`undefined`"]}
+  answer={2}
+>
 
 `undefined`. The page didn't send an email, so there's no such key.
-</details>
+
+</Check>
 
 ## Destructuring
 
@@ -694,11 +725,17 @@ The last two lines show the catch: asking for a key that isn't there doesn't fai
 
 Don't confuse it with an object being **made**: braces on the **right** of `=`, like `{ customerId: 7 }`, build an object. Braces on the **left**, after `const`, take one apart.
 
-<details>
-<summary>Quick check: after `const { name, age } = person;`, what's in `name`?</summary>
+<Check
+  question="After `const { name, age } = person;`, what's in `name`?"
+  options={["The whole `person` object", "The same as `person.name`", "A new, empty variable called name"]}
+  answer={1}
+>
 
 The same as `person.name`. And if person has no name key, `name` is undefined.
-</details>
+
+</Check>
+
+<Part title="Reviewing code, linters, and never trusting the browser" />
 
 ## Reviewing code
 
@@ -756,11 +793,15 @@ The author's test passed because they typed the right code. Testing with a **wro
 
 **Is it safe?** Line 2 takes `total` from `req.body`. That's the second problem, below.
 
-<details>
-<summary>Quick check: why didn't the author's manual test catch the = bug?</summary>
+<Check
+  question="Why didn't the author's manual test catch the = bug?"
+  options={["They tested on their own computer, not the real server", "Manual tests can't find bugs inside an `if`", "They only tried the right code, which gets the discount anyway"]}
+  answer={2}
+>
 
 They only tried the correct code, WELCOME10, which should get the discount anyway. The bug only shows with a wrong code, which nobody tried.
-</details>
+
+</Check>
 
 ## Linters
 
@@ -798,11 +839,15 @@ Linters catch other review-checklist items too: variables that are never used (o
 
 There was a second near-miss hiding here. If the code had been destructured with `const { code } = req.body;` and then `if (code = "WELCOME10")`, Node wouldn't have discounted anything. It would have crashed every checkout with `TypeError: Assignment to constant variable.`, because `const` variables can't be changed. Annoying, but at least loud. That's one reason people prefer `const`.
 
-<details>
-<summary>Quick check: a linter says nothing about a pull request. Is it safe to merge?</summary>
+<Check
+  question="A linter says nothing about a pull request. Is it safe to merge?"
+  options={["Not on that alone. A linter can't check it does what was asked", "Yes. The linter has already checked every line", "Yes, as long as the author also tested it by hand"]}
+  answer={0}
+>
 
 Not on that alone. A linter only catches known suspicious patterns. It can't check that the code does what was asked, handles the edges, or trusts the right data. You still review it.
-</details>
+
+</Check>
 
 ## Never trust the browser
 
@@ -840,11 +885,17 @@ Anything that comes from the browser is a **claim**, not a fact. The server must
 
 The browser should send **what** the customer wants (item, quantity, code). The server decides **how much** it costs. The second task asks you to write exactly that.
 
-<details>
-<summary>Quick check: the checkout page also checks the discount code before sending. Does the server still need to check it?</summary>
+<Check
+  question="The checkout page also checks the discount code before sending. Does the server still need to check it?"
+  options={["No. The page has already checked it", "Yes. Anyone can skip the page and send the request directly", "Only for customers using an older browser"]}
+  answer={1}
+>
 
 Yes. Anyone can skip the page's check by sending the request directly. Checks in the browser are for convenience. Checks on the server are the ones that count.
-</details>
+
+</Check>
+
+<Part title="Reviewing AI-written code, and the end of Stage 1" />
 
 ## Reviewing AI-written code
 
@@ -877,6 +928,16 @@ TypeError: Cannot read properties of undefined (reading 'price')
 
 Run it: `priceOf("mouse")` gives `10` and `priceOf("Mouse")` gives `0`. The crash is gone. But now any item the server doesn't know about is **free**. The error was telling you something real: an unknown item arrived. The "fix" switched that warning off. A real fix rejects unknown items with a clear message, and maybe looks at why "Mouse" arrived with a capital letter.
 
+<Check
+  question="An AI changes `return prices[item].price;` to `return prices[item]?.price ?? 0;`, and the crash is gone. What's wrong with that fix?"
+  options={["Nothing. The error has gone, so the bug is fixed", "`?.` and `??` can't be used together on one line", "Any item the server doesn't know about now costs 0"]}
+  answer={2}
+>
+
+It switches the warning off instead of fixing the cause. An unknown item, like "Mouse" with a capital M, now gets a price of 0, so it's free. A real fix rejects unknown items with a clear message.
+
+</Check>
+
 ### How to review it
 
 Review AI code like a stranger's, because it is:
@@ -886,11 +947,11 @@ Review AI code like a stranger's, because it is:
 - **Be suspicious of fixes that remove a check**: `?? 0` or `?? ""` added to silence an error, a `try` that catches errors and ignores them, a test deleted or skipped, a security setting turned off. You've seen this pattern several times in this course.
 - **Check that names are real.** AI sometimes calls functions or packages that don't exist, in the same confident tone. A quick search of the project, or the package's docs, settles it.
 
-<details>
-<summary>Quick check: an AI's fix makes the tests pass by deleting the test that failed. What do you say in the review?</summary>
+<Check question="An AI's fix makes the tests pass by deleting the test that failed. What do you say in the review? Answer in a sentence or two.">
 
 That it hides the problem instead of fixing it. The test was failing for a reason. Put it back, find out why it failed, and fix the code.
-</details>
+
+</Check>
 
 ## The bugs from this module
 

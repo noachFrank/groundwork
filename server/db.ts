@@ -93,6 +93,10 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX lesson_feedback_lesson ON lesson_feedback (lesson_id);
   `,
+  // 3: lessons are read in short parts, and the learner's place is kept.
+  `
+  ALTER TABLE lesson_progress ADD COLUMN learn_part INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

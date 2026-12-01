@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.ts';
 import { RichInline } from '../components/Rich.tsx';
 import { useApi } from '../hooks.ts';
@@ -8,6 +8,7 @@ import { TaskCard } from '../exercises/TaskCard.tsx';
 import { mdxComponents } from './mdx-components.tsx';
 import { QuestionForm, type Answer } from './QuestionForm.tsx';
 import { VideoClipBox } from './VideoClipBox.tsx';
+import { PartContext, type PartState } from './Parts.tsx';
 import { ClarityCard, ConceptContext, PrerequisitePanel, RewrittenBanner, useConceptList, type LessonConcepts } from './LessonExtras.tsx';
 import { STEPS, type ClarityFeedback, type Lesson, type LessonProgress, type PrerequisiteInfo, type StepName } from '../../shared/types.ts';
 import { gradeQuestion } from '../../shared/questions.ts';
@@ -95,6 +96,9 @@ export function LessonPage() {
               onClick={() => goTo(s)}
             >
               <span className="num">{stepDone[s] ? '✓' : i + 1}</span> {STEP_LABEL[s]}
+              {s === 'learn' && lesson.parts.length > 1 && !stepDone.learn && (
+                <span className="step-parts"> · {Math.min(progress.learnPart + 1, lesson.parts.length)}/{lesson.parts.length}</span>
+              )}
             </button>
           </li>
         ))}
@@ -103,7 +107,7 @@ export function LessonPage() {
       <div className="lesson-grid">
         <div className="lesson-main">
           {step === 'predict' && <PredictStep lesson={lesson} progress={progress} onDone={update} next={() => goTo('learn')} />}
-          {step === 'learn' && <LearnStep lesson={lesson} next={() => goTo('do')} />}
+          {step === 'learn' && <LearnStep key={lesson.id} lesson={lesson} progress={progress} prerequisites={data.prerequisites} onProgress={update} next={() => goTo('do')} />}
           {step === 'do' && (
             <DoStep lesson={lesson} progress={progress} prerequisites={data.prerequisites} onProgress={update} doPassed={doPassed} next={() => goTo('recall')} />
           )}
@@ -175,18 +179,107 @@ function PredictStep({ lesson, progress, onDone, next }: { lesson: Lesson; progr
   );
 }
 
-function LearnStep({ lesson, next }: { lesson: Lesson; next: () => void }) {
+function LearnStep({ lesson, progress, prerequisites, onProgress, next }: { lesson: Lesson; progress: LessonProgress; prerequisites: PrerequisiteInfo[]; onProgress: (p: LessonProgress) => void; next: () => void }) {
   const Body = useMemo(() => {
     const loader = lessonFiles[`../../content/${lesson.file}`];
     return loader ? lazy(loader) : null;
   }, [lesson.file]);
+  const parts = lesson.parts ?? [];
+  const count = Math.max(1, parts.length);
+  const [current, setCurrent] = useState(Math.min(progress.learnPart, count - 1));
+  const [seen, setSeen] = useState<Set<number>>(() => new Set(Array.from({ length: progress.learnPart + 1 }, (_, i) => i)));
+  const [answered, setAnswered] = useState<Record<number, Set<string>>>({});
+  const navigate = useNavigate();
+
+  const partState = useMemo<PartState>(
+    () => ({
+      current,
+      answered: (part, key) =>
+        setAnswered((a) => (a[part]?.has(key) ? a : { ...a, [part]: new Set([...(a[part] ?? []), key]) })),
+    }),
+    [current],
+  );
+
+  const savePart = (n: number) => api<LessonProgress>(`/lessons/${lesson.id}/part`, { body: { part: n } }).then(onProgress).catch(() => {});
+  const goToPart = (n: number) => {
+    setCurrent(n);
+    setSeen((s) => new Set([...s, n]));
+    window.scrollTo(0, 0);
+    savePart(n);
+  };
+
+  const isLast = current >= count - 1;
+  const part = parts[current];
+  const checksHere = (lesson.partStats?.parts[current]?.checks ?? 0);
+  const answeredHere = answered[current]?.size ?? 0;
+  const tasksHere = lesson.tasks.filter((t) => t.afterPart === current + 1);
+
   return (
     <section className="card prose">
-      <Suspense fallback={<p className="muted">Loading lesson…</p>}>
-        {Body ? <Body components={mdxComponents} /> : <p className="error-box">This lesson's text wasn't found. Try closing Groundwork and starting it again.</p>}
-      </Suspense>
+      {parts.length > 1 && (
+        <header className="part-head">
+          <span className="eyebrow">Part {current + 1} of {parts.length} · about {part.minutes} minutes</span>
+          <h2>{part.title}</h2>
+          <ol className="part-pills" aria-label="Parts of this lesson">
+            {parts.map((p, i) => (
+              <li key={i}>
+                <button className={`${i === current ? 'current' : ''} ${seen.has(i) && i !== current ? 'seen' : ''}`} aria-current={i === current ? 'step' : undefined} title={p.title} onClick={() => goToPart(i)}>
+                  Part {i + 1}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </header>
+      )}
 
-      {lesson.videos.length > 0 && (
+      {/* Everything below the text waits for it, so the buttons don't show under "Loading". */}
+      <Suspense fallback={<p className="muted">Loading lesson…</p>}>
+      <PartContext.Provider value={partState}>
+        {Body ? <Body components={mdxComponents} /> : <p className="error-box">This lesson's text wasn't found. Try closing Groundwork and starting it again.</p>}
+      </PartContext.Provider>
+
+      {tasksHere.length > 0 && (
+        <div className="try-now">
+          <h2>Try it now</h2>
+          <p className="muted">This uses only what you've just read. It's also listed in the Do step, so you can come back to it later.</p>
+          {tasksHere.map((t) => (
+            <TaskCard
+              key={t.id}
+              index={lesson.tasks.indexOf(t) + 1}
+              lessonId={lesson.id}
+              task={t}
+              result={progress.tasks.find((r) => r.taskId === t.id)}
+              onProgress={onProgress}
+              prerequisites={prerequisites}
+            />
+          ))}
+        </div>
+      )}
+
+      {!isLast && (
+        <div className="part-foot">
+          {checksHere > 0 && answeredHere < checksHere && (
+            <p className="muted small">
+              You've answered {answeredHere} of the {checksHere} {checksHere === 1 ? 'check' : 'checks'} in this part. Having a go, even a wrong one, is what makes it stick.
+            </p>
+          )}
+          <div className="row">
+            <button className="btn" onClick={() => goToPart(current + 1)}>Part {current + 2}: {parts[current + 1].title} →</button>
+            <button
+              className="btn ghost"
+              onClick={async () => {
+                await savePart(current + 1);
+                navigate('/today');
+              }}
+            >
+              Stop here for today
+            </button>
+          </div>
+          <p className="muted small">Stopping is fine. Next time, this lesson opens at Part {current + 2}.</p>
+        </div>
+      )}
+
+      {isLast && lesson.videos.length > 0 && (
         <div className="extras">
           <h2>Optional video</h2>
           <p className="muted">Everything you need is in the reading above. No later step depends on this.</p>
@@ -196,16 +289,24 @@ function LearnStep({ lesson, next }: { lesson: Lesson; next: () => void }) {
         </div>
       )}
 
-      <div className="extras">
-        <h2>Check the claims</h2>
-        <p className="muted">These lessons were written by AI and can contain mistakes. Here are the official sources.</p>
-        <ul>
-          {lesson.docs.map((d) => (
-            <li key={d.url}><ExternalLink href={d.url}>{d.title}</ExternalLink></li>
-          ))}
-        </ul>
-      </div>
-      <button className="btn" onClick={next}>Continue to Do →</button>
+      {isLast && (
+        <>
+          <div className="extras">
+            <h2>Check the claims</h2>
+            <p className="muted">These lessons were written by AI and can contain mistakes. Here are the official sources.</p>
+            <ul>
+              {lesson.docs.map((d) => (
+                <li key={d.url}><ExternalLink href={d.url}>{d.title}</ExternalLink></li>
+              ))}
+            </ul>
+          </div>
+          {checksHere > 0 && answeredHere < checksHere && (
+            <p className="muted small">You've answered {answeredHere} of the {checksHere} {checksHere === 1 ? 'check' : 'checks'} in this part.</p>
+          )}
+          <button className="btn" onClick={next}>Continue to Do →</button>
+        </>
+      )}
+      </Suspense>
     </section>
   );
 }

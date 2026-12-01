@@ -138,6 +138,7 @@ tasks:
   - id: loop-bug
     type: flaw
     title: The total that's always wrong
+    afterPart: 2
     language: python
     instructions: |
       This should add up a shopping basket. For `[10, 20, 30]` it should print 60, but it prints 30. Which line is the problem?
@@ -308,6 +309,8 @@ docs:
 videos: []
 ---
 
+<Part title="Lists: positions, len and append" />
+
 ## In this lesson
 
 - **Lists**: storing many values, in order, under one name.
@@ -358,11 +361,15 @@ It looks exactly like a JSON list from *Settings files*, and works the same way.
 - A list can be **empty**: `[]`. That's a real list, with nothing in it yet. It matters later in this lesson.
 - The list is one value, stored in one variable, however many items it has.
 
-<details>
-<summary>Quick check: how many items are in `[]`? And in `["", ""]`?</summary>
+<Check
+  question="How many items are in `[]`? And in `['', '']`?"
+  options={["0 and 0", "0 and 2", "1 and 2"]}
+  answer={1}
+>
 
 `[]` has none: it's empty. `["", ""]` has two items, each an empty piece of text. An item can be empty and still count.
-</details>
+
+</Check>
 
 ## Getting items out by position
 
@@ -405,11 +412,15 @@ IndexError: list index out of range
 
 An **IndexError** means "there's no item at that position". "Out of range" means the index is past the end (or before the start). When you see it, check what index you asked for against how many items the list really has.
 
-<details>
-<summary>Quick check: with `prices = [4, 8, 15, 16]`, what's `prices[1]`? And `prices[4]`?</summary>
+<Check
+  question="With `prices = [4, 8, 15, 16]`, what's `prices[1]`? And `prices[4]`?"
+  options={["`4` and `16`", "`8` and `16`", "`8` and an IndexError", "`4` and an IndexError"]}
+  answer={2}
+>
 
 `prices[1]` is `8`, the second item, because counting starts at 0. `prices[4]` is an IndexError: four items have indexes 0 to 3.
-</details>
+
+</Check>
 
 ## Counting from the end: negative indexes
 
@@ -440,11 +451,15 @@ IndexError: list index out of range
 
 `-1` is always the last item, however long the list is. `-2` is the one before it. There's no "minus zero", so counting from the end starts at -1. Go too far back, like `-4` on a three-item list, and it's an IndexError, just like going too far forward.
 
-<details>
-<summary>Quick check: a list has 100 items. What's the index of the last one, counting from the front? And from the end?</summary>
+<Check
+  question="A list has 100 items. What's the index of the last one, counting from the front? And from the end?"
+  options={["`100` and `-1`", "`99` and `0`", "`99` and `-1`"]}
+  answer={2}
+>
 
 From the front: `99`, because counting starts at 0. From the end: `-1`. That's why `-1` is so handy: you don't need to know the length.
-</details>
+
+</Check>
 
 ## How many: len
 
@@ -477,11 +492,15 @@ Line by line:
 - The last index is `len(names) - 1`, which is 2, which is "Linus".
 - `names[len(names)]` is `names[3]`, one past the end, so it's an IndexError. Count 3, last index 2: that gap of one causes a lot of bugs.
 
-<details>
-<summary>Quick check: `basket = ["milk", "eggs"]`. What's `len(basket)`? And `len(basket[0])`?</summary>
+<Check
+  question="`basket = ['milk', 'eggs']`. What's `len(basket)`? And `len(basket[0])`?"
+  options={["`2` and `4`", "`2` and `1`", "`8` and `4`"]}
+  answer={0}
+>
 
 `len(basket)` is `2`: two items. `basket[0]` is "milk", so `len(basket[0])` is `4`: four letters.
-</details>
+
+</Check>
 
 ## Adding to a list: append
 
@@ -520,11 +539,17 @@ None
 
 `names.append("Linus")` did add Linus to the list. Then it gave back None, and `names = ...` stored that None, throwing the list away. Write `append` on a line of its own, with no `=`.
 
-<details>
-<summary>Quick check: what's in `basket` after `basket = []`, then `basket.append("tea")`, then `basket.append("cake")`?</summary>
+<Check
+  question="What's in `basket` after `basket = []`, then `basket.append('tea')`, then `basket.append('cake')`?"
+  options={["`['cake']`", "`['tea', 'cake']`", "`None`", "`['cake', 'tea']`"]}
+  answer={1}
+>
 
 `["tea", "cake"]`. It starts empty, and each `append` adds one item to the end, in order.
-</details>
+
+</Check>
+
+<Part title="for loops, range, and the loop patterns" />
 
 ## Doing something for each item: the for loop
 
@@ -581,11 +606,15 @@ done
 
 The same errors as with `def` and `if` apply. A missing colon is `SyntaxError: expected ':'`, and nothing indented under the `for` is `IndentationError: expected an indented block after 'for' statement on line 2`.
 
-<details>
-<summary>Quick check: `for city in ["Paris", "Rome"]:` with `print(city)` indented under it, then `print("end")` not indented. What's printed?</summary>
+<Check
+  question="`for city in ['Paris', 'Rome']:` with `print(city)` indented under it, then `print('end')` not indented. What's printed?"
+  options={["Paris, end, Rome, end", "end, Paris, Rome", "Paris, Rome, end"]}
+  answer={2}
+>
 
 `Paris`, then `Rome`, then `end`. The indented print runs once per item. "end" isn't indented, so it runs once, after the loop.
-</details>
+
+</Check>
 
 ## The loop variable
 
@@ -620,11 +649,15 @@ Linus
 After the loop, name is Linus
 ```
 
-<details>
-<summary>Quick check: in `for price in prices:`, what is `price` on the second pass?</summary>
+<Check
+  question="In `for price in prices:`, what is `price` on the second pass?"
+  options={["The second item, `prices[1]`", "The number `2`, the pass count", "The second item, `prices[2]`"]}
+  answer={0}
+>
 
 The second item of `prices`, which is `prices[1]`. On each pass, the loop variable holds the next item in order.
-</details>
+
+</Check>
 
 ## Repeating a set number of times: range
 
@@ -672,11 +705,15 @@ for i in range(len(names)):
 
 `len(names)` is 3, so `range(3)` gives 0, 1, 2: exactly the indexes. (`print` with commas between values shows them side by side, with a space.) When you only need the items, `for name in names` is simpler and safer. Use `range` when you need the position numbers too.
 
-<details>
-<summary>Quick check: what numbers does `range(5)` give? And `range(2, 5)`?</summary>
+<Check
+  question="What numbers does `range(5)` give? And `range(2, 5)`?"
+  options={["1 to 5, and 2 to 5", "0 to 4, and 2 to 4", "0 to 5, and 2 to 5"]}
+  answer={1}
+>
 
 `range(5)` gives 0, 1, 2, 3, 4: five numbers, stopping before 5. `range(2, 5)` gives 2, 3, 4.
-</details>
+
+</Check>
 
 ## Off-by-one bugs
 
@@ -716,11 +753,15 @@ Someone counted "from 1, like a person would", and the first item, Ada, was sile
 
 How to catch them: check the **first** pass and the **last** pass by hand. What's `i` the first time? Is that the first item? What's `i` the last time? Is that the last item? And where you can, loop over the items directly with `for name in names`, which has no index to get wrong.
 
-<details>
-<summary>Quick check: a loop is supposed to print the numbers 1 to 10. Someone writes `for i in range(10): print(i)`. What's wrong?</summary>
+<Check
+  question="A loop is supposed to print the numbers 1 to 10. Someone writes `for i in range(10): print(i)`. What's wrong?"
+  options={["Nothing: it prints 1 to 10", "It prints 1 to 9", "It prints 0 to 10", "It prints 0 to 9"]}
+  answer={3}
+>
 
 It prints 0 to 9. `range(10)` starts at 0 and stops before 10. They need `range(1, 11)`. That's an off-by-one at both ends.
-</details>
+
+</Check>
 
 ## The patterns you'll see everywhere
 
@@ -764,11 +805,15 @@ This is the **running total**: a variable that starts at 0 before the loop, has 
 
 Why must `total = 0` come before the loop? Because the loop would otherwise use a `total` that doesn't exist yet on its first pass. And if it's **inside** the loop, it resets to 0 every pass. That's this lesson's second task.
 
-<details>
-<summary>Quick check: using the running-total pattern on `[5, 5, 5]`, what's the total after the second pass?</summary>
+<Check
+  question="Using the running-total pattern on `[5, 5, 5]`, what's the total after the second pass?"
+  options={["`15`", "`5`", "`10`"]}
+  answer={2}
+>
 
 `10`. It starts at 0, becomes 5 after the first pass, then 10 after the second. (15 after the third.)
-</details>
+
+</Check>
 
 ### Pattern 2: counting
 
@@ -800,11 +845,15 @@ The same shape as the running total, but it adds **1**, and only when a conditio
 
 This is the **counting pattern**: a count that starts at 0, and goes up by 1 inside the loop whenever an item matches.
 
-<details>
-<summary>Quick check: with the same scores, how would you count the scores **under** 50?</summary>
+<Check
+  question="With the same scores, how would you count the scores **under** 50?"
+  options={["Change the condition to `if score < 50:`", "Change `count + 1` to `count - 1`", "Change the condition to `if score <= 50:`"]}
+  answer={0}
+>
 
 Same code, with the condition flipped: `if score < 50:`. It gives 2 (45 and 38).
-</details>
+
+</Check>
 
 ### Pattern 3: building a new list
 
@@ -827,11 +876,17 @@ The same shape again. The result starts as an **empty list** before the loop. In
 
 This is **building a new list**: start with `[]`, append what you want inside the loop.
 
-<details>
-<summary>Quick check: in the code above, what would `passed` be if every score were under 50?</summary>
+<Check
+  question="In the code above, what would `passed` be if every score were under 50?"
+  options={["`None`", "`[]`, an empty list", "An IndexError", "`0`"]}
+  answer={1}
+>
 
 `[]`, an empty list. It started empty, and nothing was ever appended. That's not an error: "nobody passed" is a perfectly good answer.
-</details>
+
+</Check>
+
+<Part title="Indentation, empty lists and shortcuts" />
 
 ## Indentation decides what repeats
 
@@ -919,11 +974,15 @@ The `return` is indented inside the loop, so it runs on the **first** pass. The 
 
 When a loop gives a strange result, check what's inside it and what's outside.
 
-<details>
-<summary>Quick check: a count_passing function always gives back 0 or 1, never more. What's the likely indentation mistake?</summary>
+<Check
+  question="A count_passing function always gives back 0 or 1, never more. What's the likely indentation mistake?"
+  options={["`count = 0` is before the loop, level with `for`", "`return count` is indented inside the loop", "The `if` is indented inside the loop"]}
+  answer={1}
+>
 
 The `return count` line is indented inside the loop, so the function ends on the first pass, after looking at one score. It should be back level with the `for`.
-</details>
+
+</Check>
 
 ## Empty lists and dividing by zero
 
@@ -978,11 +1037,11 @@ Returning 0 for "no scores" is a choice. Some programs return None, or show "no 
 
 (`65.16666666666667` is just how Python shows 391 divided by 6. The checks round it to 65.17.)
 
-<details>
-<summary>Quick check: why does the empty check have to come before the division, not after it?</summary>
+<Check question="Why does the empty check have to come before the division, not after it? Answer in a sentence.">
 
 Because the division crashes when the list is empty. Python never gets to any line after a crash. The check has to return before Python reaches the line that divides.
-</details>
+
+</Check>
 
 ## Python's shortcuts: sum, max, min and sorted
 
@@ -1015,11 +1074,15 @@ ValueError: max() iterable argument is empty
 
 Experienced programmers use these all the time. But they're doing the same loops underneath, and they have the same edge cases: notice the empty list again. Knowing the loop helps you read both, and spot when the shortcut won't do (like counting only the scores that pass, which needs a condition). For this lesson's exercise, write the loops yourself.
 
-<details>
-<summary>Quick check: what does `max([3, 9, 4])` give? And `sorted([3, 9, 4])`?</summary>
+<Check
+  question="What does `max([3, 9, 4])` give? And `sorted([3, 9, 4])`?"
+  options={["`9` and `[3, 4, 9]`", "`9` and `[9, 4, 3]`", "`4` and `[3, 4, 9]`"]}
+  answer={0}
+>
 
 `max` gives `9`. `sorted` gives `[3, 4, 9]`, a new list in order.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Loops are where performance problems hide. A loop that asks the database a question for every one of 10,000 customers can turn a one-second page into a one-minute page. When a client says "it's slow", look for loops doing expensive work.

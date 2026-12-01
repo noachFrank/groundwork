@@ -245,6 +245,8 @@ docs:
 videos: []
 ---
 
+<Part title="What a program is, and how the exercises work" />
+
 ## In this lesson
 
 - What a program actually is, the order Python runs it in, and what an error does to it.
@@ -321,11 +323,15 @@ This screenful is called a **traceback**: Python's report of where it was when t
 
 You'll learn exactly what `NameError` means in the Variables section. For now: without quotes, Python thought `Second` was a name for something, and it didn't know any such name. This lesson shows you a few errors as they come up. A later lesson, *Reading errors and tracebacks*, covers tracebacks in full.
 
-<details>
-<summary>Quick check: a program has 6 lines, and line 4 has an error. Which lines run?</summary>
+<Check
+  question="A program has 6 lines, and line 4 has an error. Which lines run?"
+  options={["None of them, because the program has an error", "All of them except line 4", "Lines 1 to 3, then line 4 fails, and 5 and 6 never run"]}
+  answer={2}
+>
 
 Lines 1, 2 and 3 run, then line 4 starts and fails. Lines 5 and 6 never run. Anything lines 1 to 3 printed stays on the screen, above the error.
-</details>
+
+</Check>
 
 ## How the Python exercises work
 
@@ -361,11 +367,17 @@ When every check passes, you'll see **Passed. All the hidden checks are happy.**
 
 You can run as many times as you like. Getting checks wrong is part of the process, not a failure. A good habit: write one line, press Run and check, read what changed. If you're stuck after a few tries, Groundwork offers help.
 
-<details>
-<summary>Quick check: your code prints the right thing, but one check still shows ✗. Where do you look?</summary>
+<Check
+  question="Your code prints the right thing, but one check still shows ✗. Where do you look?"
+  options={["At that check's message: what it expected and what it found", "At the printed output again, line by line", "Nowhere: if the output is right, the check is wrong"]}
+  answer={0}
+>
 
 At that check's message. It says what it expected and what it found, which usually points straight at the line to change. Checks often look at your **variables**, not just at what you printed.
-</details>
+
+</Check>
+
+<Part title="Values, sums and variables" />
 
 ## Values and their types
 
@@ -426,11 +438,15 @@ SyntaxError: unterminated string literal (detected at line 1)
 
 A **SyntaxError** means Python couldn't even read the code, so it ran **none** of it. "Unterminated string literal" is a long way of saying "this text never ends". The `^` points at where the unfinished text starts.
 
-<details>
-<summary>Quick check: is `"3.5"` a float?</summary>
+<Check
+  question="Is `'3.5'` a float? (Single quotes work just like double ones.)"
+  options={["Yes, because it has a decimal point", "Yes, Python turns it into a number for you", "No, the quotes make it a string: text"]}
+  answer={2}
+>
 
 No. The quotes make it a string: text that happens to contain the characters 3, dot, 5. You can't do maths with it until you convert it (see the end of this lesson).
-</details>
+
+</Check>
 
 ### int and float: two kinds of number
 
@@ -473,11 +489,15 @@ So don't be surprised by `3.0` where you expected `3`. It's not a mistake.
 Try `print(0.1 + 0.2)` and you get `0.30000000000000004`. Computers store most decimals as very close approximations, and once in a while the tiny difference shows. It's the same in nearly every programming language. For money, you'll learn to show exactly two decimal places in *Python: functions in depth*.
 </Callout>
 
-<details>
-<summary>Quick check: what does `print(10 / 5)` show?</summary>
+<Check
+  question="What does `print(10 / 5)` show?"
+  options={["`2`", "`2.0`", "`0.5`"]}
+  answer={1}
+>
 
 `2.0`. Dividing with `/` always gives a float.
-</details>
+
+</Check>
 
 ### bool: True and False
 
@@ -514,11 +534,15 @@ NameError: name 'true' is not defined
 
 In this lesson you'll only type True and False by hand. In the next lesson, *Python: making decisions with if*, you'll see where they usually come from: questions like "is the total 50 or more?", which Python answers with True or False, and then uses to decide what to do.
 
-<details>
-<summary>Quick check: which of these is a bool: `True`, `"True"`, `true`?</summary>
+<Check
+  question="Which of these is a bool?"
+  options={["`True`", "`\"True\"`", "`true`", "All three"]}
+  answer={0}
+>
 
 Only `True`. `"True"` is a string, because of the quotes. `true` isn't anything: Python gives a NameError.
-</details>
+
+</Check>
 
 ## Arithmetic
 
@@ -579,11 +603,15 @@ HiHiHi
 
 So the same symbol does different things depending on the types. That's the whole reason types matter.
 
-<details>
-<summary>Quick check: what's `"30" + "1"`? And `30 + 1`?</summary>
+<Check
+  question="What do `'30' + '1'` and `30 + 1` give?"
+  options={["`31` and `31`", "An error and `31`", "`'301'` and `31`"]}
+  answer={2}
+>
 
 `"30" + "1"` is `"301"`: two pieces of text joined. `30 + 1` is `31`.
-</details>
+
+</Check>
 
 ## Variables
 
@@ -661,11 +689,15 @@ On line 1, `total` hasn't been stored yet. Line 2 would store it, but Python nev
 
 When you see a NameError, check three things: the spelling (and capitals), whether you forgot quotes around some text, and whether the line that stores the variable comes **before** the line that uses it.
 
-<details>
-<summary>Quick check: `price = 3` then `print(Price)`. What happens?</summary>
+<Check
+  question="`price = 3` then `print(Price)`. What happens?"
+  options={["It prints `3`", "A NameError: `Price` and `price` are different names", "It prints the word `Price`"]}
+  answer={1}
+>
 
 `NameError: name 'Price' is not defined`. Capitals count, so `Price` is a different name from `price`, and nothing was ever stored as `Price`.
-</details>
+
+</Check>
 
 ## Changing a variable
 
@@ -698,11 +730,17 @@ It isn't a maths statement. It's an instruction: "work out `count + 1`, then sto
 
 Each line uses whatever `count` holds **at that moment**. This "take the old value, change it, store it back" shape is everywhere: adding to a total, counting things, a score going up. You'll lean on it heavily when you meet loops.
 
-<details>
-<summary>Quick check: after `a = 10`, then `a = a - 3`, then `a = a * 2`, what's in `a`?</summary>
+<Check
+  question="After `a = 10`, then `a = a - 3`, then `a = a * 2`, what's in `a`?"
+  options={["`14`", "`20`", "`7`"]}
+  answer={0}
+>
 
 `14`. 10, then 10 minus 3 is 7, then 7 times 2 is 14.
-</details>
+
+</Check>
+
+<Part title="Printing, f-strings, and turning text into numbers" />
 
 ## Showing results with print
 
@@ -735,11 +773,15 @@ total is 7.0
 
 Text is shown without its quotes. And remember: storing something in a variable doesn't show it. If a program runs and nothing appears, check whether anything actually calls `print`.
 
-<details>
-<summary>Quick check: what's the difference between `print(total)` and `print("total")`?</summary>
+<Check
+  question="With `total = 7.0`, what does `print('total')` show, with the quotes?"
+  options={["`7.0`", "`total`", "`'total'`, quotes and all"]}
+  answer={1}
+>
 
 `print(total)` shows the value stored in the variable, like `7.0`. `print("total")` shows the word total, because the quotes make it text.
-</details>
+
+</Check>
 
 ## f-strings: values inside text
 
@@ -802,11 +844,15 @@ print(message)
 Your total is 7.0
 ```
 
-<details>
-<summary>Quick check: with `price = 4`, what does `print(f"Two cost {price * 2}")` show?</summary>
+<Check
+  question="With `price = 4`, what does `print(f'Two cost {price * 2}')` show?"
+  options={["`Two cost {price * 2}`", "`Two cost 44`", "`Two cost 8`"]}
+  answer={2}
+>
 
 `Two cost 8`. The calculation inside the curly brackets is worked out first, then put into the text.
-</details>
+
+</Check>
 
 ## Text and numbers don't mix
 
@@ -837,11 +883,15 @@ Notice that line 1 is where the real cause is (the quotes), but line 2 is where 
 
 This matters far beyond this example. **Anything typed by a user, or read from a file or a web page, arrives as text**, even if it looks like a number. Code that reads an age from a form gets `"30"`, not `30`.
 
-<details>
-<summary>Quick check: `print("I am " + 30)`. Error or not?</summary>
+<Check
+  question="`print('I am ' + 30)`. Error or not?"
+  options={["A TypeError: `+` can only join text to text", "No error: it prints `I am 30`", "No error: it prints `I am 31`"]}
+  answer={0}
+>
 
 Error: `TypeError: can only concatenate str (not "int") to str`. Either write `"30"` as text, use `str(30)`, or use an f-string: `f"I am {30}"`.
-</details>
+
+</Check>
 
 ## Converting between types
 
@@ -905,11 +955,15 @@ ValueError: invalid literal for int() with base 10: 'abc'
 
 One more surprise: `int(3.9)` gives `3`. Converting a float to an int **cuts off** the decimal part. It doesn't round.
 
-<details>
-<summary>Quick check: a form gives you `price = "4.25"`. How do you get a number you can multiply?</summary>
+<Check
+  question="A form gives you `price = '4.25'`. How do you get a number you can multiply?"
+  options={["`int(price)`", "`float(price)`", "`str(price)`", "Nothing: it already looks like a number"]}
+  answer={1}
+>
 
 `float(price)`. It has a decimal point, so `int(price)` would crash with a ValueError.
-</details>
+
+</Check>
 
 <Callout title="Reading tip">
 When you read code, say each line out loud in plain English: "store 3.5 as price", "store price times quantity as total", "show total". If you can't say what a line does, that's the line to look up, or ask about.

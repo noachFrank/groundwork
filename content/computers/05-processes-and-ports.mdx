@@ -214,6 +214,8 @@ docs:
 videos: []
 ---
 
+<Part title="Programs, processes and requests" />
+
 ## In this lesson
 
 - The difference between a **program** and a **process**, and the ID number every process gets.
@@ -251,11 +253,15 @@ Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName
 
 Two lines, both `node`. One program file, `node.exe`. Two processes: one is running Groundwork, the other is running your server. They don't share anything except the recipe.
 
-<details>
-<summary>Quick check: you have Chrome open with three tabs. How many programs is that? How many processes?</summary>
+<Check
+  question="You have Chrome open with three tabs. How many programs is that? How many processes?"
+  options={["Three programs and three processes, one of each per tab", "One program, and many processes: at least one per tab", "One program and one process, however many tabs"]}
+  answer={1}
+>
 
 One program, Chrome. But many processes, at least one per tab, plus a few more that Chrome uses behind the scenes.
-</details>
+
+</Check>
 
 ### PIDs
 
@@ -265,11 +271,15 @@ If two processes have the same name, how do you say which one you mean? Each pro
 - A PID lasts only as long as the process. Run the same program tomorrow and it gets a different number.
 - Commands that act on one exact process take its PID. `Get-Process -Id 10744` shows that one process. `Stop-Process -Id 10744` stops it, and leaves the other node alone.
 
-<details>
-<summary>Quick check: you write down your server's PID, stop it, and start it again. Does it have the same PID?</summary>
+<Check
+  question="You write down your server's PID, stop it, and start it again. Does it have the same PID?"
+  options={["Yes, a program always gets the same PID", "Almost certainly not: a new process gets a new number", "Yes, as long as you start it from the same folder"]}
+  answer={1}
+>
 
 Almost certainly not. A new process gets a new number. Always look the PID up again rather than reusing an old one.
-</details>
+
+</Check>
 
 ### Task Manager
 
@@ -296,11 +306,17 @@ The order matters: the browser always speaks first. The program on the other end
 
 This happens far more than you'd think. Every click in Groundwork that loads something, each lesson, each "Check my work", is one request from your browser and one response back.
 
-<details>
-<summary>Quick check: you click a link to a lesson. What does the browser send, and what does it get back?</summary>
+<Check
+  question="You click a link to a lesson. What does the browser send, and what does it get back?"
+  options={["It sends a response, and gets back a request", "Nothing: the server sends the lesson when it's ready", "It sends a request, and gets back a response with the lesson"]}
+  answer={2}
+>
 
 It sends a request asking for that lesson. It gets back a response containing the lesson.
-</details>
+
+</Check>
+
+<Part title="Servers, ports and localhost" />
 
 ## Servers are processes that wait
 
@@ -337,11 +353,15 @@ Start-Process "C:\Groundwork\.runtime\node\node.exe" server.js
 
 A second black window opens, prints `Listening on http://localhost:4321`, and then sits there. It isn't stuck. It's listening, just like Groundwork's window. Visit `http://localhost:4321` in your browser and you'll see `Hello from my own server`: one request, one response.
 
-<details>
-<summary>Quick check: your server's window shows "Listening..." and nothing else for ten minutes. Is something wrong?</summary>
+<Check
+  question="Your server's window shows 'Listening...' and nothing else for ten minutes. Is something wrong?"
+  options={["No, a server waits for requests", "Yes, it's frozen and needs restarting", "Yes, it should print the page it's serving"]}
+  answer={0}
+>
 
 No. A server waits for requests. Nothing new appears in its window until something happens, and this server doesn't print anything when it answers.
-</details>
+
+</Check>
 
 ## Ports: which program gets the message?
 
@@ -407,11 +427,15 @@ ROOT/StandardCimv2/MSFT_NetTCPConnection class on the  CIM server: SELECT * FROM
 
 It's long, but the start says it: "No matching ... objects found". Nobody's there.
 
-<details>
-<summary>Quick check: what do the two parts of `localhost:4310` mean?</summary>
+<Check
+  question="What do the two parts of `localhost:4310` mean?"
+  options={["The program's name, and its PID", "This computer, and the port that picks out which program", "The website's name, and which page to show"]}
+  answer={1}
+>
 
 `localhost` means this computer. `4310` is the port, which picks out which program on this computer should receive the request: Groundwork's server.
-</details>
+
+</Check>
 
 ## localhost and 127.0.0.1: this computer
 
@@ -432,11 +456,17 @@ http://127.0.0.1:4310
 
 You'll see the number most often in output, like the LocalAddress column above, and the name most often in addresses people type.
 
-<details>
-<summary>Quick check: a colleague says "open http://localhost:4310 on your laptop to see my Groundwork". Will you see theirs?</summary>
+<Check
+  question="A colleague says 'open http://localhost:4310 on your laptop to see my Groundwork'. Will you see theirs?"
+  options={["Yes, if you're both on the same Wi-Fi", "Yes, because the port number is the same", "No, localhost always means the computer you're on"]}
+  answer={2}
+>
 
 No. localhost always means the computer you're typing on. On your laptop, it reaches your own Groundwork, if it's running, never theirs.
-</details>
+
+</Check>
+
+<Part title="Port already in use, and stopping a server" />
 
 ## "Port already in use"
 
@@ -487,11 +517,15 @@ You won't usually start two copies on purpose. The usual cause is an old copy of
 
 Or, if the other program needs to keep running, give your server a different port.
 
-<details>
-<summary>Quick check: you get EADDRINUSE on port 3000, and Get-Process shows the owner is Spotify. What do you do?</summary>
+<Check
+  question="You get EADDRINUSE on port 3000, and Get-Process shows the owner is Spotify. What do you do?"
+  options={["Stop Spotify, then start your server again", "Run your server on a different port instead", "Restart the computer to free every port"]}
+  answer={1}
+>
 
 Don't stop Spotify. Run your server on a different port instead. Only stop a process when you know it's yours, or know what it is.
-</details>
+
+</Check>
 
 ## Stopping processes
 
@@ -515,11 +549,11 @@ Then reload `http://localhost:4321` in your browser. The page that worked a minu
 
 Stopping a process you don't recognize can make other things misbehave. If you're not sure what it is, look it up first.
 
-<details>
-<summary>Quick check: why stop your server with its PID instead of `Stop-Process -Name node`?</summary>
+<Check question="Why stop your server with its PID instead of `Stop-Process -Name node`? Answer in a sentence or two.">
 
 Because Groundwork's server is also called node. `-Name node` would stop both, and Groundwork would stop working. The PID picks out exactly one process.
-</details>
+
+</Check>
 
 ## Who can connect?
 
@@ -532,11 +566,15 @@ When a server starts listening, it also says which address it's listening **on**
 
 Listening on `127.0.0.1` is the safe choice for anything running on your own laptop. A real public website listens on `0.0.0.0`, because reaching other computers is the whole point.
 
-<details>
-<summary>Quick check: a server on your laptop listens on 0.0.0.0:3000, and Windows Firewall asks whether to allow it. What is it asking?</summary>
+<Check
+  question="A server on your laptop listens on 0.0.0.0:3000, and Windows Firewall asks whether to allow it. What is it asking?"
+  options={["Whether other computers on the network may reach that server", "Whether the server may use the internet to download updates", "Whether you trust the program enough to let it start at all"]}
+  answer={0}
+>
 
 Whether other computers on the network should be allowed to reach that server. If you only need it yourself, you don't need to allow it. Listening on 127.0.0.1 instead would avoid the question.
-</details>
+
+</Check>
 
 <ConsultantNote>
 "The site is down" sometimes just means the server process crashed and nothing restarted it. Real servers use a **process manager**, or a hosting service, that restarts crashed processes automatically. "What restarts it if it dies?" is a good question to ask about any client system.

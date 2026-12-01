@@ -32,6 +32,7 @@ tasks:
   - id: call-them
     type: python
     title: Use a function someone else wrote
+    afterPart: 2
     instructions: |
       You'll use: calling a function, arguments, and storing what it gives back, all from this lesson's Learn step.
 
@@ -184,6 +185,7 @@ tasks:
   - id: indent-bug
     type: flaw
     title: The function that forgot its last line
+    afterPart: 2
     language: python
     instructions: |
       This should print 12.0. Instead, Python refuses to run it at all, with `SyntaxError: 'return' outside function`. Which line is the problem?
@@ -369,6 +371,8 @@ docs:
 videos: []
 ---
 
+<Part title="What a function is, and how to call one" />
+
 ## In this lesson
 
 - What a **function** is, and the problem it solves.
@@ -432,11 +436,15 @@ You've already used functions without knowing it:
 
 Each time, you wrote a name, then round brackets with a value inside. You never saw the code inside `int`, and you didn't need to. Someone else wrote those functions. Now you'll write your own.
 
-<details>
-<summary>Quick check: in `x = int("30")`, what goes in to the function, and what comes back?</summary>
+<Check
+  question="In `x = int('30')`, what goes in to the function, and what comes back?"
+  options={["The text `'30'` goes in, and the number `30` comes back", "The number `30` goes in, and the text `'30'` comes back", "`x` goes in, and `30` is shown on the screen"]}
+  answer={0}
+>
 
 The text `"30"` goes in. The number `30` comes back, and is stored in `x`.
-</details>
+
+</Check>
 
 ## Writing one: def
 
@@ -497,11 +505,15 @@ Run it, and the output is... empty. Nothing at all.
 
 Python still reads it from the top, as always. When it reaches a `def`, it reads the whole function and stores it under its name, ready for later. It **doesn't run** the body. A `def` builds the machine and puts it on the counter. Nobody has used it yet.
 
-<details>
-<summary>Quick check: what's the parameter in `def greeting(name):`? And what does running just that def line and its body print?</summary>
+<Check
+  question="What's the parameter in `def greeting(name):`? And what does running just that def line and its body print?"
+  options={["`greeting`, and it prints the greeting", "`name`, and it prints `None`", "`name`, and it prints nothing", "`greeting`, and it prints nothing"]}
+  answer={2}
+>
 
 The parameter is `name`: the placeholder for whatever value the function is given when it's called. Running only the def prints nothing, because defining a function doesn't run it.
-</details>
+
+</Check>
 
 ## Calling it
 
@@ -549,11 +561,15 @@ On the third line, Python calls the function twice: once with 10 (giving 12.0) a
 
 That's how the till problem is solved. Write the machine once, use it as often as you like, with any value. When tax changes, change the one line inside the function, and every call uses the new rate.
 
-<details>
-<summary>Quick check: after `bill = price_with_tax(100)`, what's in `bill`?</summary>
+<Check
+  question="After `bill = price_with_tax(100)`, what's in `bill`?"
+  options={["`100`", "`20.0`", "`120.0`"]}
+  answer={2}
+>
 
 `120.0`. The function returns 100 * 1.2, the call turns into 120.0, and that's stored in `bill`.
-</details>
+
+</Check>
 
 ### Forgetting the brackets
 
@@ -590,11 +606,17 @@ On line 1, Python hasn't reached the `def` yet, so it doesn't know any function 
 
 That's why exercises always have the functions at the top and the `print` lines at the bottom.
 
-<details>
-<summary>Quick check: you see `<function greeting at 0x000001F3...>` where you expected "Hello, Ada!". What's missing?</summary>
+<Check
+  question="You see `<function greeting at 0x000001F3...>` where you expected `Hello, Ada!`. What's missing?"
+  options={["The brackets and argument: `greeting('Ada')`", "A `return` line inside the function", "Quotes around the word `greeting`"]}
+  answer={0}
+>
 
 The brackets, and the argument inside them. `print(greeting)` shows the function itself. `print(greeting("Ada"))` calls it and shows what it gives back.
-</details>
+
+</Check>
+
+<Part title="Parameters, return, and indentation" />
 
 ## Parameters and arguments
 
@@ -672,11 +694,15 @@ NameError: name 'Ada' is not defined
 
 `greeting(person)` passes the value of the variable `person`, which is "Sam". `greeting("Ada")` passes the text "Ada". `greeting(Ada)`, with no quotes, asks for a variable called `Ada`, and there isn't one.
 
-<details>
-<summary>Quick check: with the greeting function above, you write `visitor = "Grace"` then `greeting(visitor)`. Inside the function, what is `name`?</summary>
+<Check
+  question="With the greeting function above, you write `visitor = 'Grace'` then `greeting(visitor)`. Inside the function, what is `name`?"
+  options={["Nothing: the names don't match, so it's a NameError", "The text `'visitor'`", "The text `'Grace'`"]}
+  answer={2}
+>
 
 `"Grace"`. The value of `visitor` is passed in, and the parameter `name` is set to it. The variable's name, visitor, doesn't matter to the function.
-</details>
+
+</Check>
 
 ## More than one parameter
 
@@ -748,11 +774,15 @@ TypeError: total_cost() takes 2 positional arguments but 3 were given
 
 Both errors point to the line with the **call**. Compare the call with the `def` line, and count.
 
-<details>
-<summary>Quick check: with `def area(width, height):`, what goes wrong with `area(5)`?</summary>
+<Check
+  question="With `def area(width, height):`, what goes wrong with `area(5)`?"
+  options={["A TypeError: nothing is left for `height`", "Nothing: `height` is just set to 0", "Both `width` and `height` get 5"]}
+  answer={0}
+>
 
 Python stops with `TypeError: area() missing 1 required positional argument: 'height'`. Width gets 5, and there's nothing left for height.
-</details>
+
+</Check>
 
 ## return: handing the answer back
 
@@ -798,11 +828,15 @@ None
 
 The first line of output comes from the `print` **inside** the function: it shows the text on the screen. But there's no `return`, so the function gives nothing back, and `x` ends up holding `None` (more on None below). So `print` shows a value to **you**. `return` hands it to the **code**. Lesson 5 goes much deeper into this difference. For now, remember: the exercises' checks look at what your function **returns**, not at what it prints.
 
-<details>
-<summary>Quick check: what does `print(double(3) + 1)` show, with the double function above?</summary>
+<Check
+  question="What does `print(double(3) + 1)` show, with the double function above?"
+  options={["`8`", "`7`", "`6`"]}
+  answer={1}
+>
 
 `7`. `double(3)` returns 6, so the line becomes `print(6 + 1)`.
-</details>
+
+</Check>
 
 ## Indentation is part of the code
 
@@ -907,11 +941,17 @@ Line 5 isn't indented, so the function ended after line 4. A `return` only makes
 
 In each case, the line number points at the line **after** or **at** the problem. Look at that line and the one just above it.
 
-<details>
-<summary>Quick check: your code has a print on line 1 and an IndentationError on line 9. What appears in the output?</summary>
+<Check
+  question="Your code has a print on line 1 and an IndentationError on line 9. What appears in the output?"
+  options={["Line 1's print, then the error", "Everything except line 9", "Only the error"]}
+  answer={2}
+>
 
 Only the error. Indentation and syntax errors are found before anything runs, so line 1's print never happens either.
-</details>
+
+</Check>
+
+<Part title="pass, None, and how the checks test your functions" />
 
 ## pass: an empty placeholder
 
@@ -934,11 +974,11 @@ No error. The function exists, it just doesn't do anything yet.
 
 Exercises give you functions like this. Your job is to **replace `pass`** with real code. If you forget to delete it and add your lines underneath, no harm done: `pass` does nothing, and Python carries on to your lines. But it's tidier to delete it.
 
-<details>
-<summary>Quick check: why do exercise starters use `pass` instead of leaving the function empty?</summary>
+<Check question="Why do exercise starters use `pass` instead of leaving the function empty? Answer in a sentence.">
 
 Because an empty function is an IndentationError, and then nothing in the starter would run. `pass` keeps the code valid until you write the real body.
-</details>
+
+</Check>
 
 ## None: the answer when there's no answer
 
@@ -974,11 +1014,15 @@ So if a check says your function "gave back None", it means your function never 
 2. You worked out the answer, but forgot the word `return` in front of it.
 3. You used `print(...)` where you needed `return ...`.
 
-<details>
-<summary>Quick check: `def area(w, h):` has one line, `w * h`, with no return. What does `area(3, 4)` give back?</summary>
+<Check
+  question="`def area(w, h):` has one line, `w * h`, with no return. What does `area(3, 4)` give back?"
+  options={["`12`", "`None`", "An IndentationError"]}
+  answer={1}
+>
 
 `None`. The function works out 12, then throws it away, because nothing returns it. It needs `return w * h`.
-</details>
+
+</Check>
 
 ## How the checks test your functions
 
@@ -1081,11 +1125,11 @@ If something goes wrong, run down this list:
 | `IndentationError` | The body isn't lined up four spaces under the def |
 | `<function ...>` in the output | A call without brackets |
 
-<details>
-<summary>Quick check: an exercise says "`double(4)` should give back 8". Someone writes `return 8`. Why will the checks fail?</summary>
+<Check question="An exercise says `double(4)` should give back 8. Someone writes `return 8`. Why will the checks fail? Answer in a sentence or two.">
 
 The checks will also call it with other numbers, say `double(5)`, and expect 10. A function that always returns 8 only works for 4. It should be `return n * 2`, using the parameter.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Real programs are made of hundreds of functions calling each other. Good function names make code readable: `calculate_tax(order)` tells you what's happening without reading inside it. When you read unfamiliar code, start with the function names, what goes in, and what comes back. Then dig into only the ones you need.

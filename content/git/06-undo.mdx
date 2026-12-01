@@ -250,6 +250,8 @@ docs:
 videos: []
 ---
 
+<Part title="Undoing changes you haven't committed" />
+
 ## In this lesson
 
 - How to undo each kind of mistake, from an unsaved change to a bad commit that's already shared.
@@ -309,11 +311,15 @@ Notice the second hint: Git has been suggesting `git restore` all along. After r
 `git restore file` discards uncommitted changes **permanently**. Those changes were never committed, so Git has no copy of them. There's no undo for this undo. Read twice before running it, and make sure it's the file you mean.
 </Callout>
 
-<details>
-<summary>Quick check: you spent an hour editing a file, never committed, then ran `git restore` on it by mistake. Can Git get the hour's work back?</summary>
+<Check
+  question="You spent an hour editing a file, never committed, then ran `git restore` on it by mistake. Can Git get the hour's work back?"
+  options={["Yes, with `git log`", "Yes, the reflog keeps every version", "No, Git only has copies of what was committed"]}
+  answer={2}
+>
 
 No. Git only has copies of what was committed. The uncommitted edits are gone. That's the strongest argument for committing often.
-</details>
+
+</Check>
 
 ## git restore --staged: un-staging
 
@@ -349,11 +355,17 @@ And the file still has the draft line. Only the staging was undone. That's the d
 | `git restore --staged file` | Undone | **Kept** |
 | `git restore file` | (unchanged) | **Thrown away** |
 
-<details>
-<summary>Quick check: you want a staged file out of the next commit, but you've done good work in it. Which do you run, `git restore` or `git restore --staged`?</summary>
+<Check
+  question="You want a staged file out of the next commit, but you've done good work in it. Which do you run, `git restore` or `git restore --staged`?"
+  options={["`git restore --staged`, which only un-stages it", "`git restore`, which keeps your edits", "Either one, they do the same thing"]}
+  answer={0}
+>
 
 `git restore --staged`. It only un-stages. Plain `git restore` would throw your work away.
-</details>
+
+</Check>
+
+<Part title="Fixing commits: amend, reset and revert" />
 
 ## git commit --amend: fixing the last commit
 
@@ -386,11 +398,15 @@ The message is fixed, and the misspelled commit is gone from the log. But look a
 
 That's harmless while the commit is only on your laptop. Why it's a problem once you've pushed is coming up in a moment.
 
-<details>
-<summary>Quick check: is amending a commit the same as editing it?</summary>
+<Check
+  question="Is amending a commit the same as editing it?"
+  options={["Yes, it changes the last commit in place, keeping its ID", "No, it replaces the last commit with a new one, with a new ID", "Yes, but only the message can be changed"]}
+  answer={1}
+>
 
 No. Amend replaces the last commit with a brand-new one, with a new ID. The old commit is no longer on your branch.
-</details>
+
+</Check>
 
 ## git reset --soft: taking back the last commit
 
@@ -435,11 +451,15 @@ HEAD is now at 3b19953 Revert "Make the background pink"
 
 No warning, no "are you sure?". Like `git restore`, it destroys work Git never had a copy of. Don't use it until you know exactly what it will throw away.
 
-<details>
-<summary>Quick check: after `git reset --soft HEAD~1`, where are the changes from the commit you removed?</summary>
+<Check
+  question="After `git reset --soft HEAD~1`, where are the changes from the commit you removed?"
+  options={["Gone, along with the commit", "Only in the reflog", "Staged, and in your files. Only the commit was taken back"]}
+  answer={2}
+>
 
 Staged, in your staging area, and in your files. Nothing was lost. Only the commit itself was taken back.
-</details>
+
+</Check>
 
 ## Why rewriting history is unsafe once it's shared
 
@@ -467,11 +487,15 @@ Now the options are all bad. Pulling merges the old commit back in, so the histo
 
 So the rule is simple: **only amend or reset commits you haven't pushed.**
 
-<details>
-<summary>Quick check: you amended a commit yesterday, before pushing. Today you pushed. Is that a problem?</summary>
+<Check
+  question="You amended a commit yesterday, before pushing. Today you pushed. Is that a problem?"
+  options={["No, nobody had the old commit when you amended it", "Yes, amended commits can never be pushed", "Yes, the push will be rejected as diverged"]}
+  answer={0}
+>
 
 No. When you amended, the commit only existed on your laptop, so nobody had the old one. Rewriting history is only a problem for commits someone else already has.
-</details>
+
+</Check>
 
 ## git revert: the safe undo for shared commits
 
@@ -515,11 +539,17 @@ a9d4ac8 Make the background pink
 be984ab Make the heading bigger
 ```
 
-<details>
-<summary>Quick check: after a revert, is the bad commit still in the history?</summary>
+<Check
+  question="After a revert, is the bad commit still in the history?"
+  options={["No, revert deletes the bad commit", "Yes, revert adds a new commit that cancels it out", "Only until the next push"]}
+  answer={1}
+>
 
 Yes. Revert never removes anything. It adds a new commit that cancels the bad one out. Both stay in the log.
-</details>
+
+</Check>
+
+<Part title="Rescuing lost commits, and leaked secrets" />
 
 ## The safety net: reflog
 
@@ -558,11 +588,15 @@ The reflog is only on your computer. It isn't pushed, and a teammate's reflog kn
 
 Commits are very hard to truly lose in Git. **Uncommitted** changes are easy to lose: `git restore` and `git reset --hard` destroy them, and no reflog can help. That's one more reason to commit often.
 
-<details>
-<summary>Quick check: can the reflog bring back changes you threw away with `git restore`?</summary>
+<Check
+  question="Can the reflog bring back changes you threw away with `git restore`?"
+  options={["Yes, the reflog records every change you make", "Yes, if you find them within a few weeks", "No, it only records commits, and those changes were never committed"]}
+  answer={2}
+>
 
 No. The reflog only records commits HEAD has pointed at. Changes that were never committed were never in it.
-</details>
+
+</Check>
 
 ## The mistake revert can't fix
 
@@ -575,11 +609,15 @@ The only real fix is to **revoke the key**: cancel it, in the service that issue
 3. **Prevent a repeat.** Add the file to `.gitignore`. GitHub can also scan pushes for keys and block them.
 4. **Clean the history, if needed.** Possible, but slow and fiddly, and it's housekeeping, not a rescue.
 
-<details>
-<summary>Quick check: a teammate pushed a key, then rewrote the history to remove every trace of it. Are you safe?</summary>
+<Check
+  question="A teammate pushed a key, then rewrote the history to remove every trace of it. Are you safe?"
+  options={["Yes, the key is gone from every copy", "No, someone may have copied it first. Until it's revoked, it still works", "Yes, as long as nobody pulls again"]}
+  answer={1}
+>
 
 No. Someone may have copied it before the history was cleaned. Until the key is revoked, it still works for whoever has it.
-</details>
+
+</Check>
 
 ## Choosing the right undo
 

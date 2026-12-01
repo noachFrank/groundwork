@@ -225,6 +225,8 @@ docs:
 videos: []
 ---
 
+<Part title="What a branch is, and switching between branches" />
+
 ## In this lesson
 
 - What a **branch** is, why every team uses them, and what a branch really is underneath.
@@ -301,11 +303,15 @@ PS> git branch -v
 
 `HEAD`, from the last lesson, is how Git remembers which branch you're on. "HEAD is the latest commit" was the short version. The full version: HEAD points at the branch you're on, and the branch points at its latest commit.
 
-<details>
-<summary>Quick check: you make a branch, and your project folder has 2,000 files. Does Git copy all 2,000?</summary>
+<Check
+  question="You make a branch, and your project folder has 2,000 files. Does Git copy all 2,000?"
+  options={["Yes, a branch is a full copy of the project", "No, it just writes a small label holding one commit ID", "Only the files that changed since the last commit"]}
+  answer={1}
+>
 
 No. Making a branch just writes a small label holding one commit ID. That's why branches are instant, and why teams make them for every small piece of work.
-</details>
+
+</Check>
 
 ## The main branch
 
@@ -320,11 +326,15 @@ Why teams work this way:
 - **Work can be checked before it joins.** That's what pull requests are for, coming up in a later lesson.
 - **Experiments are cheap.** Try an idea on a branch. If it doesn't work out, delete the branch, and main never knew.
 
-<details>
-<summary>Quick check: you're halfway through a new feature and a bug needs fixing on the live site right now. Where is the working version you can fix?</summary>
+<Check
+  question="You're halfway through a new feature and a bug needs fixing on the live site right now. Where is the working version you can fix?"
+  options={["On main, because the feature is on its own branch", "On the feature branch, because it has the newest work", "Nowhere, until the feature is finished"]}
+  answer={0}
+>
 
 On main. Because the feature is on its own branch, main still has the last working version. Switch to main, make a fix branch, fix it, and merge it, without the half-finished feature getting involved.
-</details>
+
+</Check>
 
 ## git switch: moving between branches
 
@@ -382,11 +392,17 @@ You've changed a file but not committed, and the other branch has a different ve
 
 Older tutorials and AI answers often use `git checkout` to switch branches. It still works, but it does several unrelated jobs, which makes it easy to misuse. `git switch` is newer and only switches.
 
-<details>
-<summary>Quick check: you're on main, and about.html only exists on the add-about branch. Is about.html in your folder?</summary>
+<Check
+  question="You're on main, and about.html only exists on the add-about branch. Is about.html in your folder?"
+  options={["Yes, every branch shares the same folder of files", "Yes, but it's empty until you merge", "No, it appears when you switch to add-about, or after you merge it"]}
+  answer={2}
+>
 
 No. It appears when you switch to add-about, or after you merge add-about into main.
-</details>
+
+</Check>
+
+<Part title="Links, one-step commits, and merging" />
 
 ## Links between pages
 
@@ -412,11 +428,15 @@ You met attributes in the last lesson, in `<link rel="stylesheet" href="style.cs
 
 **If the file doesn't exist**, the link still shows, but clicking it gives an error page instead. Browsers don't check links in advance. In the task, you'll click the link on main **before** merging, while about.html only exists on the other branch, and see exactly that. After the merge, the same click works.
 
-<details>
-<summary>Quick check: what will `<a href="contact.html">Get in touch</a>` show, and what happens when you click it?</summary>
+<Check
+  question="What will `<a href='contact.html'>Get in touch</a>` show, and what happens when you click it?"
+  options={["The words 'Get in touch' as a link, which opens contact.html", "The words 'contact.html', which open the page Get in touch", "Nothing until contact.html exists, then a link"]}
+  answer={0}
+>
 
 The words "Get in touch", as a link. Clicking opens contact.html from the same folder, or an error page if there's no such file.
-</details>
+
+</Check>
 
 ## Committing in one step: git commit -am
 
@@ -448,11 +468,15 @@ So: new files need `git add` the first time. After that, `-am` picks up their ch
 
 And because `-a` stages everything that's changed, you lose the choice that staging gives you. When you've changed several things and want separate commits, go back to `git add` with file names.
 
-<details>
-<summary>Quick check: you changed index.html and created contact.html. Does `git commit -am "Add contact page"` include both?</summary>
+<Check
+  question="You changed index.html and created contact.html. Does `git commit -am 'Add contact page'` include both?"
+  options={["Yes, `-a` means every file in the folder", "No, only contact.html, because it's new", "No, only index.html, because contact.html isn't tracked yet"]}
+  answer={2}
+>
 
 No. Only index.html, which Git already tracks. contact.html is new, so it needs `git add contact.html` first.
-</details>
+
+</Check>
 
 ## Merging
 
@@ -522,11 +546,17 @@ Fast-forward
 
 Either way, you usually don't have to choose. Git does whichever fits. Both are normal.
 
-<details>
-<summary>Quick check: you make a branch, commit twice on it, and meanwhile a teammate commits once on main. When you merge, which kind of merge will it be?</summary>
+<Check
+  question="You make a branch, commit twice on it, and meanwhile a teammate commits once on main. When you merge, which kind of merge will it be?"
+  options={["A fast-forward, because your branch has more commits", "A merge commit, because both lines have new work", "Git refuses until main has no new commits"]}
+  answer={1}
+>
 
 A merge commit. Both lines have new work, so Git has to combine them, with a commit that has two parents. A fast-forward only happens when main has nothing new.
-</details>
+
+</Check>
+
+<Part title="Reading the history graph, and tidying up" />
 
 ## Drawing history as a graph
 
@@ -561,11 +591,15 @@ Read it from the bottom up, oldest first:
 - **`|\`** under the merge commit shows the two lines joining. The merge commit sits where they meet, with two parents.
 - "Make paragraphs gray" sits straight on top: the fast-forward added it in a straight line, with no join.
 
-<details>
-<summary>Quick check: why does the graph use `--all`?</summary>
+<Check
+  question="Why does the graph use `--all`?"
+  options={["Without it, only the branch you're on and what led to it are shown", "Without it, only the last ten commits are shown", "Without it, the lines between commits aren't drawn"]}
+  answer={0}
+>
 
 Without it, Git only shows the branch you're on and what led to it. A branch that hasn't been merged yet wouldn't appear.
-</details>
+
+</Check>
 
 ## Deleting a branch
 
@@ -589,11 +623,15 @@ Capital `-D` deletes it anyway. Use that only for an experiment you really want 
 
 You can't delete the branch you're on, either. Switch to main first.
 
-<details>
-<summary>Quick check: you delete the add-about branch after merging it. Is about.html deleted?</summary>
+<Check
+  question="You delete the add-about branch after merging it. Is about.html deleted?"
+  options={["Yes, deleting a branch deletes its files", "No, the merge brought it into main. Only the label is removed", "Yes, unless you used `-D` instead of `-d`"]}
+  answer={1}
+>
 
 No. The merge brought about.html into main, and its commits are part of main's history. Deleting the branch only removes the label.
-</details>
+
+</Check>
 
 ## When merging needs you
 

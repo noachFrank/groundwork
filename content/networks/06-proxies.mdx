@@ -40,6 +40,7 @@ tasks:
   - id: proxy-routing
     type: javascript
     title: Write a reverse proxy's routing rules
+    afterPart: 3
     instructions: |
       You'll use: a `for...of` loop over an array of objects (from *JavaScript: arrays, objects and arrow functions*), plus `.startsWith()` and `.slice()` from this lesson.
 
@@ -148,6 +149,7 @@ tasks:
   - id: run-reverse-proxy
     type: terminal
     title: Run a real reverse proxy
+    afterPart: 3
     instructions: |
       You'll use: `Set-Content` with several lines and `node` (from *JavaScript outside the browser*), `.startsWith()` and `.slice()` from this lesson, and curl.
 
@@ -402,6 +404,8 @@ docs:
 videos: []
 ---
 
+<Part title="Forward and reverse proxies" />
+
 ## In this lesson
 
 So far, requests have gone straight from a browser to a server. In real life there's usually something **in the middle**. This lesson covers:
@@ -435,11 +439,15 @@ Two things follow from that picture, and the whole lesson builds on them:
 
 Which side the proxy works for decides what kind it is.
 
-<details>
-<summary>Quick check: a proxy sits between your laptop and a website. Whose IP address does the website see the connection coming from?</summary>
+<Check
+  question="A proxy sits between your laptop and a website. Whose IP address does the website see the connection coming from?"
+  options={["Your laptop's, passed along by the proxy", "The proxy's", "Both, one after the other"]}
+  answer={1}
+>
 
 The proxy's. The website's conversation is with the proxy, not with your laptop.
-</details>
+
+</Check>
 
 ## Forward proxies: in front of the users
 
@@ -474,11 +482,15 @@ Almost every serious website has one, often **nginx** (said "engine-x"), Caddy, 
 | **Serving static files** | Images, styles and scripts are sent straight from disk, which is very fast |
 | **Protection** | Limits on request size and speed, and blocking obvious attacks |
 
-<details>
-<summary>Quick check: forward or reverse? A proxy that receives requests from the whole internet and passes them to a company's three web programs.</summary>
+<Check
+  question="Forward or reverse? A proxy that receives requests from the whole internet and passes them to a company's three web programs."
+  options={["Forward", "Reverse"]}
+  answer={1}
+>
 
 Reverse. It sits in front of the servers and works for them. A forward proxy sits in front of users and sends their requests out.
-</details>
+
+</Check>
 
 ## Services: the programs behind the proxy
 
@@ -506,11 +518,17 @@ You reached the API service, listening on port 4314.
 
 In the task you'll put a reverse proxy in front of it. You'll send a request to the proxy's port, 4398, and get exactly this answer back, still saying 4314: the service behind did the work, and the proxy carried it.
 
-<details>
-<summary>Quick check: a reverse proxy has rules for /api and /shop. The /shop service crashes. Does /api still work?</summary>
+<Check
+  question="A reverse proxy has rules for /api and /shop. The /shop service crashes. Does /api still work?"
+  options={["Yes, only /shop requests fail", "No, the proxy goes down with it", "No, the whole site stops answering"]}
+  answer={0}
+>
 
 Yes. They're separate services. The proxy can still reach the API, and only /shop requests fail. That's one of the reasons to split a site into services.
-</details>
+
+</Check>
+
+<Part title="Your own reverse proxy, and its JavaScript" />
 
 ## Your own reverse proxy, line by line
 
@@ -610,11 +628,15 @@ Notice the three different failures, and who produced each one:
 
 When a real website shows "502 Bad Gateway", it's the middle row: the reverse proxy is fine, and a service behind it is down.
 
-<details>
-<summary>Quick check: you visit a site and get "502 Bad Gateway". Is the reverse proxy down?</summary>
+<Check
+  question="You visit a site and get '502 Bad Gateway'. Is the reverse proxy down?"
+  options={["Yes, 502 means the proxy is down", "No, it means your own internet is down", "No: the proxy answered, but the service behind it didn't"]}
+  answer={2}
+>
 
 No. The proxy is up: it's the one answering. It couldn't get a proper answer from the service behind it. If the proxy itself were down, you'd get no answer at all.
-</details>
+
+</Check>
 
 ## The JavaScript for routing: .startsWith() and .slice()
 
@@ -632,11 +654,15 @@ console.log("/api".slice(4));                    // (an empty line: nothing is l
 
 If the path is exactly `/api`, slicing 4 characters off leaves the empty text `""`. A path can't be empty, so both the proxy and the task turn it into `/`.
 
-<details>
-<summary>Quick check: what's `"/images/logo.png".slice(7)`?</summary>
+<Check
+  question="What's `'/images/logo.png'.slice(7)`?"
+  options={["`/logo.png`", "`logo.png`", "`/images`", "`s/logo.png`"]}
+  answer={0}
+>
 
 `/logo.png`. `/images` is 7 characters (positions 0 to 6), so position 7 is the `/` before `logo.png`.
-</details>
+
+</Check>
 
 ## The JavaScript for conditions: !, && and ||
 
@@ -662,11 +688,17 @@ Like Python, JavaScript treats an empty text, `0`, `null` and `undefined` as fal
 
 `||` has one more everyday use, which you saw in the proxy: `a || b` gives `a` if it counts as true, and otherwise `b`. So `"" || "/"` is `"/"`, and `"/hello" || "/"` is `"/hello"`. It's a short way to write "use this, or a default if it's empty". The next lessons use `&&` and `||` to combine conditions, like "healthy **and** fewer connections".
 
-<details>
-<summary>Quick check: what does `"" || "/"` give, and why?</summary>
+<Check
+  question="What does `'' || '/'` give, and why?"
+  options={["`\"\"`, because `||` always gives the first value", "`\"/\"`, because empty text counts as false", "`true`, because one side is true"]}
+  answer={1}
+>
 
 `"/"`. The empty text counts as false, so `||` gives the second value.
-</details>
+
+</Check>
+
+<Part title="nginx, HTTPS and the real visitor" />
 
 ## nginx: the same idea, as settings
 
@@ -691,11 +723,15 @@ One difference from your proxy: nginx picks the rule with the **longest** matchi
 
 You don't need to learn nginx's language. When a client's site has a routing problem, though, this file is where it lives, and you can now read it.
 
-<details>
-<summary>Quick check: in the nginx lines above, where does a request for `/about` go?</summary>
+<Check
+  question="In the nginx lines above, where does a request for `/about` go?"
+  options={["Nowhere, because there's no rule for /about", "To the website service on port 3000", "To the API service, because its rule comes first"]}
+  answer={1}
+>
 
 To the website service on port 3000. It doesn't start with `/api/` or `/images/`, so the `location /` rule catches it.
-</details>
+
+</Check>
 
 ## TLS termination: where HTTPS ends
 
@@ -715,11 +751,15 @@ Two consequences to keep in mind:
 - **The network behind the proxy must be private.** Traffic there isn't encrypted, so only the proxy and the services should be on it. (Very careful setups encrypt that part too.)
 - **One certificate for everything.** When it expires, the whole site shows a certificate error at once, every service included. Certificate renewal on the proxy is worth automating and watching.
 
-<details>
-<summary>Quick check: in a reverse proxy setup, which part has the HTTPS certificate?</summary>
+<Check
+  question="In a reverse proxy setup, which part has the HTTPS certificate?"
+  options={["Each service behind the proxy", "The visitor's browser", "Usually the reverse proxy itself"]}
+  answer={2}
+>
 
 Usually the reverse proxy. It decrypts incoming requests (TLS termination) and passes them to the services behind it, which don't need certificates of their own.
-</details>
+
+</Check>
 
 ## Who really sent this? X-Forwarded-For
 
@@ -754,11 +794,17 @@ The first entry is the original visitor, as far as anyone can tell. "As far as a
 A header is just text in the request, and a visitor can write their own: `curl.exe -H "X-Forwarded-For: 1.2.3.4" ...`. If the app trusts the **first** entry, or can be reached without going through the proxy at all, anyone can pretend to be any IP address and get round IP-based limits. An app should only trust the entry its **own** proxy added (the last one), and the app shouldn't be reachable except through that proxy. Your task proxy is the safe kind: it **replaces** whatever header arrived with the address it really saw.
 </Callout>
 
-<details>
-<summary>Quick check: an app behind a reverse proxy logs every visitor as 10.0.0.5. What is 10.0.0.5, and where's the real address?</summary>
+<Check
+  question="An app behind a reverse proxy logs every visitor as 10.0.0.5. What is 10.0.0.5, and where's the real address?"
+  options={["The reverse proxy. The real one is in X-Forwarded-For", "The real visitor's home address", "The app's own address"]}
+  answer={0}
+>
 
 10.0.0.5 is the reverse proxy, on the private network. The real visitor's address is in the X-Forwarded-For header the proxy added.
-</details>
+
+</Check>
+
+<Part title="Proxies at the office" />
 
 ## Office proxies: telling tools where the proxy is
 
@@ -807,11 +853,15 @@ Then you'll add `$env:NO_PROXY = "localhost"`, and the same request works again,
 
 This is the same failure you'd see at a new client if the variable is set to an old proxy that's been switched off, or set on a laptop that's now on home Wi-Fi with no proxy at all. When a tool fails with "over proxy" or "proxy" anywhere in the message, check these variables first: `Get-ChildItem Env:*proxy*` lists them.
 
-<details>
-<summary>Quick check: curl fails with "over proxy" on your laptop at home. What's the likely cause?</summary>
+<Check
+  question="Curl fails with 'over proxy' on your laptop at home. What's the likely cause?"
+  options={["The website you asked for is down", "A proxy setting is still set, pointing at an unreachable proxy", "Your home router is blocking curl"]}
+  answer={1}
+>
 
 A proxy environment variable is still set, probably from the office, pointing at a proxy that isn't reachable from home. Remove it, or add the address to NO_PROXY.
-</details>
+
+</Check>
 
 ## TLS inspection: the certificate error at the office
 
@@ -853,11 +903,15 @@ Checking stays fully on. Node now trusts exactly one more authority, the company
 AI assistants often suggest `npm config set strict-ssl false` or `verify=False`. That's the mistake from the HTTPS lesson: it accepts **any** certificate, including an attacker's, for every package, everywhere, from then on. The right fix is to get the company's root certificate file from IT and tell the tool to trust it too.
 </Callout>
 
-<details>
-<summary>Quick check: the browser loads npmjs.com fine at the office, but npm install fails with a certificate error. Why the difference?</summary>
+<Check
+  question="The browser loads npmjs.com fine at the office, but npm install fails with a certificate error. Why the difference?"
+  options={["Node keeps its own list of authorities, without the company's", "npmjs.com's real certificate has expired", "The browser skips certificate checks at the office"]}
+  answer={0}
+>
 
 The office proxy re-signs HTTPS traffic with the company's own authority. Windows, and so the browser, was set up to trust it. Node keeps its own list of authorities, which doesn't include the company's.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Reverse proxies show up in almost every architecture diagram you'll review, and they're where many problems hide: an expired certificate, a missing route, a 502 from a service that's down, or an app trusting X-Forwarded-For from anyone. Office proxies matter when you work on-site: knowing about HTTPS_PROXY, NO_PROXY and TLS inspection turns a lost morning into a five-minute fix, and stops a client's team from switching security checks off "temporarily".

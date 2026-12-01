@@ -28,6 +28,7 @@ tasks:
   - id: check-the-docs
     type: flaw
     title: Check it against the docs
+    afterPart: 1
     language: python
     instructions: |
       Someone asked an AI for a few lines of Python that tidy up a customer's name. Python's official documentation lists every built-in way of changing a piece of text. Here's part of that list, copied from the docs:
@@ -60,6 +61,7 @@ tasks:
   - id: cleanup-script
     type: flaw
     title: The clean-up script
+    afterPart: 2
     language: powershell
     instructions: |
       Someone asked an AI how to free up disk space, and it gave them this PowerShell script. It looks reasonable and explains itself nicely. One line could do serious damage. Which one?
@@ -230,6 +232,8 @@ docs:
 videos: []
 ---
 
+<Part title="Why AI is wrong, and the official docs" />
+
 ## In this lesson
 
 - Why AI can be completely wrong while sounding completely sure, with a real example.
@@ -278,11 +282,15 @@ The natural reaction is to ask the AI "are you sure?". But the same machine that
 
 So AI doesn't sound unsure when it's wrong. It sounds exactly the same as when it's right. **You can't judge an answer by its tone.** The check has to come from **outside** the AI: the official documentation, or trying it somewhere safe and seeing what really happens.
 
-<details>
-<summary>Quick check: you ask two different AI assistants the same question and they agree. Is that a good check?</summary>
+<Check
+  question="You ask two different AI assistants the same question and they agree. Is that a good check?"
+  options={["Yes: two separate AIs agreeing means it's almost certainly right", "Yes, if both of them sound completely sure about it", "Not really: they learned from similar text and can be wrong the same way"]}
+  answer={2}
+>
 
 Not really. Both learned from similar text and work in the same way, so they can easily be wrong in the same way. A real check comes from outside any AI: the official documentation, or testing it safely.
-</details>
+
+</Check>
 
 ## The usual kinds of wrong
 
@@ -331,11 +339,17 @@ On that page, the list of names includes `capitalize`, `count`, `find`, `join`, 
 
 One more thing to watch: **versions**. Tools change over time, and docs usually have a version picker near the top. If the AI's answer is for version 4 and you have version 3, a setting that's real in one may not exist in the other.
 
-<details>
-<summary>Quick check: you search the official docs for a setting the AI mentioned, and it isn't there. What does that tell you?</summary>
+<Check
+  question="You search the official docs for a setting the AI mentioned, and it isn't there. What does that tell you?"
+  options={["Be very suspicious: it may be invented, or from another version", "The docs just haven't caught up yet, so go ahead and use it", "It's an advanced setting the docs leave out, so it's fine to use"]}
+  answer={0}
+>
 
 That you should be very suspicious of it. It may be invented, or from a different version or a different tool. Check the docs for the version you actually have before you use it, and don't tell anyone it's a fix.
-</details>
+
+</Check>
+
+<Part title="Reading a script before you run it" />
 
 ## Scripts: reading one before you know the language
 
@@ -388,11 +402,15 @@ Scripts often use a short name that stands for a longer value, so the same scrip
 
 For now, the key fact: **if a name is spelled wrong, it usually stands for nothing at all**, and the script doesn't stop to tell you. It carries on with an empty gap where the value should be.
 
-<details>
-<summary>Quick check: a script's comment says "back up your photos". Can you be sure that's what it does?</summary>
+<Check
+  question="A script's comment says 'back up your photos'. Can you be sure that's what it does?"
+  options={["Yes: the comment says what the script does", "No: the computer ignores comments, so you read the instructions", "Yes, as long as the comment is at the very top"]}
+  answer={1}
+>
 
 No. The computer ignores comments, so a comment only tells you what the writer intended. You have to read the instructions to know what the script really does.
-</details>
+
+</Check>
 
 ## Read before you run
 
@@ -427,11 +445,17 @@ With the wrong name, the folder part is simply gone. What's left, `\*`, means "e
 
 You found that in three steps, without knowing PowerShell, just by reading.
 
-<details>
-<summary>Quick check: a script has twenty lines that print messages and one line that deletes files. How much of your checking time should go on the delete line?</summary>
+<Check
+  question="A script has twenty lines that print messages and one line that deletes files. How much of your checking time should go on the delete line?"
+  options={["About one twenty-first, since it's one line out of twenty-one", "Very little, since the printed messages tell you what it does", "Most of it, because it's the only line that can do damage"]}
+  answer={2}
+>
 
 Most of it. Lines that only print or look can't do damage. The delete line can, so you work out exactly what it acts on and check every name in it.
-</details>
+
+</Check>
+
+<Part title="Packages, and made-up ones" />
 
 ## Packages: a first look
 
@@ -467,11 +491,15 @@ Every package on npm has its own page on `npmjs.com`, and Python packages have o
 
 For comparison, `dotenv`, a well-known package you'll meet later, had over 200 million downloads in one week of November 2026, and has been published for more than ten years.
 
-<details>
-<summary>Quick check: an AI recommends a package, and you can't find it anywhere on npm. Is it fine to install it if it appears next month?</summary>
+<Check
+  question="An AI recommends a package, and you can't find it anywhere on npm. Is it fine to install it if it appears next month?"
+  options={["No: someone may have published it to catch people following AI advice", "Yes: once it's on npm, it's a real, checked package", "Yes, as long as the name matches what the AI said exactly"]}
+  answer={0}
+>
 
 No. It was probably invented by the AI, and a package that appears later under that exact name could have been published by someone hoping people will follow AI advice. Look for a well-known package that does the job instead, using the official docs or the package's track record.
-</details>
+
+</Check>
 
 <Callout title="Don't overcorrect">
 Most of the time, AI is right, and it's an excellent tool. The point isn't to distrust everything. It's to check **in proportion to the risk**: a quick look for something harmless, like a message printed on screen, and a careful one for anything that touches real files, money or customers.

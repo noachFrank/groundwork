@@ -235,6 +235,8 @@ videos:
     note: A short animated overview.
 ---
 
+<Part title="Domain names, and who your computer asks" />
+
 ## In this lesson
 
 - How names like `shop.example` become IP addresses, through a worldwide system called **DNS**.
@@ -294,11 +296,15 @@ A few endings are reserved so they never exist on the real internet, which makes
 
 Renting is the important word. If nobody renews a domain, it **expires**: after a short grace period, it stops working. The website, and the email at that domain, stop at the same moment. Then someone else can rent it. It happens to real businesses more often than you'd think, usually because the renewal reminders went to an email address of someone who left.
 
-<details>
-<summary>Quick check: a business owns `bakery.example`. Do they need to rent `orders.bakery.example` separately?</summary>
+<Check
+  question="A business owns `bakery.example`. Do they need to rent `orders.bakery.example` separately?"
+  options={["No: any name under their domain is already theirs", "Yes: every name has to be rented separately", "Yes, unless their registrar includes a few for free"]}
+  answer={0}
+>
 
 No. Once you rent a domain, you can make any names under it yourself, in its DNS settings. `orders.bakery.example` is a subdomain, and it's theirs already.
-</details>
+
+</Check>
 
 ## The resolver: who your computer asks
 
@@ -345,11 +351,15 @@ Address:  127.0.0.1
 
 `No response from server` means nothing answered, the DNS version of lesson 2's timeout. `UnKnown` is nslookup saying it couldn't even learn the server's name.
 
-<details>
-<summary>Quick check: every website fails on one laptop, but the same Wi-Fi works fine on a phone. The laptop's error says the site's address can't be found. What might you look at?</summary>
+<Check
+  question="Every website fails on one laptop, but the same Wi-Fi works fine on a phone. The laptop's error says the site's address can't be found. What might you look at?"
+  options={["The router, since the Wi-Fi must be broken", "The laptop's DNS settings: which resolver it asks", "Each website, since they must all be down"]}
+  answer={1}
+>
 
 The laptop's DNS settings: which resolver it's using. If it's set to a resolver that can't be reached, every lookup fails, even though the internet connection itself works. The phone uses a different, working resolver.
-</details>
+
+</Check>
 
 ## Who knows what: root, TLD and authoritative servers
 
@@ -369,11 +379,17 @@ Here's a full lookup, step by step. Watch which server knows what:
 
 In words: the resolver asks a root server ("try the `.com` servers"), then a `.com` server ("try `example.com`'s own servers"), then the authoritative server, which gives the real answer. The resolver passes it back to your computer, and saves copies of everything it learned along the way. Next time anyone asks it about any `.com` name, it can skip the root.
 
-<details>
-<summary>Quick check: a root server is asked for the address of `www.example.com`. What does it answer?</summary>
+<Check
+  question="A root server is asked for the address of `www.example.com`. What does it answer?"
+  options={["The address of `www.example.com`", "An error: the root doesn't know that name", "Where to ask next: the servers for `.com`"]}
+  answer={2}
+>
 
 It doesn't know. It answers with where to ask next: the servers for `.com`. Root servers only know who handles each ending.
-</details>
+
+</Check>
+
+<Part title="Authoritative servers, and who's in charge" />
 
 ## Why not keep every name in one place?
 
@@ -400,11 +416,15 @@ The full walk (root, then `.com`, then the authoritative server) only happens wh
 
 So the slow, full walk is rare. Most lookups are one question to your resolver, and one answer back.
 
-<details>
-<summary>Quick check: if one company ran a single server holding every name in the world, what would happen the moment it went down?</summary>
+<Check
+  question="If one company ran a single server holding every name in the world, what would happen the moment it went down?"
+  options={["Only that company's own websites would stop", "Every name everywhere would stop working at once", "Nothing: computers would use the IP addresses instead"]}
+  answer={1}
+>
 
 Every name everywhere would stop working at once: every website, every email address. Splitting DNS into pieces, each copied onto several servers, means one failure only affects one piece.
-</details>
+
+</Check>
 
 ## The authoritative server: the source of truth
 
@@ -466,11 +486,15 @@ Compare with the resolver's answer earlier. The `Non-authoritative answer:` line
 
 Groundwork's practice DNS server is authoritative too: it's the source of truth for `groundwork.test`. That's why its answers in the task have no "Non-authoritative" line either. And when you change a record in the lab, you're doing exactly what you'd do in a real domain's control panel.
 
-<details>
-<summary>Quick check: a client changes their website's address in their domain's DNS settings. Which server did they just change?</summary>
+<Check
+  question="A client changes their website's address in their domain's DNS settings. Which server did they just change?"
+  options={["Their domain's authoritative server", "Their own computer's resolver", "One of the root servers"]}
+  answer={0}
+>
 
 Their domain's authoritative server, the source of truth for that one domain. Resolvers around the world will pick up the change as their saved copies expire.
-</details>
+
+</Check>
 
 ## Who's in charge, and how does a new name get in?
 
@@ -496,11 +520,17 @@ There's no form to fill in to "add your site to DNS". Instead, these steps link 
 
 In practice, it's all done in a web page at the registrar, in a few minutes. Your web host will tell you what address or name to put in the record. *Domains in practice: buying, pointing, and email records*, later in Stage 2, covers this from end to end.
 
-<details>
-<summary>Quick check: you've just rented a domain. Do you need to ask the `.com` registry, or ICANN, to add your website's address?</summary>
+<Check
+  question="You've just rented a domain. Do you need to ask the `.com` registry, or ICANN, to add your website's address?"
+  options={["Yes: the `.com` registry has to add it", "Yes: ICANN approves every new address", "No: you add your own records at your registrar"]}
+  answer={2}
+>
 
 No. The registrar sets the pointer to your authoritative servers for you, and you add your own records (like the A record with your site's address) in its control panel. Nobody further up ever holds your address.
-</details>
+
+</Check>
+
+<Part title="DNS records, caching and TTL" />
 
 ## The records you'll actually use
 
@@ -588,11 +618,15 @@ The first one, `v=spf1 -all`, is an email setting meaning "no server is allowed 
 | TXT | Free text | Prove you own the domain, or email settings |
 | NS | Which servers are authoritative | Move the domain's DNS to another company |
 
-<details>
-<summary>Quick check: a client moved their website, and since then nobody can email them. Which records would you look at first?</summary>
+<Check
+  question="A client moved their website, and since then nobody can email them. Which records would you look at first?"
+  options={["The A record, since that's what was changed", "The MX records, which say where email goes", "The TXT records, which hold a line of text"]}
+  answer={1}
+>
 
 The MX records. Website and email are separate records, and someone may have deleted or changed the MX records while editing the A record.
-</details>
+
+</Check>
 
 ## Caching: remembering answers
 
@@ -670,11 +704,13 @@ If remembering saves time, why not give everything a TTL of a week? And if short
 
 So there's no single right number. A common approach: a **long TTL for things that rarely change** (like the NS records), and an **hour or less for things you might change**, like the website's address. Then, when you know a change is coming, lower it in advance (below).
 
-<details>
-<summary>Quick check: why doesn't everyone just set a TTL of a week, to save lookups?</summary>
+<Check question="Why doesn't everyone just set a TTL of a week, to save lookups? Answer in a sentence or two.">
 
 Because then any change, or any fix to a mistake, could take a week to reach everyone. Saved lookups are worth less than being able to change things quickly.
-</details>
+
+</Check>
+
+<Part title="Why changes take time, and nslookup" />
 
 ## Why DNS changes aren't instant
 
@@ -707,17 +743,21 @@ You can use the TTL to make a planned move almost instant. Say a client's A reco
 
 Raising a TTL is never urgent, and has no waiting period. It only means future copies are remembered for longer.
 
-<details>
-<summary>Quick check: a record has a TTL of 86400. You lower it to 300, and five minutes later you change the address. Why do some customers still see the old site the next day?</summary>
+<Check question="A record has a TTL of 86400. You lower it to 300, and five minutes later you change the address. Why do some customers still see the old site the next day? Answer in a sentence or two.">
 
 Their resolvers fetched the record before you lowered the TTL, so their copies came with the old TTL of a day, and they keep them that long. Lowering the TTL only helps once all the old copies have run out, which is why you lower it a day (the old TTL) before the move.
-</details>
 
-<details>
-<summary>Quick check: a record has a TTL of 3600. You change it. What's the longest someone might keep seeing the old answer?</summary>
+</Check>
+
+<Check
+  question="A record has a TTL of 3600. You change it. What's the longest someone might keep seeing the old answer?"
+  options={["About an hour", "About a minute", "Up to 48 hours, whatever the TTL"]}
+  answer={0}
+>
 
 About an hour. 3600 seconds is 60 minutes, and a resolver that fetched the old answer just before your change may keep using it for that long.
-</details>
+
+</Check>
 
 ## Looking things up yourself: nslookup
 
@@ -789,11 +829,15 @@ Either command is fine. nslookup is the one you'll find in guides and on every c
 
 The first task runs Groundwork's practice DNS server, a real DNS server that speaks the real protocol over UDP, on port 53 of your computer. Windows' own nslookup can talk to it with no internet. The lab shows its **zone** (its list of records), lets you change where `shop.groundwork.test` points, and watches the questions arrive. Changing the record and looking it up again is exactly what "updating DNS" means. The only difference from the real world is that nobody has cached the old answer.
 
-<details>
-<summary>Quick check: nslookup says `Non-existent domain`. Is the DNS server down?</summary>
+<Check
+  question="Nslookup says `Non-existent domain`. Is the DNS server down?"
+  options={["Yes: it means the server couldn't be reached", "Maybe: nslookup says that for any problem", "No: the server answered that the name doesn't exist"]}
+  answer={2}
+>
 
 No. The server answered: it said there's no such name. If the server were down or unreachable, you'd see `No response from server` or a time-out instead.
-</details>
+
+</Check>
 
 <ConsultantNote>
 "It's always DNS" is a running joke in IT because so many outages trace back to it. A site suddenly unreachable, email going missing after a host change, a domain that expired because nobody renewed it: all DNS. Asking "who controls your DNS, and when does the domain renew?" is a great early question with a new client.

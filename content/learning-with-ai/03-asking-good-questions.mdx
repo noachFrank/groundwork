@@ -31,6 +31,7 @@ tasks:
   - id: rewrite-question
     type: explain
     title: Rewrite a bad question
+    afterPart: 2
     instructions: Turn this into a question that an AI, or a person, could actually help with. You can make up reasonable details where needed.
     prompt: |
       A learner sends this: "my python thing doesnt work pls fix"
@@ -228,6 +229,8 @@ docs:
 videos: []
 ---
 
+<Part title="Reading error messages" />
+
 ## In this lesson
 
 - Why the quality of an answer depends on the question.
@@ -311,11 +314,27 @@ Same cause, different words. If you summarize either one as "it says python isn'
 Select the text with your mouse, then press **Ctrl+C** to copy and **Ctrl+V** to paste. In some black terminal windows, selecting text and pressing **Enter**, or right-clicking, copies it. If you truly can't copy it, a clear photo or screenshot is the next best thing.
 </Callout>
 
-<details>
-<summary>Quick check: a Python error is twenty lines long. Which line do you read first?</summary>
+<Check
+  question="A Python error is twenty lines long. Which line do you read first?"
+  options={["The first one, because that's where the error started", "The last one, which says what went wrong", "The longest one, because it has the most detail"]}
+  answer={1}
+>
 
 The last one. In Python it says what went wrong. Then look just above it for the file name and line number, to find where. (When asking for help, you still paste all twenty lines.)
-</details>
+
+</Check>
+
+<Check
+  question="You ask for help and write: it said something about python not being recognized. What's the problem with that?"
+  options={["Retyping or summarizing loses clues, so paste the whole message exactly", "Nothing, because the helper only needs the general idea of the error", "It's too long: you should only send the error's very last line"]}
+  answer={0}
+>
+
+Every word in an error is a clue. A summary loses most of them: your helper can't tell, for example, whether you were in PowerShell or Command Prompt, which give different messages for the same problem, and can't search for the exact words. Copy and paste the whole message, exactly.
+
+</Check>
+
+<Part title="What to include, and making it small" />
 
 ## The four things to include
 
@@ -335,11 +354,15 @@ What each one does:
 3. **What you've already tried.** This saves time and rules out the obvious. Without it, the first answer is often the thing you did an hour ago.
 4. **Your setup.** Which computer and system (for example, Windows 11), which program or course, which version, how things were installed. Leave this out and you may get perfectly good instructions for a Mac. Many problems that only happen "on my machine" hide here.
 
-<details>
-<summary>Quick check: which of the four is missing from "I installed Python and it doesn't work"?</summary>
+<Check
+  question="Which of the four is missing from 'I installed Python and it doesn't work'?"
+  options={["Only the exact error message", "Only what was already tried", "Almost all of them: goal, error, what was tried, and setup", "None: it says what was installed"]}
+  answer={2}
+>
 
 Almost all of them. There's no goal, no exact error, nothing about what was tried, and no setup details beyond "Python".
-</details>
+
+</Check>
 
 ## Minimal examples
 
@@ -370,11 +393,15 @@ It still gives exactly the same `TypeError` as the full script, shown above. Now
 
 That happens a lot. **Cutting a problem down to its smallest form often reveals the answer before you even ask.** And if it doesn't, you now have a question anyone can answer in a minute, with nothing private in it.
 
-<details>
-<summary>Quick check: you remove ten lines from your copy and the error disappears. What does that tell you?</summary>
+<Check
+  question="You remove ten lines from your copy and the error disappears. What does that tell you?"
+  options={["Something in those ten lines is part of the problem", "Those lines are fine, so the problem must be somewhere else", "The problem is solved, so delete those lines in the real script too"]}
+  answer={0}
+>
 
 That something in those ten lines is part of the problem. Put them back, then try removing fewer lines at a time to narrow it down.
-</details>
+
+</Check>
 
 ## Rubber duck debugging
 
@@ -390,11 +417,17 @@ It sounds like this:
 
 The duck can be anything: a pet, a mug, a patient friend. Writing a careful question for an AI often works the same way: by the time you've written down your goal, what happens and what you've tried, you've explained it to yourself. Many people find the answer halfway through writing, and never send the question.
 
-<details>
-<summary>Quick check: does rubber duck debugging work if you just think the explanation, quickly, in your head?</summary>
+<Check
+  question="Does rubber duck debugging work if you just think the explanation, quickly, in your head?"
+  options={["Yes: it works just as well, and it's quicker", "No: it only works if a real person is listening", "Much less well: saying or writing every step in full is the point"]}
+  answer={2}
+>
 
 Much less well. The point is to slow down and say, or write, every step in full, so you can't skip the ones you think you know. That's where the mistake usually hides.
-</details>
+
+</Check>
+
+<Part title="What never goes in" />
 
 ## What never goes in
 
@@ -433,11 +466,15 @@ Why not just delete the line? Because the helper may need it. If the problem is 
 
 Why **obviously** fake? A realistic-looking fake, like a different random string, can confuse your helper ("is this the real key?"), and can confuse you later. `YOUR_API_KEY_HERE` can't be mistaken for anything else.
 
-<details>
-<summary>Quick check: you want help with a script that contains a database password. What do you do with the password?</summary>
+<Check
+  question="You want help with a script that contains a database password. What do you do with the password?"
+  options={["Leave it in: the AI won't keep or share it", "Replace it with a placeholder like `YOUR_PASSWORD_HERE`", "Delete the whole line that uses it"]}
+  answer={1}
+>
 
 In the copy you're going to paste, replace it with a placeholder like `YOUR_PASSWORD_HERE`. Leave the rest of the line as it is, so the helper can see how it's used.
-</details>
+
+</Check>
 
 ### Private data
 
@@ -462,11 +499,15 @@ Keep the same columns, the same style of date, the same spaces in phone numbers,
 
 Many organizations have rules about which AI tools may see their information, especially in healthcare, law and finance. When the work belongs to someone else, **ask what's allowed** before you paste anything.
 
-<details>
-<summary>Quick check: a customer spreadsheet crashes the script only on rows where the date is written like 3/12/26. What must your made-up rows include?</summary>
+<Check
+  question="A customer spreadsheet crashes the script only on rows where the date is written like 3/12/26. What must your made-up rows include?"
+  options={["At least one date written the same way, like 3/12/26", "Neatly written dates like 12 March 2026, so the data is clean", "No dates at all, since dates might count as private data"]}
+  answer={0}
+>
 
 At least one date written the same way, like 3/12/26. If your made-up data only has neatly written dates, it won't show the problem.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Clients trust you with access to their systems and their customers' information. Leaking it, even by accident, even "just to an AI", can break privacy laws like GDPR (in Europe) or HIPAA (for US health data), and end the relationship. Handling data carefully is a skill clients notice.

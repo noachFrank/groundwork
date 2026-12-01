@@ -63,6 +63,7 @@ tasks:
   - id: which-prompt
     type: case
     title: "Which prompt, and can you trust it?"
+    afterPart: 1
     instructions: Each question is a moment where you're about to type something to an AI assistant, or decide what to do with its answer. Pick the best choice.
     scenario: |
       You've just started this course. You have an AI assistant open in another window, and you want to use it well from day one.
@@ -232,6 +233,8 @@ docs:
 videos: []
 ---
 
+<Part title="What AI is, prompts, and code" />
+
 ## Before you start
 
 This is the very first lesson, so it assumes nothing. You don't need to know anything about computers or programming yet. If a word is new, it gets explained the first time it appears, and there's a list of every new word at the bottom.
@@ -275,11 +278,15 @@ That picture explains both its strengths and its weak spots:
 
 The first item in the right-hand column is so important that the whole next lesson is about it.
 
-<details>
-<summary>Quick check: you've been chatting with an AI about your homework. You open a new chat and ask "so was my answer right?". What will it know?</summary>
+<Check
+  question="You've been chatting with an AI about your homework. You open a new chat and ask 'so was my answer right?'. What will it know?"
+  options={["Everything, because it remembers all your earlier chats", "Whatever is on your screen, since it can see your homework", "Usually nothing: you'd need to paste them in again"]}
+  answer={2}
+>
 
 Usually nothing. It can't see your screen, and a new chat usually starts fresh, so it has no idea which homework or which answer you mean. You'd need to paste the question and your answer in again.
-</details>
+
+</Check>
 
 ## Prompts
 
@@ -314,11 +321,15 @@ The second one gives it three things:
 
 Those three, who you are, what you want, and what shape, turn most vague prompts into good ones. There's a whole lesson on asking good questions later in this module, including what to do when you're stuck on an error.
 
-<details>
-<summary>Quick check: is a longer prompt always a better prompt?</summary>
+<Check
+  question="Is a longer prompt always a better prompt?"
+  options={["No: what matters is saying who you are, what you want and what shape", "Yes: more words always give the AI more to work with", "No: short prompts always get better answers than long ones"]}
+  answer={0}
+>
 
 No. Length isn't what matters. What matters is whether it contains what the AI needs: who you are, what you want, and what shape the answer should take. A short prompt with those three beats a long ramble without them.
-</details>
+
+</Check>
 
 ## Code
 
@@ -373,11 +384,13 @@ That's an **error message**: the computer telling you it couldn't do what you as
 
 This is why AI writing code for you is a mixed blessing. It can produce code in seconds, but code is only useful if it's exactly right, and someone has to be able to read it and know whether it is. That's what this course trains you to do.
 
-<details>
-<summary>Quick check: why can't you just type "show the word Hello please" and have the computer do it?</summary>
+<Check question="Why can't you just type 'show the word Hello please' and have the computer do it? Answer in a sentence or two.">
 
 Because a computer can't guess what you mean. It only understands instructions written exactly to a programming language's rules, where every word and symbol has one meaning. That's what code is.
-</details>
+
+</Check>
+
+<Part title="Tutor or ghostwriter, and the learning loop" />
 
 ## AI is the best tutor you've ever had, if you use it right
 
@@ -418,11 +431,15 @@ AI:  Yes, that works! Try it. Later you'll learn a shorter way.
 
 It took two minutes. You worked it out, so it's yours, and you'll remember it.
 
-<details>
-<summary>Quick check: is using AI to explain a word you don't know "ghostwriting"?</summary>
+<Check
+  question="Is using AI to explain a word you don't know 'ghostwriting'?"
+  options={["Yes: any time AI does something for you, it's ghostwriting", "Only if you ask it to explain the same word more than once", "No: it's using AI as a tutor, if you then check you can explain it"]}
+  answer={2}
+>
 
 No. Ghostwriting is when AI does the thinking you're supposed to be learning to do. Asking it to explain a word is using it as a tutor, as long as you then check you could explain the word yourself.
-</details>
+
+</Check>
 
 ## The trap
 
@@ -436,11 +453,11 @@ The test is simple. Close the answer and try the problem again tomorrow, with no
 You're finishing exercises quickly, but you couldn't explain your own work to a friend.
 </Callout>
 
-<details>
-<summary>Quick check: why does reading an AI's answer feel like learning, even when it isn't?</summary>
+<Check question="Why does reading an AI's answer feel like learning, even when it isn't? Answer in a sentence or two.">
 
 Because following someone else's reasoning is much easier than producing it yourself, so recognizing the answer feels like knowing it.
-</details>
+
+</Check>
 
 ## The routine
 
@@ -485,11 +502,17 @@ The loop is the routine, built into the course:
 
 The trap here is skipping Recall because the lesson "made sense". That's the illusion of fluency again. If a lesson really went in, Recall will be quick. If it didn't, you've found out now, not in three weeks.
 
-<details>
-<summary>Quick check: you got the Predict question wrong. Did you waste your time?</summary>
+<Check
+  question="You got the Predict question wrong. Did you waste your time?"
+  options={["Yes: a wrong guess puts the wrong idea in your head", "No: having guessed, you'll notice and remember the real answer better", "Yes: it's better to skip Predict when you don't know the answer"]}
+  answer={1}
+>
 
 No. That's the loop working. Having made a guess, you'll notice the real answer when the lesson reaches it, and remember it better than if you'd never guessed.
-</details>
+
+</Check>
+
+<Part title="When to let AI do it, and setting up your tutor" />
 
 ## When to let AI just do it
 
@@ -507,6 +530,16 @@ Some examples:
 | Fixing an error in an exercise | Hints only, then fix it yourself |
 
 What you're "trying to learn" changes over time. Today, writing a line of code is something to learn, so you do it yourself. In a few months, when you can write it in your sleep, letting AI type it out is fine.
+
+<Check
+  question="Today you're learning to write code that repeats something. Which of these is fine to let AI just do?"
+  options={["Write the code that repeats something, so you can study it", "Type out 50 rows of made-up names for your practice file", "Fix the error in your exercise for you, start to finish"]}
+  answer={1}
+>
+
+Typing made-up names isn't what you're learning, so AI can do it. Writing code that repeats something is exactly what you're learning, so you do it yourself. And for an error in an exercise, ask for hints only, then fix it yourself.
+
+</Check>
 
 ## Setting up your tutor
 
@@ -532,6 +565,16 @@ Each line has a job:
 - "If you're unsure, say so" matters because AI can be wrong without sounding unsure. That's the next lesson.
 
 You'll write your own version in the task below. Use your own words, because instructions you understand are instructions you'll actually use.
+
+<Check
+  question="Yesterday you told an AI to act as your tutor. Today you open a new chat, with no standing instructions set up. What does it know about wanting a tutor?"
+  options={["It remembers, because it learned from your earlier chats", "It knows, as long as you're on the same computer", "Usually nothing, because a new chat usually starts fresh"]}
+  answer={2}
+>
+
+Usually nothing. A new chat usually starts fresh, so it won't know you want a tutor. That's what standing instructions are for: the tool reads them before every conversation. If your tool doesn't have them, paste your instructions at the start of each chat.
+
+</Check>
 
 <ConsultantNote>
 This course is training you toward working as a software consultant: someone businesses pay for advice and help with their technology. Clients pay consultants for judgment: knowing what to build, what to avoid, and whether something is right. AI can produce code, but someone has to know whether that code is any good. That someone is you, and this course is how you get there.

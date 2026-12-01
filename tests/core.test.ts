@@ -335,6 +335,12 @@ describe('API and labs', () => {
     expect(res.status).toBe(403);
     expect(store.getNote('the-trip')).toBe('');
   });
+  it('saves the part of the reading, and refuses a nonsense part', async () => {
+    const res = await call('/lessons/the-trip/part', { method: 'POST', body: JSON.stringify({ part: 1 }) });
+    expect(res.status).toBe(200);
+    expect((await res.json()).learnPart).toBe(1);
+    expect((await call('/lessons/the-trip/part', { method: 'POST', body: JSON.stringify({ part: -1 }) })).status).toBe(400);
+  });
   it('allows the app itself', async () => {
     const res = await call('/lessons/the-trip/note', { method: 'PUT', headers: { origin: 'http://localhost:14310' }, body: JSON.stringify({ body: 'mine' }) });
     expect(res.status).toBe(200);
@@ -700,6 +706,29 @@ describe('rewritten lessons', () => {
     expect(store.progress(id).status).toBe('completed');
     expect(store.progress(id).rewritten).toBe(content.lessons[0].revision > 1);
     expect(store.listFeedback()).toMatchObject([{ kind: 'problem', message: 'What is npm?', sentAt: null }]);
+    expect(store.progress(id).learnPart).toBe(0);
+  });
+});
+
+describe('lessons in parts', () => {
+  it('splits every lesson into 2 to 4 parts, each with a check', () => {
+    for (const l of content.lessons) {
+      expect(l.parts.length, l.id).toBeGreaterThanOrEqual(2);
+      expect(l.parts.length, l.id).toBeLessThanOrEqual(4);
+      for (const p of l.partStats!.parts) expect(p.checks, `${l.id}: ${p.title}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('remembers which part the learner is on, and never points past the last part', () => {
+    const { store } = makeStore();
+    const lesson = content.lessons[0];
+    expect(store.progress(lesson.id).learnPart).toBe(0);
+    store.setLearnPart(lesson.id, 1);
+    expect(store.progress(lesson.id).learnPart).toBe(1);
+    expect(store.progress(lesson.id).status).toBe('in_progress');
+    expect(store.summaries().find((s) => s.id === lesson.id)!.learnPart).toBe(1);
+    store.setLearnPart(lesson.id, 99);
+    expect(store.progress(lesson.id).learnPart).toBe(lesson.parts.length - 1);
   });
 });
 

@@ -19,6 +19,7 @@ import { validateContent } from '../shared/validate.ts';
 import { compile as compileMdx } from '@mdx-js/mdx';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
+import { remarkParts } from '../shared/remark-parts.ts';
 
 const checkLinks = process.argv.includes('--links');
 // --alt-ports runs a private copy of the lab 20000 ports up, and sends the exercises' requests
@@ -175,7 +176,7 @@ labProcess.kill();
 // The same MDX settings as vite.config.ts.
 for (const lesson of content.lessons) {
   try {
-    await compileMdx(readFileSync(join(CONTENT_DIR, lesson.file), 'utf8'), { remarkPlugins: [remarkFrontmatter, remarkGfm] });
+    await compileMdx(readFileSync(join(CONTENT_DIR, lesson.file), 'utf8'), { remarkPlugins: [remarkFrontmatter, remarkGfm, remarkParts] });
     pass(`${lesson.id}: the lesson text compiles`);
   } catch (e: any) {
     problems.push(`${lesson.file}:${e.line ?? '?'}:${e.column ?? '?'} ${e.reason ?? e.message} (a { or < in plain text? Put it in backticks)`);

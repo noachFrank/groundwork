@@ -78,6 +78,7 @@ tasks:
   - id: suspicious-attachment
     type: case
     title: The invoice attachment
+    afterPart: 1
     instructions: A client calls you about an email.
     scenario: |
       A client's office manager got an email from a supplier they don't recognize, with an attachment called `Invoice_March.pdf`. When they double-clicked it, nothing seemed to happen. They forwarded it to you. With file extensions turned on, you see its real name is `Invoice_March.pdf.exe`.
@@ -262,6 +263,8 @@ docs:
 videos: []
 ---
 
+<Part title="How code becomes something a computer runs" />
+
 ## In this lesson
 
 - What a **programming language** is, and why there are so many.
@@ -320,11 +323,15 @@ You can open source code in Notepad and read it. When people say "the code" of a
 
 Then some program has to turn that source code into machine code. There are two main ways it happens.
 
-<details>
-<summary>Quick check: you open a file in Notepad and see readable words like `print` and `if`. Is it source code or machine code?</summary>
+<Check
+  question="You open a file in Notepad and see readable words like `print` and `if`. Is it source code or machine code?"
+  options={["Machine code, because the computer runs it", "Source code, because people can read it", "Both: they're the same thing"]}
+  answer={1}
+>
 
 Source code. Machine code is numbers, and looks like gibberish if you open it in Notepad.
-</details>
+
+</Check>
 
 ## Two ways to run code
 
@@ -367,11 +374,27 @@ Two failures you'll meet, and the task shows the second:
 
 Real life is blurrier than this. Some interpreters secretly compile parts of the code while it runs, to make it faster. But the practical question is always the same: **can this file run by itself, or does it need another program, and which one?**
 
-<details>
-<summary>Quick check: a friend sends you `tool.exe` and `tool.py`. Which one needs extra software to run?</summary>
+<Check
+  question="A friend sends you `tool.exe` and `tool.py`. Which one needs extra software to run?"
+  options={["`tool.exe`, because programs need installing first", "Both need the same extra software", "`tool.py`, because it needs the Python interpreter"]}
+  answer={2}
+>
 
 `tool.py`. It's a Python script, so it needs the Python interpreter installed. `tool.exe` is already compiled, so Windows can run it directly.
-</details>
+
+</Check>
+
+<Check
+  question="You double-click `hello.js` and get an error box saying `'console' is undefined`. What's wrong?"
+  options={["The wrong program tried to run it", "The code inside hello.js is broken", "JavaScript can't run on Windows"]}
+  answer={0}
+>
+
+The wrong program. Windows handed the file to Windows Script Host, an old tool that doesn't understand `console`. The file is fine: it needs the right interpreter, Node, to run it.
+
+</Check>
+
+<Part title="Python, JavaScript and Node" />
 
 ## The languages you'll meet in this course
 
@@ -399,11 +422,15 @@ That does the same job as the Python line: it prints `Hello`. Same idea, differe
 
 You'll learn to read and write both properly in the *Reading code* module. For now, recognize their names and their file extensions.
 
-<details>
-<summary>Quick check: you see a file called `report.py`. Which language is it in, and what runs it?</summary>
+<Check
+  question="You see a file called `report.py`. Which language is it in, and what runs it?"
+  options={["JavaScript, run by Node", "Python, run by the Python interpreter", "It's a compiled program, run by Windows"]}
+  answer={1}
+>
 
 Python. It needs the Python interpreter to run.
-</details>
+
+</Check>
 
 ## JavaScript in the browser
 
@@ -427,11 +454,15 @@ You can talk to that interpreter directly. In any browser, press **F12** to open
 
 Your message appears. The `undefined` underneath is the console adding "and that line didn't produce a value", which you can ignore. That's the last, optional step of the task.
 
-<details>
-<summary>Quick check: a friend's laptop has never had Node installed. Can it run JavaScript at all?</summary>
+<Check
+  question="A friend's laptop has never had Node installed. Can it run JavaScript at all?"
+  options={["Yes, in its web browser", "No, JavaScript always needs Node", "Only after installing Python"]}
+  answer={0}
+>
 
 Yes, in its web browser. Every browser has a JavaScript interpreter built in. It just can't run `.js` files from the terminal without Node.
-</details>
+
+</Check>
 
 ## Node.js: JavaScript outside the browser
 
@@ -445,11 +476,15 @@ That made JavaScript useful for things that have nothing to do with web pages, l
 
 **Groundwork itself is written in JavaScript and run by Node.** The black window you keep open while you study is Node, running Groundwork's code. Groundwork brought its own copy of Node with it, in a folder inside the app (`.runtime\node`), which is what you'll use in the task.
 
-<details>
-<summary>Quick check: what's the difference between JavaScript and Node.js?</summary>
+<Check
+  question="What's the difference between JavaScript and Node.js?"
+  options={["Node.js is a newer version of JavaScript", "JavaScript runs on servers, Node.js in browsers", "JavaScript is a language; Node.js is a program that runs it"]}
+  answer={2}
+>
 
 JavaScript is a programming language. Node.js is a program, an interpreter, that runs JavaScript outside a web browser.
-</details>
+
+</Check>
 
 ## Printing with `console.log`
 
@@ -474,11 +509,15 @@ Where the text appears depends on what's running the JavaScript:
 
 This is how most programmers first check what their code is doing: print it and look.
 
-<details>
-<summary>Quick check: you run `node hello.js > out.txt` and nothing appears on screen. Did console.log fail?</summary>
+<Check
+  question="You run `node hello.js > out.txt` and nothing appears on screen. Did console.log fail?"
+  options={["Yes, console.log only works in a browser", "No, `>` sent the output into out.txt instead", "Yes, Node can't print and save at once"]}
+  answer={1}
+>
 
 No. `>` sent Node's output into out.txt instead of the screen. `Get-Content out.txt` shows the message.
-</details>
+
+</Check>
 
 ## Running a program by its path
 
@@ -513,11 +552,17 @@ This error is laid out a little differently from the ones in the terminal lesson
 
 In the task, the Copy button fills in the real path to Groundwork's Node for you. You'll make this error on purpose first.
 
-<details>
-<summary>Quick check: the path to a program has no spaces in it. Do you still need `&`?</summary>
+<Check
+  question="The path to a program has no spaces in it. Do you still need `&`?"
+  options={["No, `&` is only for paths with spaces", "Yes, if the path is in quotes: `&` with quotes always works", "No, PowerShell never needs `&` for a full path"]}
+  answer={1}
+>
 
 If you put it in quotes, yes. Without quotes and with no spaces, PowerShell will often run it anyway, but `&` with quotes always works, so it's the safe habit.
-</details>
+
+</Check>
+
+<Part title="Batch files, blocked scripts and download warnings" />
 
 ## The file types you'll meet
 
@@ -561,11 +606,11 @@ C:\Users\sam\Groundwork-Practice\programs-lesson>"C:\Groundwork\.runtime\node\no
 
 That's not an error. It's cmd showing its working. (The `1>` is cmd's way of writing `>`.) Real batch files usually start with `@echo off` to hide this.
 
-<details>
-<summary>Quick check: why can a `.bat` file run Node when you double-click it, but a `.js` file can't?</summary>
+<Check question="Why can a `.bat` file run Node when you double-click it, but a `.js` file can't? Answer in a sentence or two.">
 
 Windows knows to run `.bat` files with cmd, and the batch file itself says to use Node. A `.js` file, double-clicked, goes to whatever program Windows links to `.js`, which usually isn't Node.
-</details>
+
+</Check>
 
 ## Why .ps1 files are blocked
 
@@ -608,11 +653,15 @@ Mode                 LastWriteTime         Length Name
 
 When you type plain `npm` in PowerShell, PowerShell prefers the `.ps1` version, and the execution policy blocks it, with the error above. Typing **`npm.cmd`** asks for the batch version by name, which isn't blocked. All three do exactly the same job. That's why later lessons say `npm.cmd`.
 
-<details>
-<summary>Quick check: a guide says to run `npm install`, and PowerShell says "running scripts is disabled". What do you type instead?</summary>
+<Check
+  question="A guide says to run `npm install`, and PowerShell says 'running scripts is disabled'. What do you type instead?"
+  options={["`npm.ps1 install`", "`& npm install`", "`npm.cmd install`"]}
+  answer={2}
+>
 
 `npm.cmd install`. It's the same command, using the batch file version of npm, which the execution policy doesn't block.
-</details>
+
+</Check>
 
 ## "Windows protected your PC"
 
@@ -636,11 +685,11 @@ That's Windows **SmartScreen**. It doesn't mean the program is harmful. It means
 Ask: where exactly did this file come from? An official website you typed yourself, or a link in an email? Does the publisher shown under More info match who you expected? If you can't answer both, don't run it.
 </Callout>
 
-<details>
-<summary>Quick check: a client says "it showed a blue warning, so I clicked Run anyway, like always". What's the risk?</summary>
+<Check question="A client says 'it showed a blue warning, so I clicked Run anyway, like always'. What's the risk? Answer in a sentence or two.">
 
 That habit lets harmful programs through. SmartScreen only warns. Clicking past it every time removes the one moment to check where the file came from.
-</details>
+
+</Check>
 
 <ConsultantNote>
 "What language is it written in, and what does it need to run?" is one of the first questions to ask about any client system. A Python app needs Python on the server, in the right version. A compiled app might need a particular version of Windows. Missing pieces like these cause many failed launches.

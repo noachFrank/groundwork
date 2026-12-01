@@ -267,6 +267,8 @@ docs:
 videos: []
 ---
 
+<Part title="Modem, router, Wi-Fi and Ethernet" />
+
 ## In this lesson
 
 Consultants get pulled into "the internet is down" more often than you'd think, even when it's not their job. This lesson is the **just enough IT** you need to handle it calmly:
@@ -307,11 +309,15 @@ In many homes the modem and router are **one box** from the provider, often just
 
 Everyone in the building loses the internet at the same moment. Devices still connect to the Wi-Fi, and the router still answers when you ping it (you'll learn ping below), but nothing beyond it answers. The fix is usually: turn the modem off, wait 30 seconds, turn it on, and give it a few minutes. If that doesn't work, call the provider.
 
-<details>
-<summary>Quick check: the Wi-Fi is working and the laptop is connected to it, but no website loads anywhere in the house. Can the modem still be the problem?</summary>
+<Check
+  question="The Wi-Fi is working and the laptop is connected to it, but no website loads anywhere in the house. Can the modem still be the problem?"
+  options={["Yes, Wi-Fi only proves the laptop can reach the router", "No, a working Wi-Fi means the internet connection is fine", "No, the modem only matters for devices on a cable"]}
+  answer={0}
+>
 
 Yes. Being connected to the Wi-Fi only proves the laptop can reach the router. The modem's job is the next step, the line to the provider. A working Wi-Fi with no internet is exactly what a modem or provider fault looks like.
-</details>
+
+</Check>
 
 ## The router: running the local network
 
@@ -350,11 +356,17 @@ Reply from 192.168.1.1: bytes=32 time=1ms TTL=64
 
 When a video call keeps freezing, "can you plug in a cable?" is a classic first step. If the problem goes away, it was the Wi-Fi.
 
-<details>
-<summary>Quick check: the internet provider says you have 500 Mbps, but calls freeze on Wi-Fi. Will a more expensive plan help?</summary>
+<Check
+  question="The internet provider says you have 500 Mbps, but calls freeze on Wi-Fi. Will a more expensive plan help?"
+  options={["Yes, a bigger plan means smoother calls", "Yes, 500 Mbps is too little for video calls", "Probably not, the trouble is the Wi-Fi inside the home"]}
+  answer={2}
+>
 
 Probably not. The freezes come from delays and lost packets on the radio between the laptop and the router, inside your home. A bigger plan only changes the provider's side. Try a cable, or move closer to the router, first.
-</details>
+
+</Check>
+
+<Part title="DHCP, the default gateway and the DNS setting" />
 
 ## DHCP: how your laptop gets its settings
 
@@ -406,11 +418,15 @@ If no DHCP server answers (the Wi-Fi didn't really connect, the cable is loose, 
 If a Windows computer shows an address starting `169.254`, no DHCP server answered, so Windows made up a placeholder address. It also has no default gateway, so it can't reach anything beyond the room. Check the Wi-Fi connection or the cable, or restart the router.
 </Callout>
 
-<details>
-<summary>Quick check: two laptops on the same Wi-Fi both show 192.168.1.23. What would you suspect?</summary>
+<Check
+  question="Two laptops on the same Wi-Fi both show 192.168.1.23. What would you suspect?"
+  options={["The router has run out of addresses to hand out", "Someone typed the address into one of them by hand", "That's normal, DHCP gives everyone the same address"]}
+  answer={1}
+>
 
 Two devices with one address will fight over it, and both will misbehave. With DHCP that shouldn't happen, so someone probably typed that address into one of them by hand. Set it back to "obtain an address automatically".
-</details>
+
+</Check>
 
 ## The default gateway: the way out
 
@@ -442,11 +458,15 @@ That's why the router is the first thing to test when nothing outside works: eve
 
 A computer with **no default gateway**, or a wrong one, can still reach local devices like a printer, but nothing on the internet. Every packet for the outside has nowhere to go. The real `ipconfig` output below shows an example of a blank gateway: a virtual adapter that was never meant to reach the internet.
 
-<details>
-<summary>Quick check: a laptop can print to the office printer at 192.168.1.40, but no website works. Which setting might be missing?</summary>
+<Check
+  question="A laptop can print to the office printer at 192.168.1.40, but no website works. Which setting might be missing?"
+  options={["The DNS server setting", "The IP address", "The default gateway", "The Wi-Fi password"]}
+  answer={2}
+>
 
 The default gateway. Printing only needs local delivery, which works without a gateway. Everything outside the network needs one.
-</details>
+
+</Check>
 
 ## The DNS server setting: who you ask about names
 
@@ -488,11 +508,17 @@ Ping request could not find host google.com. Please check the name and try again
 
 Your computer also keeps answers it already got, for their TTL (from *DNS*). `ipconfig /flushdns` throws those saved answers away, which helps after a website has moved. On recent versions of Windows it says `The requested operation requires elevation`, meaning it has to be run from a PowerShell window opened with **Run as administrator**.
 
-<details>
-<summary>Quick check: `ping 1.1.1.1` works, but no website opens by name. Is the internet down?</summary>
+<Check
+  question="`ping 1.1.1.1` works, but no website opens by name. Is the internet down?"
+  options={["No, only names fail, so the DNS setting is the suspect", "Yes, the connection to the provider is down", "Yes, the router must have stopped working"]}
+  answer={0}
+>
 
 No. Packets get out and back, so the connection works. Only names fail, so the DNS server setting (or the DNS server it points at) is the suspect. Check `ipconfig /all` and try `nslookup`.
-</details>
+
+</Check>
+
+<Part title="ipconfig, ping and tracert" />
 
 ## ipconfig: what does my computer think?
 
@@ -544,11 +570,15 @@ The most useful variations:
 | `ipconfig /all` | Everything: DHCP details, lease times, DNS servers, and each adapter's hardware description |
 | `ipconfig /flushdns` | Throws away saved DNS answers. Needs an administrator window |
 
-<details>
-<summary>Quick check: ipconfig shows three adapters. One says "Media disconnected", one has an address but no gateway, and one has an address and a gateway. Which one is your connection to the internet?</summary>
+<Check
+  question="Ipconfig shows three adapters. One says 'Media disconnected', one has an address but no gateway, and one has an address and a gateway. Which one is your connection to the internet?"
+  options={["The one that says 'Media disconnected'", "The one with an address but no gateway", "The one with an address and a gateway"]}
+  answer={2}
+>
 
 The one with a gateway. "Media disconnected" isn't in use, and an adapter with no gateway can't send anything beyond its own little network.
-</details>
+
+</Check>
 
 ## ping: are you there?
 
@@ -615,11 +645,15 @@ The name lookup failed, so **no message was sent at all**. This is a DNS problem
 Many servers and firewalls ignore ping on purpose. If a website doesn't answer ping, test the service itself before you conclude anything, as you'll see in a moment.
 </Callout>
 
-<details>
-<summary>Quick check: you ping 192.168.1.77 and the reply comes from your own address, 192.168.1.23, saying "Destination host unreachable". Is 192.168.1.77 ignoring you?</summary>
+<Check
+  question="You ping 192.168.1.77 and the reply comes from your own address, 192.168.1.23, saying 'Destination host unreachable'. Is 192.168.1.77 ignoring you?"
+  options={["Yes, it's set up to ignore ping", "No, it isn't on the local network at all", "Yes, your router is blocking the ping"]}
+  answer={1}
+>
 
 No. It's not there at all. Your own computer looked for it on the local network and found nothing. A machine that ignores ping gives "Request timed out" instead.
-</details>
+
+</Check>
 
 ## tracert: which way did it go?
 
@@ -668,11 +702,17 @@ And each line:
 
 If the list **stops** answering for good, with only `*` lines after a certain hop until it gives up at hop 30, that's roughly where things break. If it stops right after hop 1, the problem is your router's connection to the provider. If it gets deep into the provider's network and then stops, it's the provider's problem, or the destination's.
 
-<details>
-<summary>Quick check: a trace shows stars on hop 6, then answers on hops 7, 8 and 9, and hop 9 is the destination. Is something broken at hop 6?</summary>
+<Check
+  question="A trace shows stars on hop 6, then answers on hops 7, 8 and 9, and hop 9 is the destination. Is something broken at hop 6?"
+  options={["Yes, hop 6 is losing your packets", "No, that router just doesn't answer the probes", "Yes, the connection breaks at hop 6"]}
+  answer={1}
+>
 
 No. Hop 6's router just doesn't answer probes. The later hops answered, so packets passed through it fine.
-</details>
+
+</Check>
+
+<Part title="Test-NetConnection and the troubleshooting ladder" />
 
 ## Test-NetConnection: is the service answering?
 
@@ -732,11 +772,15 @@ You saw these failures in *Addresses and ports*: the connection was either **ref
 
 In the task you'll write `(Test-NetConnection 127.0.0.1 -Port 4314).TcpTestSucceeded`. The round brackets run the command first, and `.TcpTestSucceeded` picks out just the True or False from its answer, the same dot you used to read values in *Settings files*. `-WarningAction SilentlyContinue` hides the yellow WARNING line, so the file holds only the answer.
 
-<details>
-<summary>Quick check: a server ignores ping, but Test-NetConnection to port 443 says True. Is the website up?</summary>
+<Check
+  question="A server ignores ping, but Test-NetConnection to port 443 says True. Is the website up?"
+  options={["Very probably: something is listening on port 443", "No: a server that ignores ping is down", "You can't tell until ping works too"]}
+  answer={0}
+>
 
 The web server is at least listening and accepting connections, so very probably yes. The ping result just means ping is blocked.
-</details>
+
+</Check>
 
 ## The troubleshooting ladder
 
@@ -779,11 +823,15 @@ The problem is between the router and the internet. Check the modem's lights, re
 
 Once you know which step fails, you know who to call: the office's IT person (steps 1 to 3), the internet provider (step 4), whoever runs the DNS (step 5), or whoever runs the website (step 6).
 
-<details>
-<summary>Quick check: `ping 1.1.1.1` works, `nslookup example.com` works, but Test-NetConnection to the client's booking site on port 443 says False. Who do you call?</summary>
+<Check
+  question="`ping 1.1.1.1` works, `nslookup example.com` works, but Test-NetConnection to the client's booking site on port 443 says False. Who do you call?"
+  options={["The internet provider", "Whoever looks after the office router", "The company that runs your DNS server", "Whoever runs the booking site"]}
+  answer={3}
+>
 
 Whoever runs the booking site. Steps 1 to 5 passed, so the office network, the internet connection and DNS are all fine. Only that one service isn't answering.
-</details>
+
+</Check>
 
 <ConsultantNote>
 You'll often be the most technical person a small client knows, so "is the internet down?" lands on you even when you were hired for something else. Answering with "let's find out which step fails" rather than guessing makes you look calm and competent. It also produces evidence, like "the router answers but nothing beyond it does", that makes a call to the internet provider short and productive.

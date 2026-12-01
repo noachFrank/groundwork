@@ -87,6 +87,7 @@ tasks:
   - id: cookie-flaw
     type: flaw
     title: Spot the cookie mistake
+    afterPart: 2
     language: javascript
     instructions: |
       An AI assistant wrote this login route for a client's Express app. It works: users log in and stay logged in. One line makes it possible for any user to make themselves an administrator. Which one?
@@ -231,6 +232,8 @@ docs:
 videos: []
 ---
 
+<Part title="Cookies and sessions: how a site remembers you" />
+
 ## In this lesson
 
 In the HTTP lesson you learned two things that seem to contradict each other: HTTP is **stateless** (every request stands alone), and yet websites keep you logged in. This lesson explains how, one piece at a time:
@@ -331,11 +334,15 @@ login response   server → browser   Set-Cookie: session=8e5a…; HttpOnly; …
 every request    browser → server   Cookie: session=8e5a…                    "here it is again"
 ```
 
-<details>
-<summary>Quick check: does the browser send `HttpOnly; SameSite=Lax; Max-Age=3600` back to the server?</summary>
+<Check
+  question="Does the browser send `HttpOnly; SameSite=Lax; Max-Age=3600` back to the server?"
+  options={["No, only the name and value, `session=8e5a…`, go back", "Yes, the whole line is sent back every time", "Yes, so the server can check the settings"]}
+  answer={0}
+>
 
 No. Those parts are instructions for the browser about how to store and send the cookie. Only `session=8e5a…` travels back, in the Cookie header.
-</details>
+
+</Check>
 
 ## Sessions: the server's memory
 
@@ -360,11 +367,15 @@ Steps 5 to 7 repeat for every click. The password only crossed the network once,
 
 The ID has to be **long and random**, so nobody can guess someone else's. Twenty-four random letters and digits, like the one above, has more possible values than there are grains of sand on Earth. And the real details stay **on the server**, where users can't change them. The flaw task shows what goes wrong when a developer puts the details in the cookie instead.
 
-<details>
-<summary>Quick check: where is the information that says "this is Ada" actually stored?</summary>
+<Check
+  question="Where is the information that says 'this is Ada' actually stored?"
+  options={["In the cookie, in Ada's browser", "In the address of every page she visits", "On the server, in the session"]}
+  answer={2}
+>
 
 On the server, in the session. The browser only holds the random session ID that points to it. If the server forgets the session (a restart, a logout, an expiry), the same cookie stops working.
-</details>
+
+</Check>
 
 ## The cookie jar
 
@@ -398,11 +409,17 @@ The first three lines are comments. The last line is the cookie, in seven column
 
 After you log out, the server sends `Set-Cookie: session=; ... Max-Age=0`, curl removes the line, and the file is just the three comments.
 
-<details>
-<summary>Quick check: you log in with `-c cookies.txt`, then ask for /me without `-b`. What happens?</summary>
+<Check
+  question="You log in with `-c cookies.txt`, then ask for /me without `-b`. What happens?"
+  options={["You're logged in, because the cookie is saved", "\"Not logged in\": `-c` only saves, `-b` sends", "curl stops with an error about cookies.txt"]}
+  answer={1}
+>
 
 "Not logged in". The cookie is safely in the file, but nothing sends it. `-c` only saves. `-b` is what sends, like a browser automatically attaching the cookie.
-</details>
+
+</Check>
+
+<Part title="Cookies with curl, and the settings that keep them safe" />
 
 ## Doing it with curl
 
@@ -447,11 +464,15 @@ Now suppose an attacker manages to get a few lines of their own JavaScript onto 
 
 A session cookie almost never needs to be read by JavaScript, so there's no downside. In curl's jar, you saw this as `#HttpOnly_` in front of the site name.
 
-<details>
-<summary>Quick check: a cookie is HttpOnly. Does the browser still send it to the server?</summary>
+<Check
+  question="A cookie is HttpOnly. Does the browser still send it to the server?"
+  options={["Yes, with every request, exactly as before", "No, HttpOnly means it never leaves the browser", "Only when JavaScript on the page asks for it"]}
+  answer={0}
+>
 
 Yes, with every request, exactly as before. HttpOnly only hides it from JavaScript running on the page.
-</details>
+
+</Check>
 
 ### Secure: only over HTTPS
 
@@ -461,11 +482,15 @@ Yes, with every request, exactly as before. HttpOnly only hides it from JavaScri
 
 The practice API doesn't set Secure, because it runs on plain HTTP on your own computer, where no one else can see the traffic. A real site should always set it.
 
-<details>
-<summary>Quick check: a site uses HTTPS but forgets Secure on its session cookie. What's the risk?</summary>
+<Check
+  question="A site uses HTTPS but forgets Secure on its session cookie. What's the risk?"
+  options={["None, HTTPS already protects every cookie", "The cookie could be sent unencrypted to an `http://` address", "JavaScript on the page could read the cookie"]}
+  answer={1}
+>
 
 If the browser is ever tricked into loading any `http://` address on that site, it sends the cookie unencrypted, where it can be copied. Secure guarantees that never happens.
-</details>
+
+</Check>
 
 ### SameSite: not when another site starts the request
 
@@ -488,11 +513,15 @@ You're on evil.example → its hidden form sends POST shop.example/account/delet
 
 With `Lax`, the hidden form on evil.example goes out **without** the cookie, so the shop treats it as a stranger and refuses. Modern browsers treat a cookie with no SameSite as Lax, but a careful site sets it explicitly. In the CORS lesson you saw that letting another origin send cookies is a big decision. SameSite is the browser's own protection on the same theme.
 
-<details>
-<summary>Quick check: the shop's cookie is SameSite=Lax. You click a link to the shop in an email. Are you logged in when the page opens?</summary>
+<Check
+  question="The shop's cookie is SameSite=Lax. You click a link to the shop in an email. Are you logged in when the page opens?"
+  options={["No, Lax cookies are never sent from another site", "No, a link in an email can't carry cookies", "Yes, clicking an ordinary link sends a Lax cookie"]}
+  answer={2}
+>
 
 Yes. Clicking an ordinary link is a normal visit, so Lax sends the cookie. It's only forms and background requests started by other sites that go without it. (With Strict, you'd arrive logged out.)
-</details>
+
+</Check>
 
 ### Max-Age and Expires: when it's deleted
 
@@ -514,11 +543,17 @@ An empty value, and "delete it now".
 Clearing the cookie in the browser isn't enough. If someone copied the session ID earlier, it still works until the **server** deletes the session. A proper logout deletes the session on the server. That's what the practice API's /logout does, and in the task you'll see the thief's copy stop working because of it.
 </Callout>
 
-<details>
-<summary>Quick check: a cookie has `Max-Age=86400`. How long does the browser keep it?</summary>
+<Check
+  question="A cookie has `Max-Age=86400`. How long does the browser keep it?"
+  options={["86,400 minutes, about two months", "24 hours", "Until the browser is closed", "Forever, until you delete it"]}
+  answer={1}
+>
 
 86,400 seconds, which is 24 hours. After that, the browser deletes it and stops sending it.
-</details>
+
+</Check>
+
+<Part title="Hijacking, tracking, and cookies or tokens" />
 
 ## Session hijacking
 
@@ -547,11 +582,15 @@ How cookies get stolen, and the defense against each:
 | Another site makes your browser send it for them | **SameSite** |
 | Copied from a shared, lost or stolen computer | **Expiry** on both sides, and a "log out everywhere" button that deletes all of a user's sessions on the server |
 
-<details>
-<summary>Quick check: the thief has your session ID. Do they know your password?</summary>
+<Check
+  question="The thief has your session ID. Do they know your password?"
+  options={["No, and they don't need it", "Yes, the session ID is made from it", "Only if the cookie isn't HttpOnly"]}
+  answer={0}
+>
 
 No, and they don't need it. That's why hijacking is dangerous, and also why ending the session on the server (logging out, expiry) stops them without changing your password.
-</details>
+
+</Check>
 
 ## Third-party cookies and tracking
 
@@ -572,11 +611,15 @@ None of those sites shared anything with each other, but `ads.example` now has a
 
 Browsers have been cutting this off: Safari and Firefox block or isolate third-party cookies by default, and Chrome lets people limit them. Privacy laws like the EU's GDPR require consent for tracking cookies, which is what those cookie banners are about. Cookies a site needs just to work, like the login session, are generally treated differently from tracking.
 
-<details>
-<summary>Quick check: you're on shoes.example. Which cookie is third-party: shoes.example's basket cookie, or ads.example's ID cookie?</summary>
+<Check
+  question="You're on shoes.example. Which cookie is third-party: shoes.example's basket cookie, or ads.example's ID cookie?"
+  options={["shoes.example's basket cookie", "ads.example's ID cookie", "Both of them", "Neither of them"]}
+  answer={1}
+>
 
 The ads.example one. It's set by a site other than the one in the address bar.
-</details>
+
+</Check>
 
 ## Cookies or tokens?
 

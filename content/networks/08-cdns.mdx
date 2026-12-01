@@ -303,6 +303,8 @@ docs:
 videos: []
 ---
 
+<Part title="What a CDN is, and cache hits and misses" />
+
 ## In this lesson
 
 In *TCP and UDP* you saw that distance costs time on every round trip. In *Faster HTTP* you saw how caching headers let a browser reuse a file. A **CDN** combines the two at a worldwide scale:
@@ -352,11 +354,15 @@ Putting a site behind a CDN is mostly a DNS change, using the records from *Doma
 
 The visitor never connects to the origin. Its address isn't in DNS any more.
 
-<details>
-<summary>Quick check: after a site moves behind a CDN, which machine does a visitor's browser actually connect to?</summary>
+<Check
+  question="After a site moves behind a CDN, which machine does a visitor's browser actually connect to?"
+  options={["The origin server, as before", "The nearest edge server", "Every edge server at once"]}
+  answer={1}
+>
 
 The nearest edge server. DNS now points at the CDN, which hands out the address of an edge close to the visitor. Only the edges talk to the origin.
-</details>
+
+</Check>
 
 ## Cache hits and misses
 
@@ -383,11 +389,17 @@ Notice that the **first** visitor in each city pays for the miss, and everyone a
 
 Many CDNs tell you which story happened in a response header. The names vary by company: Cloudflare sends `cf-cache-status` (with values like `HIT` or `MISS`), CloudFront sends `x-cache`, and many send `age`, the number of seconds the edge has held its copy. If you're online, the task has an optional step to look for them.
 
-<details>
-<summary>Quick check: Ada causes a miss for /logo.png at the Sydney edge. A minute later, Ben in Frankfurt asks for /logo.png. Hit or miss?</summary>
+<Check
+  question="Ada causes a miss for /logo.png at the Sydney edge. A minute later, Ben in Frankfurt asks for /logo.png. Hit or miss?"
+  options={["Miss: each edge keeps its own copies", "Hit: Ada's visit stored it for everyone"]}
+  answer={0}
+>
 
 A miss. Each edge keeps its own copies. The Frankfurt edge has never stored the logo, so it fetches it from the origin too. Ben's colleagues in Frankfurt then get hits.
-</details>
+
+</Check>
+
+<Part title="Hit ratio, headers and getting changes out" />
 
 ## The hit ratio
 
@@ -404,11 +416,15 @@ What drives it down:
 
 You'll measure hits and misses yourself in the Python task, and see how fast the hits add up once popular files are cached. That's why a busy site's hit ratio can be well over 90%.
 
-<details>
-<summary>Quick check: a CDN reports a 60% hit ratio. Out of 1,000 requests, how many reached the origin?</summary>
+<Check
+  question="A CDN reports a 60% hit ratio. Out of 1,000 requests, how many reached the origin?"
+  options={["600", "400", "60", "None of them"]}
+  answer={1}
+>
 
 400. The 600 hits were answered by edges, and the other 40% were misses that went on to the origin.
-</details>
+
+</Check>
 
 ## The CDN follows your headers
 
@@ -447,11 +463,15 @@ It's useful in an emergency, but it has limits:
 - Right after a purge, every edge misses at once, so the origin briefly gets a rush of traffic.
 - Someone has to remember to do it after every change.
 
-<details>
-<summary>Quick check: you purge /app.js. Ada, who visited an hour ago, still sees the typo. Why?</summary>
+<Check
+  question="You purge /app.js. Ada, who visited an hour ago, still sees the typo. Why?"
+  options={["The purge hasn't finished yet", "The edges ignore purges for an hour", "Her browser kept its own copy"]}
+  answer={2}
+>
 
 Her browser kept its own copy, and its max-age hasn't run out. A purge only clears the CDN's edges, not visitors' browser caches.
-</details>
+
+</Check>
 
 ### Versioned file names: never reuse a name
 
@@ -470,11 +490,13 @@ groundwork-page.html:9:    <link rel="stylesheet" crossorigin href="/assets/inde
 
 `Select-String` printed the file name, the line number, then the line itself. Line 8 loads Groundwork's JavaScript, and line 9 its styles. The letters after `index-` are the fingerprint: your copy may show different ones, because each version of Groundwork gets its own. When Groundwork is updated, those names change, and your browser fetches the new files without anyone clearing anything.
 
-<details>
-<summary>Quick check: why can a file called app.3f9a1c.js safely be cached for a whole year?</summary>
+<Check question="Why can a file called app.3f9a1c.js safely be cached for a whole year? Answer in a sentence or two.">
 
 Because that name will only ever mean those exact contents. If the file changes, it gets a new name, and the page links to the new name instead.
-</details>
+
+</Check>
+
+<Part title="What never to cache, and DDoS attacks" />
 
 ## What a CDN must never cache
 
@@ -511,11 +533,15 @@ Cache-Control: private, no-store
 If a response depends on who's logged in, a shared cache must not store it, and the response should say so. Cache public files hard, and personal pages not at all.
 </Callout>
 
-<details>
-<summary>Quick check: a page says "Hello, Ada" at the top but is otherwise the same for everyone. Can a CDN cache it publicly?</summary>
+<Check
+  question="A page says 'Hello, Ada' at the top but is otherwise the same for everyone. Can a CDN cache it publicly?"
+  options={["Yes, it's almost the same for everyone", "No, anything that changes with who is logged in is personal", "Yes, if it's only kept for a minute"]}
+  answer={1}
+>
 
 No. Anything that changes with who's logged in, even one word, is personal. The next visitor would see "Hello, Ada". Either keep the page private, or leave the greeting out of it and fill it in from a separate, private request.
-</details>
+
+</Check>
 
 ## DDoS attacks, and why CDNs absorb them
 
@@ -536,11 +562,15 @@ There's one condition: the origin must **only** accept traffic from the CDN. If 
 
 CDNs also handle other jobs at the edge: TLS termination, as you saw, and rules that block obvious attacks on the site's code. You'll meet those as a "WAF" in the Stage 4 security lessons.
 
-<details>
-<summary>Quick check: why can a CDN survive a flood that would knock over the origin?</summary>
+<Check
+  question="Why can a CDN survive a flood that would knock over the origin?"
+  options={["The flood is spread over servers in hundreds of cities", "Each of the CDN's servers is far bigger than the origin", "A CDN turns away all traffic from other countries"]}
+  answer={0}
+>
 
 Because the flood is spread across the CDN's servers in hundreds of cities, with far more total capacity than one origin, and the edges filter out attack traffic before it reaches the origin.
-</details>
+
+</Check>
 
 ## The simulation task
 

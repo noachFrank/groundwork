@@ -292,6 +292,8 @@ docs:
 videos: []
 ---
 
+<Part title="Servers, Linux and Bash" />
+
 ## In this lesson
 
 - What a **server** and an **operating system** are, and why most servers run **Linux**.
@@ -318,11 +320,15 @@ Mostly, a server is an ordinary computer with the screen, keyboard and mouse tak
 
 So people control them **remotely**, from their own laptop, by typing commands. That's why the terminal matters so much: on a server, typing is often the **only** way in.
 
-<details>
-<summary>Quick check: a shop's website is "down". Is it the shop owner's laptop that's broken?</summary>
+<Check
+  question="A shop's website is 'down'. Is it the shop owner's laptop that's broken?"
+  options={["Yes, the website runs from the owner's laptop", "Almost certainly not: the website lives on a server", "Yes, if the laptop has been switched off"]}
+  answer={1}
+>
 
 Almost certainly not. The website lives on a server somewhere else. The owner's laptop is just one of many computers that visit it.
-</details>
+
+</Check>
 
 ## Operating systems and Linux
 
@@ -348,11 +354,15 @@ Programs are made for a particular operating system. A Windows program, a `.exe`
 
 So documentation, tutorials and AI answers are full of Linux commands, and sooner or later a client will ask you to look at a Linux server.
 
-<details>
-<summary>Quick check: is Linux a program you run on Windows, or an operating system?</summary>
+<Check
+  question="Is Linux a program you run on Windows, or an operating system?"
+  options={["An operating system, like Windows", "A program you install on Windows", "A shell, like PowerShell"]}
+  answer={0}
+>
 
 An operating system, like Windows. It's what runs most servers. (There are ways to run Linux programs on Windows too, but Linux itself is an operating system.)
-</details>
+
+</Check>
 
 ## Bash, and getting to it with ssh
 
@@ -404,11 +414,15 @@ If the server can't be reached, ssh says so. Here's the real message when nothin
 ssh: connect to host shop-server port 22: Connection refused
 ```
 
-<details>
-<summary>Quick check: you've been working over ssh for an hour. You type `rm notes.txt`. Which computer loses the file?</summary>
+<Check
+  question="You've been working over ssh for an hour. You type `rm notes.txt`. Which computer loses the file?"
+  options={["Your laptop, because that's where you're typing", "Both, because ssh keeps them in step", "The server, until you type exit"]}
+  answer={2}
+>
 
 The server. Until you type exit, everything you type runs there. Check the prompt if you're ever unsure which computer you're on.
-</details>
+
+</Check>
 
 ## PowerShell and Bash side by side
 
@@ -462,11 +476,17 @@ Each line is one file or folder. You only need three parts of it:
 
 The `rwx` letters say who's allowed to read, write and run each file. The two `sam`s say who owns it. You can ignore both for now.
 
-<details>
-<summary>Quick check: in `ls -la` output, how do you tell a folder from a file?</summary>
+<Check
+  question="In `ls -la` output, how do you tell a folder from a file?"
+  options={["Folders have no size in the number column", "The first character: `d` for a folder, `-` for a file", "Folder names always end with a slash"]}
+  answer={1}
+>
 
 The first character of the line. `d` is a folder, `-` is a file.
-</details>
+
+</Check>
+
+<Part title="How Linux is different, and deleting with no undo" />
 
 ## What's different on Linux
 
@@ -484,11 +504,15 @@ The idea of a path is the same as on Windows. The way it's written is different:
 
 So `/var/www/shop` reads: "start at the root, go into var, then www, then shop". It's an absolute path, because it starts from `/`. A path without the leading slash, like `logs/app.log`, is relative, starting from the current folder, just as on Windows. `.` and `..` mean the same as before.
 
-<details>
-<summary>Quick check: is `logs/app.log` an absolute or a relative path on Linux?</summary>
+<Check
+  question="Is `logs/app.log` an absolute or a relative path on Linux?"
+  options={["Absolute, because it uses forward slashes", "Absolute, because Linux has no drive letters", "Relative, because it doesn't start with `/`"]}
+  answer={2}
+>
 
 Relative. It doesn't start with `/`, so it starts from whatever folder you're in.
-</details>
+
+</Check>
 
 ### Case matters
 
@@ -503,11 +527,15 @@ cat: logo.txt: No such file or directory
 
 This causes a classic bug. A website works perfectly on a developer's Windows laptop, where the code asks for `Logo.png` but the file is called `logo.png`. Windows doesn't care. Then it goes on a Linux server, and the image is suddenly "not found". Nobody changed anything, and it's broken. Now you'll know where to look.
 
-<details>
-<summary>Quick check: the error says "No such file or directory", but you can see the file in the folder. What do you check first?</summary>
+<Check
+  question="On a Linux server, the error says 'No such file or directory', but you can see the file in the folder. What do you check first?"
+  options={["The capital letters, letter by letter", "Whether you need sudo to read it", "Whether the file is hidden"]}
+  answer={0}
+>
 
 The capital letters, letter by letter. On Linux, `Report.pdf` and `report.pdf` are different names.
-</details>
+
+</Check>
 
 ### Hidden files
 
@@ -539,11 +567,11 @@ sam@shop-server:~$ sudo apt install nginx
 
 Without sudo, the same kind of command is refused, with a message ending in `Permission denied`. That refusal is the safety net doing its job. With sudo, there is no safety net: a mistake can damage the whole server. So any command starting with `sudo` deserves a second look, and "just add sudo" is never a fix you should accept without knowing why it was refused.
 
-<details>
-<summary>Quick check: a tutorial's command fails with "Permission denied", and someone tells you to put sudo in front. What should you think about first?</summary>
+<Check question="A tutorial's command fails with 'Permission denied', and someone tells you to put sudo in front. What should you think about first? Answer in a sentence or two.">
 
 Why it was refused, and what exactly the command will do with full power. sudo may be the right answer, but it removes every protection, so read the command carefully first.
-</details>
+
+</Check>
 
 ## Deleting with no undo
 
@@ -580,11 +608,17 @@ config.yml
 
 If that's what you meant to delete, then run the `rm`. In the task you'll do exactly this on Windows: list `*.log`, see it matches two files, not one, then delete.
 
-<details>
-<summary>Quick check: you're about to run `rm *.txt`. What do you run first?</summary>
+<Check
+  question="You're about to run `rm *.txt`. What do you run first?"
+  options={["Nothing: deleted files can be restored from the Recycle Bin", "`sudo rm *.txt`, so it can't be refused", "`ls *.txt` to see what it matches, and `pwd` to see where you are"]}
+  answer={2}
+>
 
 `ls *.txt`, to see exactly which files it matches. And `pwd`, to check which folder you're in.
-</details>
+
+</Check>
+
+<Part title="Variables, scripts that fail, and logs" />
 
 ## Variables
 
@@ -624,11 +658,15 @@ Deploying to
 
 `APP_DR` was never set, so Bash quietly uses nothing. A script that then runs `cd $APP_DR/releases` really runs `cd /releases`, a completely different folder. Remember this one: you'll see the same trap in PowerShell later in the course.
 
-<details>
-<summary>Quick check: what does `echo $NAME` print if NAME was never set?</summary>
+<Check
+  question="What does `echo $NAME` print if NAME was never set?"
+  options={["An error saying NAME doesn't exist", "The word `$NAME`, exactly as typed", "Nothing: an empty line, and no error"]}
+  answer={2}
+>
 
 Nothing: an empty line. No error. That's why a typo in a variable name is so easy to miss.
-</details>
+
+</Check>
 
 ## When a step fails
 
@@ -698,11 +736,15 @@ It stopped at the failed `cd`. No "Now in", no "Finished!", and nothing after th
 
 The question that catches most script bugs, in any language: **"what happens if this step fails?"**
 
-<details>
-<summary>Quick check: a script runs `cd /var/www/site`, then `rm -rf *`. The folder doesn't exist. What gets deleted?</summary>
+<Check
+  question="A script runs `cd /var/www/site`, then `rm -rf *`. The folder doesn't exist. What gets deleted?"
+  options={["Nothing, because the script stops at the failed `cd`", "Everything in the folder the script was already in", "Only `/var/www`, the folder above the missing one"]}
+  answer={1}
+>
 
 Everything in whatever folder the script was already in, because `cd` failed and the script carried on. The `rm` line looks guilty, but the real bug is that nothing stopped the script when `cd` failed.
-</details>
+
+</Check>
 
 ## Logs and settings files
 
@@ -735,11 +777,15 @@ So programs keep them in a **config file** (short for configuration file), a fil
 
 Config files often end in `.yml`, `.json`, `.ini` or `.conf`, and many have names starting with a dot, so they're hidden. You'll learn to read these formats properly in *Settings files: JSON, YAML and .env*.
 
-<details>
-<summary>Quick check: the shop's website shows the wrong shop name. Is that more likely a log file problem or a config file problem?</summary>
+<Check
+  question="The shop's website shows the wrong shop name. Is that more likely a log file problem or a config file problem?"
+  options={["A config file problem", "A log file problem", "Neither: it must be a bug in the code"]}
+  answer={0}
+>
 
 A config file problem. The name is a setting. The log would tell you what the program did, but the config file is where the name comes from.
-</details>
+
+</Check>
 
 ## Where you'll use Bash
 

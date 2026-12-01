@@ -397,3 +397,27 @@ code, pre, .mono, .output, .editor .cm-scroller, .code-line code, .command code 
 .prose details > :last-child { margin-bottom: 0; }
 .earlier-concepts { margin-top: 10px; }
 .earlier-concepts > summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
+
+/* ---- Lesson parts and in-reading checks ---- */
+.part-section[hidden] { display: none; }
+.part-head { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 18px; }
+.part-head .eyebrow { display: block; }
+.part-head h2 { margin: 2px 0 6px; }
+.part-pills { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 8px 0 0; }
+.part-pills button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 3px 12px; font-size: .85rem; cursor: pointer; }
+.part-pills button.current { border-color: var(--brand); background: var(--brand-soft); font-weight: 600; }
+.part-pills button.seen::before { content: '✓ '; color: var(--good); }
+.part-foot { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }
+.part-foot .row { align-items: center; }
+.check { border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 0 8px 8px 0; padding: 12px 16px; margin: 1.4em 0; background: var(--surface-2); }
+.check.check-done { border-left-color: var(--good); }
+.check-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 2px; font-weight: 600; }
+.check-question { font-weight: 600; margin: 0 0 10px; }
+.check .options { margin-bottom: 10px; }
+.check .option { background: var(--surface); }
+.check-input { width: 100%; margin-bottom: 8px; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.check .feedback { margin-bottom: 0; }
+.check .feedback > :last-child { margin-bottom: 0; }
+.check-yours { white-space: pre-wrap; }
+.try-now { margin-top: 24px; }
+.try-now > h2 { margin-bottom: 4px; }

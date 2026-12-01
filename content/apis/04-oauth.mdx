@@ -471,6 +471,8 @@ docs:
 videos: []
 ---
 
+<Part title="The problem, the roles, and the code flow" />
+
 ## In this lesson
 
 "Log in with Google", "Connect your Dropbox", "Allow this app to post to your calendar". They all use one standard: **OAuth**. This lesson walks through it slowly, because it looks complicated until you see that every step has a reason:
@@ -497,11 +499,11 @@ What you really want is to say: "This app may **read my photos**. Nothing else. 
 
 OAuth is the standard way of doing that. You already know its ending from the last lesson: the app gets an **access token** with **scopes**. OAuth is about how it gets there **with your permission**, without your password.
 
-<details>
-<summary>Quick check: why is giving an app your password worse than giving it a token, even if you trust the app?</summary>
+<Check question="Why is giving an app your password worse than giving it a token, even if you trust the app? Answer in a sentence or two.">
 
 The password lets it do anything, forever, and you can't take it back without changing your password everywhere. A token can be limited to one job, expires, and can be cancelled on its own. And if the app is hacked, a token leaks much less.
-</details>
+
+</Check>
 
 ## Four roles
 
@@ -525,6 +527,16 @@ Before PhotoPrint can use any of this, its developers register it with Google, o
 - And they tell Google their **redirect URI**: the exact address where users should be sent back after approving, like `https://photoprint.example/callback`.
 
 Google writes all three down. They'll be checked later.
+
+<Check
+  question="In the PhotoPrint example, which one is the client?"
+  options={["You, the person whose photos they are", "Google's sign-in pages, where you approve", "The Google Photos API, which has the photos", "PhotoPrint, the app that wants access"]}
+  answer={3}
+>
+
+PhotoPrint. In OAuth, the **client** is the app asking for access, the side sending the requests, as in "client errors". You're the user, Google's sign-in pages are the authorization server, and the Photos API is the resource server.
+
+</Check>
 
 ## The consent screen
 
@@ -655,11 +667,17 @@ In the practice API, the sales report plays the part of your photos, and the ans
 
 Notice which lines go through **your browser** (1 and 3) and which go **server to server** (4 and 5). The secret and the tokens only ever travel on the server-to-server lines.
 
-<details>
-<summary>Quick check: at which step does the client secret get used, and where does it travel?</summary>
+<Check
+  question="At which step does the client secret get used, and where does it travel?"
+  options={["Step 1, in the login link sent to your browser", "Step 3, alongside the code on its way back", "Step 4, straight from the app's server to the token endpoint, never through the browser", "Step 5, with every call to the Photos API"]}
+  answer={2}
+>
 
 Step 4, when the app's server swaps the code for tokens. It goes straight from PhotoPrint's server to the token endpoint, never through the browser.
-</details>
+
+</Check>
+
+<Part title="Why each piece is there, and PKCE" />
 
 ## Why each piece is there
 
@@ -710,11 +728,15 @@ The **state** check stops it:
 
 The attacker's link has no state, or the attacker's own, which doesn't match the one in your session. Refused. You'll write exactly that check in the JavaScript task.
 
-<details>
-<summary>Quick check: a reply arrives at /callback with a valid code, but no state at all. What should the app do?</summary>
+<Check
+  question="A reply arrives at /callback with a valid code, but no state at all. What should the app do?"
+  options={["Refuse it: a missing state can't match the one saved in the user's session", "Accept it: the code is valid, and that's what really matters", "Accept it, but make a new state for next time"]}
+  answer={0}
+>
 
 Refuse it. Missing state can't match the one saved in the user's session, so this reply isn't for a login the app started.
-</details>
+
+</Check>
 
 ## The client secret stays on the server
 
@@ -768,11 +790,13 @@ The scrambling only goes one way. Seeing the challenge in step 1 doesn't let any
 
 (The practice API doesn't check PKCE. Real services like Google, Microsoft and Auth0 all support it, and recommend it even for apps that do have a server.)
 
-<details>
-<summary>Quick check: why can't a phone app just keep a client secret inside itself?</summary>
+<Check question="Why can't a phone app just keep a client secret inside itself? Answer in a sentence or two.">
 
 Anyone can download the app and unpack it, so a secret inside is readable. PKCE avoids needing a permanent secret at all: each login makes its own.
-</details>
+
+</Check>
+
+<Part title="Refresh tokens, OpenID Connect and encoding links" />
 
 ## Refresh tokens
 
@@ -824,11 +848,15 @@ A made-up or cancelled refresh token gets `{"error":"invalid_grant","error_descr
 
 Users can cancel an app's access in their account settings, under something like "Third-party apps with account access". That **revokes** the refresh token. The next refresh fails, and the app has to send the user through the flow again. This is the "you can take it back" promise from the start of the lesson.
 
-<details>
-<summary>Quick check: the API answers 401, the app refreshes, retries, and gets 401 again. What should it do?</summary>
+<Check
+  question="The API answers 401, the app refreshes, retries, and gets 401 again. What should it do?"
+  options={["Refresh again, and keep retrying until it works", "Wait a second, then retry with the same new token", "Stop and report it: something else is wrong, maybe access was revoked"]}
+  answer={2}
+>
 
 Stop and report it, not refresh again. Something else is wrong, perhaps the user revoked access. Retrying once is the pattern. Looping forever hammers the API.
-</details>
+
+</Check>
 
 ## OpenID Connect: logging in, not just access
 
@@ -855,11 +883,15 @@ The ID token is a JWT, the readable, signed token format from the last lesson. I
 
 PhotoPrint checks the signature and the `aud`, then looks up (or creates) the PhotoPrint account for that `sub`. That's "Log in with Google". When people say "we use OAuth for login", they almost always mean OpenID Connect.
 
-<details>
-<summary>Quick check: PhotoPrint has an access token for your photos. Does that tell it who you are?</summary>
+<Check
+  question="PhotoPrint has an access token for your photos. Does that tell it who you are?"
+  options={["Yes: whoever holds the token must be you", "No: it says what may be done, not who did it. OpenID Connect's ID token says who", "Yes: its scope includes your name and email"]}
+  answer={1}
+>
 
 No. An access token says what may be done, not who did it. For identity, the app uses OpenID Connect's ID token, which says who logged in.
-</details>
+
+</Check>
 
 ## JavaScript: encodeURIComponent
 
@@ -888,11 +920,15 @@ The server decodes them back, so it sees the original values. Letters, digits, a
 
 Use it on each **value** you put in a query string, not on the whole address: encoding the `?` and `&` that separate the fields would break them. In the task, you'll build the full step 1 link with it. Python's `params=` does the same thing for you automatically (Python writes spaces as `+`, which servers also accept).
 
-<details>
-<summary>Quick check: what's wrong with building `"...&redirect_uri=" + config.redirectUri` without encoding?</summary>
+<Check
+  question="What's wrong with building the link as `'...&redirect_uri=' + config.redirectUri`, without encoding?"
+  options={["The URI's `:` and `/` (and maybe `?` or `&`) mean something in an address, so they can break the link", "Nothing: the server decodes whatever address it receives anyway", "It works, but it makes the link longer than browsers allow"]}
+  answer={0}
+>
 
 The redirect URI contains `:` and `/` (and could contain `?` or `&`), which mean something in an address. Unencoded, they can break the link or be read as separate fields. Encode each value with encodeURIComponent().
-</details>
+
+</Check>
 
 <ConsultantNote>
 "Can we let users log in with Google or Microsoft?" and "can we connect to the client's Salesforce?" are everyday requests, and both are OAuth. Knowing the flow lets you estimate the work honestly (registering the app, the consent screen, storing refresh tokens safely, handling revoked access) and review it properly. Where is the client secret? Is state checked? Are tokens stored encrypted? Those questions catch real bugs.

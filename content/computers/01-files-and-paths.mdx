@@ -208,6 +208,8 @@ docs:
 videos: []
 ---
 
+<Part title="Files, folders, drives and your home folder" />
+
 ## In this lesson
 
 - What files, folders and drives are, and how they fit together.
@@ -247,11 +249,15 @@ C:
 
 Read it from the top. `C:` holds three folders: Program Files, Users and Windows. Users holds sam. sam holds Documents, Downloads and Pictures. Documents holds one file, `cv.docx`.
 
-<details>
-<summary>Quick check: what's the difference between a folder and a directory?</summary>
+<Check
+  question="What's the difference between a folder and a directory?"
+  options={["Nothing, they're two names for the same thing", "A directory is a folder that holds other folders", "A directory only exists inside the terminal"]}
+  answer={0}
+>
 
 Nothing. They're two names for the same thing.
-</details>
+
+</Check>
 
 ### Drives
 
@@ -269,11 +275,15 @@ C                 321.89        153.93 FileSystem    C:\
 
 One drive, called C, with about 322 GB used and 154 GB free.
 
-<details>
-<summary>Quick check: you plug in a USB stick and it appears as `E:`. Is it inside a folder on C?</summary>
+<Check
+  question="You plug in a USB stick and it appears as `E:`. Is it inside a folder on C?"
+  options={["Yes, everything hangs from the C drive somewhere", "Only until you open it in File Explorer", "No, it's a separate drive with its own tree of folders"]}
+  answer={2}
+>
 
 No. It's a separate drive, with its own tree of folders, starting at `E:\`.
-</details>
+
+</Check>
 
 ### Your home folder
 
@@ -283,11 +293,17 @@ Your Documents, Downloads, Desktop and Pictures folders all live inside it. Some
 
 Because it's used so much, PowerShell has a short name for it: **`$HOME`**. Type `$HOME` in PowerShell and it prints your home folder's path. So `$HOME\Documents` means "the Documents folder in my home folder", whoever you are. You'll use it in the task.
 
-<details>
-<summary>Quick check: two people share a laptop, sam and alex. Where is alex's Downloads folder?</summary>
+<Check
+  question="Two people share a laptop, sam and alex. Where is alex's Downloads folder?"
+  options={["`C:\\Downloads`, one folder that everyone shares", "`C:\\Users\\alex\\Downloads`, inside alex's home folder", "`C:\\Users\\sam\\Downloads`, in the first user's folder"]}
+  answer={1}
+>
 
 `C:\Users\alex\Downloads`, inside alex's home folder. Each user has their own.
-</details>
+
+</Check>
+
+<Part title="Paths and file extensions" />
 
 ## Paths are addresses
 
@@ -337,11 +353,15 @@ Notice that the error shows the **full** path it tried. That's your clue: compar
 
 So why not always use absolute paths? Because they're long, and they include your user name, so they break on anyone else's computer. Relative paths are short, and they keep working when a whole project folder is copied somewhere else. You'll use both.
 
-<details>
-<summary>Quick check: a friend sends you the instruction "open `reports\march.txt`". Is that absolute or relative, and what do you need to know?</summary>
+<Check
+  question="A friend sends you the instruction 'open `reports\march.txt`'. Is that absolute or relative, and what do you need to know?"
+  options={["Absolute: it names the folder and the file, so it works anywhere", "Absolute, but you also need to know which drive it's on", "Relative: you need to know which folder it starts from"]}
+  answer={2}
+>
 
 Relative: it doesn't start with a drive. You need to know which folder it starts from. Usually it's the project's main folder.
-</details>
+
+</Check>
 
 ### `.` and `..`
 
@@ -366,11 +386,15 @@ You can chain them. From `C:\Users\sam\Documents`, the path `..\Pictures` means 
 
 `.` seems pointless at first: why say "here"? You'll need it when running programs, in a later lesson, and you'll use it in the task to open "this folder" in File Explorer.
 
-<details>
-<summary>Quick check: you're in `C:\Projects\shop`. Where does `..\blog` point?</summary>
+<Check
+  question="You're in `C:\Projects\shop`. Where does `..\blog` point?"
+  options={["`C:\\Projects\\blog`", "`C:\\Projects\\shop\\blog`", "`C:\\blog`"]}
+  answer={0}
+>
 
 `C:\Projects\blog`. The `..` goes up to `C:\Projects`, then `blog` goes into the blog folder there.
-</details>
+
+</Check>
 
 ### Spaces in paths
 
@@ -419,11 +443,27 @@ Windows hides extensions by default, which is unhelpful. Turn them on now: open 
 Only the **last** extension counts. A file called `invoice.pdf.exe` is a program, not a PDF. With extensions hidden, Windows shows it as `invoice.pdf`, so it looks like a harmless document. This is a classic trick used to spread harmful programs. Seeing extensions helps you spot it.
 </Callout>
 
-<details>
-<summary>Quick check: you rename `budget.xlsx` to `budget.txt`. Is it now a text file?</summary>
+<Check
+  question="You rename `budget.xlsx` to `budget.txt`. Is it now a text file?"
+  options={["Yes, the extension decides what's inside the file", "No, it's still a spreadsheet; only the program that opens it changes", "Yes, Windows converts it the moment you rename it"]}
+  answer={1}
+>
 
 No. The contents are still a spreadsheet. Windows will just try to open it with Notepad, and you'll see gibberish. Rename it back and it opens in Excel again.
-</details>
+
+</Check>
+
+<Check
+  question="An email has an attachment called `invoice.pdf.exe`. With extensions hidden, Windows shows it as `invoice.pdf`. What kind of file is it?"
+  options={["A PDF document, because `.pdf` is in its name", "A PDF that has been squeezed into a smaller file", "A program, because only the last extension counts"]}
+  answer={2}
+>
+
+A program. Only the **last** extension counts, and here it's `.exe`. The `.pdf` in the middle is just part of the name, put there to make it look like a harmless document. With extensions turned on, you'd see the whole name and spot it.
+
+</Check>
+
+<Part title="The terminal and your first commands" />
 
 ## The terminal
 
@@ -450,11 +490,15 @@ File Explorer and the terminal show the **same files**. The terminal just uses t
 - Instructions for software are almost always written as terminal commands. Being comfortable here means you can follow any setup guide.
 - On many computers, especially the ones that run websites, there is no mouse at all.
 
-<details>
-<summary>Quick check: you make a folder by typing a command. Will it show up in File Explorer?</summary>
+<Check
+  question="You make a folder by typing a command. Will it show up in File Explorer?"
+  options={["Yes, they're two views of the same files", "No, the terminal keeps its own separate files", "Only after you restart the computer"]}
+  answer={0}
+>
 
 Yes. They're two views of the same files. Anything you do in one appears in the other.
-</details>
+
+</Check>
 
 ### The current directory
 
@@ -475,11 +519,15 @@ C:\Users\sam\Groundwork-Practice
 
 Most "file not found" problems in a terminal come down to this: you're in a different folder from the one you think. `Get-Location` is how you find out.
 
-<details>
-<summary>Quick check: you're in `C:\Users\sam` and you create `todo.txt` without giving a path. Where does it go?</summary>
+<Check
+  question="You're in `C:\Users\sam` and you create `todo.txt` without giving a path. Where does it go?"
+  options={["Into your Documents folder, where files are saved", "Into `C:\\Users\\sam`, the current directory", "Into the folder where PowerShell is installed"]}
+  answer={1}
+>
 
 `C:\Users\sam\todo.txt`. New files go into the current directory.
-</details>
+
+</Check>
 
 ### Your first commands
 
@@ -520,11 +568,15 @@ Notice how the extra words follow the command, separated by spaces. That's why a
 
 You can run two commands on one line by putting a semicolon `;` between them: `mkdir notes; cd notes` makes a folder and then goes into it.
 
-<details>
-<summary>Quick check: you type `cd ..`. What happens?</summary>
+<Check
+  question="You type `cd ..`. What happens?"
+  options={["It goes back to the folder you were in before", "It jumps to the top of the C drive", "It moves up one level, into the parent folder"]}
+  answer={2}
+>
 
 The terminal moves up one level, into the parent of the current folder. The prompt shows the new path, with the last folder dropped off the end.
-</details>
+
+</Check>
 
 ## Your practice folder
 

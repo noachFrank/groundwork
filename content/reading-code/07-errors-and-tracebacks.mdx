@@ -31,6 +31,7 @@ tasks:
   - id: fix-the-script
     type: python
     title: Fix a broken script, one error at a time
+    afterPart: 2
     instructions: |
       You'll use: reading a traceback from the bottom up, the common errors, and fixing one error at a time, all from this lesson.
 
@@ -123,6 +124,7 @@ tasks:
   - id: read-traceback
     type: flaw
     title: Follow the traceback
+    afterPart: 1
     language: python
     instructions: |
       Running this in a terminal prints:
@@ -381,6 +383,8 @@ docs:
 videos: []
 ---
 
+<Part title="What a traceback is, and how to read one" />
+
 ## In this lesson
 
 - How to read a Python **traceback**, the full error report Python prints when something goes wrong, from the **bottom up**.
@@ -465,11 +469,15 @@ KeyError: 'coffee'
 
 It's the same report. The copied lines save you looking each one up, and the `^` marks point at the exact piece: here, `prices[item]` on line 7. The file name is the full path to your script.
 
-<details>
-<summary>Quick check: a traceback has four File lines. Which one is where the crash actually happened?</summary>
+<Check
+  question="A traceback has four File lines. Which one is where the crash actually happened?"
+  options={["The first one, at the top", "The last one, just above the error message", "None of them: only the error line says where"]}
+  answer={1}
+>
 
 The last File line, just above the error message. The ones above it are the calls that led there, oldest at the top.
-</details>
+
+</Check>
 
 ## Reading a traceback bottom-up
 
@@ -487,11 +495,13 @@ Now you can decide the fix: either coffee should be on the menu (add `"coffee": 
 
 You met this in *Python: functions that work together*: the traceback shows where Python **noticed** the problem, which isn't always where the mistake **is**. Here the bottom line is a fine line of code. The problem is the data that reached it. So after reading bottom-up, ask: "Which value here is wrong, and where did it come from?" The "Follow the traceback" exercise practises exactly that.
 
-<details>
-<summary>Quick check: why read the last line first, when it's printed last?</summary>
+<Check question="Why read the last line first, when it's printed last? Answer in a sentence.">
 
 Because it says what went wrong. Without knowing that, the File lines are just a list of places. With it, you know what to look for in each one.
-</details>
+
+</Check>
+
+<Part title="The common errors, and fixing them one at a time" />
 
 ## The common errors
 
@@ -556,11 +566,15 @@ NameError: name 'with_tax' is not defined
 
 **Also check:** capitals (`Total` and `total` are different names), missing quotes around text (`print(Ada)` looks for a variable called Ada), a missing `import`, and order (a line that uses a variable before the line that stores it has run).
 
-<details>
-<summary>Quick check: `NameError: name 'Ada' is not defined` on the line `name = Ada`. What's the fix?</summary>
+<Check
+  question="`NameError: name 'Ada' is not defined` on the line `name = Ada`. What's the fix?"
+  options={["Put quotes around it: `name = 'Ada'`", "Swap the sides: `Ada = name`", "Add `import Ada` at the top of the file"]}
+  answer={0}
+>
 
 Put quotes around it: `name = "Ada"`. Without quotes, Python thinks Ada is the name of a variable.
-</details>
+
+</Check>
 
 ### TypeError and KeyError: two you know
 
@@ -598,11 +612,15 @@ Usual causes:
 - **Off by one**, from *Python: lists and loops*: forgetting positions start at 0, so the last item is `items[len(items) - 1]`, or simply `items[-1]`.
 - **An empty list.** `orders[0]` crashes when there are no orders at all. Real data is sometimes empty, so check `if len(orders) == 0:` first.
 
-<details>
-<summary>Quick check: `scores = [7, 9]`. Which of `scores[1]`, `scores[2]` and `scores[-1]` gives an IndexError?</summary>
+<Check
+  question="`scores = [7, 9]`. Which of `scores[1]`, `scores[2]` and `scores[-1]` gives an IndexError?"
+  options={["`scores[1]`", "`scores[2]`", "`scores[-1]`", "`scores[2]` and `scores[-1]`"]}
+  answer={1}
+>
 
 Only `scores[2]`. There are positions 0 and 1. `scores[-1]` is the last item, 9.
-</details>
+
+</Check>
 
 ### AttributeError: no such method
 
@@ -644,11 +662,15 @@ Lists have `append`, not `apend`. (In a terminal, Python adds `Did you mean: 'ap
 
 So read the type in the message first. If it says `NoneType`, hunt for where the None came from. If it's the type you expected, check the spelling of the method.
 
-<details>
-<summary>Quick check: `AttributeError: 'NoneType' object has no attribute 'append'` on `results.append(x)`. What do you look for?</summary>
+<Check
+  question="`AttributeError: 'NoneType' object has no attribute 'append'` on `results.append(x)`. What do you look for?"
+  options={["A typo in the word `append`", "Whether `x` is None", "Where `results` got its value: it's None, not a list"]}
+  answer={2}
+>
 
 Where `results` got its value. It's None instead of a list. Maybe it was set from a function that doesn't return, or set to None and never to `[]`.
-</details>
+
+</Check>
 
 ### ValueError: the right type, but a nonsense value
 
@@ -674,11 +696,15 @@ ValueError: could not convert string to float: '4,99'
 
 ValueErrors usually come from **outside** your code: something a person typed, or a value in a file. Your code is often fine, but it can't cope with that value. That makes ValueError the classic error to handle with `try` and `except`, later in this lesson.
 
-<details>
-<summary>Quick check: what's the difference between `"5" + 1` failing and `int("five")` failing?</summary>
+<Check
+  question="What's the difference between `'5' + 1` failing and `int('five')` failing?"
+  options={["The first is a TypeError, the second a ValueError", "The first is a ValueError, the second a TypeError", "They're both TypeErrors, with different messages"]}
+  answer={0}
+>
 
 `"5" + 1` is a TypeError: text and a number can't be joined, whatever their values. `int("five")` is a ValueError: int() does take text, but this particular text isn't a number.
-</details>
+
+</Check>
 
 ### ZeroDivisionError
 
@@ -726,11 +752,15 @@ Usual causes: a missing `:` after `def`, `if`, `for`, `else`, `try` or `except`.
 
 One catch: sometimes the real mistake is on the line **before** the one shown. An unclosed bracket can make Python only realise something's wrong a line later. If the line shown looks fine, check the one above.
 
-<details>
-<summary>Quick check: a program prints nothing at all, just a SyntaxError on line 30. Did lines 1 to 29 run?</summary>
+<Check
+  question="A program prints nothing at all, just a SyntaxError on line 30. Did lines 1 to 29 run?"
+  options={["Yes, then it stopped at line 30", "No, none of the file ran", "Only the lines that print things ran"]}
+  answer={1}
+>
 
 No. With a SyntaxError, Python can't read the file, so it runs none of it. Fix line 30 (or the line just above it) and everything will run.
-</details>
+
+</Check>
 
 ## Fixing one error at a time
 
@@ -778,11 +808,17 @@ Done: 3 + 4 + 2 is 9.
 
 Why not fix everything at once? Because you don't know yet what "everything" is: the second bug only showed up after the first was fixed. And if you change five things and it still fails, you don't know which change did what. Small fixes, each guided by a message, are faster, and you learn what each error meant. The first exercise is built for this.
 
-<details>
-<summary>Quick check: you fix an error, run again, and get a different error, on a later line. Is that bad news?</summary>
+<Check
+  question="You fix an error, run again, and get a different error, on a later line. Is that bad news?"
+  options={["Yes: your fix broke something new", "Yes: undo the fix and try something else", "No: the program got further, so it is progress"]}
+  answer={2}
+>
 
 No, it's progress. The program got further than before. Now fix the new one the same way.
-</details>
+
+</Check>
+
+<Part title="try and except, and errors that reveal too much" />
 
 ## Handling errors you expect: try and except
 
@@ -855,11 +891,15 @@ plums 7
 
 For pears, `stock[fruit]` raised a KeyError, the except block printed a message, and the loop went on to plums. The third exercise uses this shape to skip prices that aren't numbers. If you want the except block to do nothing at all, its body is `pass`, from *Python: your first functions*.
 
-<details>
-<summary>Quick check: in a try block with three lines, the second line fails with the error the except names. Does the third line run?</summary>
+<Check
+  question="In a try block with three lines, the second line fails with the error the except names. Does the third line run?"
+  options={["No: Python jumps straight to the except block", "Yes: only the failing line is skipped", "Yes: it runs after the except block"]}
+  answer={0}
+>
 
 No. As soon as a line fails, Python jumps straight to the except block. The rest of the try block is skipped.
-</details>
+
+</Check>
 
 ## Catch only the errors you expect
 
@@ -929,11 +969,11 @@ The rules:
 - **Keep the try block small**: just the line or two that might fail, so you don't accidentally catch errors from other lines.
 - **Never** wrap a whole program in a bare `except:` to make errors go away. That doesn't fix bugs. It hides them, and they show up later, somewhere much harder to trace.
 
-<details>
-<summary>Quick check: someone wraps their whole script in `try:` ... `except: pass`. It "never crashes now". Why is that worrying?</summary>
+<Check question="Someone wraps their whole script in `try:` ... `except: pass`. It never crashes now. Why is that worrying? Answer in a sentence or two.">
 
 Every error, including real bugs, is silently thrown away. The script can now give wrong results without any message at all, which is much harder to notice and fix than a crash.
-</details>
+
+</Check>
 
 ## Errors that reveal too much
 
@@ -982,11 +1022,11 @@ error → visitor sees: "Sorry, something went wrong"
 
 You'll see how web apps do this later in the course. For now, the habit: whenever you see an error on a screen a customer could see, ask "what does this reveal?"
 
-<details>
-<summary>Quick check: why is a ValueError on a setting more dangerous to show than a NameError?</summary>
+<Check question="Why is a ValueError on a setting more dangerous to show than a NameError? Answer in a sentence.">
 
 A ValueError message includes the exact value that couldn't be converted. If that value is a secret, like a password in a database address, the error prints it.
-</details>
+
+</Check>
 
 <Callout kind="warn" title="'It just says error'">
 When someone tells you "it gave an error", always ask for the **exact** text, ideally the whole traceback. "An error" could be any of a thousand problems. The full message usually narrows it to one.

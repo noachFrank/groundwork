@@ -37,6 +37,7 @@ tasks:
   - id: gateway-code
     type: javascript
     title: Write the heart of an API gateway
+    afterPart: 2
     instructions: |
       You'll use: objects, a `for...of` loop, `.startsWith()` (from *Proxies*) and `??` (from *JavaScript: arrays, objects and arrow functions*).
 
@@ -141,6 +142,7 @@ tasks:
   - id: run-a-gateway
     type: terminal
     title: Run a real gateway in front of the practice API
+    afterPart: 2
     instructions: |
       Now the same logic, running for real. You'll write a small gateway in Node, run it on port 4395, and send requests **through** it to Groundwork's practice API, which plays two services: orders and products. You'll be refused at the door without a key, let through with one, stopped by the rate limit, and then you'll read the gateway's one log of everything.
 
@@ -357,6 +359,8 @@ docs:
 videos: []
 ---
 
+<Part title="What an API gateway does" />
+
 ## In this lesson
 
 The last few lessons have been about services talking to each other behind the scenes. This one is about the front door, where outside requests come in:
@@ -403,11 +407,15 @@ The client only ever knows one address. The services behind only ever see reques
 
 <Viz name="api-gateway" />
 
-<details>
-<summary>Quick check: the orders service is moved to a new machine with a new address. With a gateway, who has to change?</summary>
+<Check
+  question="The orders service is moved to a new machine with a new address. With a gateway, who has to change?"
+  options={["Every app that calls the orders service", "Only the gateway's route for `/orders`", "The gateway, and every app that uses orders"]}
+  answer={1}
+>
 
 Only the gateway's route for `/orders`. The apps keep using the gateway's one address, and never knew where the orders service lived.
-</details>
+
+</Check>
 
 ## What a gateway does
 
@@ -427,11 +435,17 @@ Two of these you've met from the other side. Rate limits and `429` were in *Big 
 
 The **order** of the checks matters too. Check the key first, then count: otherwise anyone, with no key at all, could use up a real client's limit. That's one of the tests in the JavaScript task.
 
-<details>
-<summary>Quick check: a request has a stolen, invalid key. Which part should refuse it: the gateway or the orders service?</summary>
+<Check
+  question="A request has a stolen, invalid key. Which part should refuse it: the gateway or the orders service?"
+  options={["The gateway, with a 401, before it reaches any service", "The orders service, since it owns everything about orders", "Both, each with its own check of the key"]}
+  answer={0}
+>
 
 The gateway, with a 401, before the request reaches any service. That's one of its main jobs.
-</details>
+
+</Check>
+
+<Part title="A real gateway, and how it compares" />
 
 ## A real gateway, in Node
 
@@ -507,11 +521,11 @@ partner-co /orders/102 200
 
 Three of those six requests never reached a service at all. And the partner wasn't affected by the mobile app hitting its limit, because each client has its own count.
 
-<details>
-<summary>Quick check: in this gateway, why is the 401 check before the line that adds to counts?</summary>
+<Check question="In this gateway, why is the 401 check before the line that adds to `counts`? Answer in a sentence or two.">
 
 So requests with no key or a wrong key aren't counted against anyone. If counting came first, the count would go to "unknown", and with a shared count, strangers could use up a real client's limit. Refuse unknown callers before spending anything on them.
-</details>
+
+</Check>
 
 ## Gateway, reverse proxy, load balancer
 
@@ -538,11 +552,17 @@ A real system might have all three, one after another:
 2. The orders service runs as four identical copies, so the request goes to a **load balancer** in front of them.
 3. The load balancer picks a healthy copy, which handles it.
 
-<details>
-<summary>Quick check: a company has one web app, running as three identical copies. Requests should be spread across them. Which of the three does it need?</summary>
+<Check
+  question="A company has one web app, running as three identical copies. Requests should be spread across them. Which of the three does it need?"
+  options={["An API gateway", "A reverse proxy", "A load balancer"]}
+  answer={2}
+>
 
 A load balancer. There's one app, so nothing to route between, and no API clients with keys and limits. Spreading requests over identical copies is exactly a load balancer's job.
-</details>
+
+</Check>
+
+<Part title="Backends for frontends, managed gateways, and overreach" />
 
 ## Backends for frontends
 
@@ -582,11 +602,15 @@ How it relates to the rest:
 - **The BFF** is specific: one kind of client, its screens, its shapes. This is where "reshape the data for the iPhone app" belongs.
 - It solves the same "too many requests per screen" problem as **GraphQL**, in a different way. Some teams use a GraphQL server as their BFF.
 
-<details>
-<summary>Quick check: the mobile team wants the home screen's answer to include a "you have 2 orders on the way" message. Gateway or BFF?</summary>
+<Check
+  question="The mobile team wants the home screen's answer to include a 'you have 2 orders on the way' message. Gateway or BFF?"
+  options={["The gateway, since every request passes through it", "The mobile BFF, since it's for one app's screen", "The orders service, since it knows about the orders"]}
+  answer={1}
+>
 
 The mobile BFF. It's specific to one app's screen, and the mobile team owns it. Putting it in the gateway would make every team's front door carry one app's wording.
-</details>
+
+</Check>
 
 ## Managed gateways
 
@@ -611,11 +635,15 @@ They come with dashboards for keys, plans and usage, and often a **developer por
 
 How to choose, in practice: if the client already uses AWS or Azure, start with that provider's gateway. Kong suits teams who want to run it themselves, or to avoid being tied to one cloud.
 
-<details>
-<summary>Quick check: what does "managed" mean in "managed gateway"?</summary>
+<Check
+  question="What does 'managed' mean in 'managed gateway'?"
+  options={["You run it yourself, on a server you look after", "Someone must approve every route before it's added", "The cloud provider runs it, and you just configure it and pay"]}
+  answer={2}
+>
 
 The cloud provider runs it for you: the servers, the updates, keeping it up, adding capacity. You only configure it (routes, keys, limits) and pay for what you use.
-</details>
+
+</Check>
 
 ## The trap: gateway overreach
 
@@ -634,11 +662,15 @@ Each change made sense on its own day. Together, they're **gateway overreach**: 
 
 The rule that keeps a gateway healthy: **keep it thin**. Cross-cutting jobs only: auth, limits, routing, logging. Business rules belong in the services, and per-app shaping belongs in a BFF. And run more than one copy, because if the front door is down, everything is.
 
-<details>
-<summary>Quick check: someone proposes the gateway refuse orders over £10,000 "because it's an easy place to put it". What do you say?</summary>
+<Check
+  question="Someone proposes the gateway refuse orders over £10,000, 'because it's an easy place to put it'. What do you say?"
+  options={["It's a business rule about orders, so it belongs in the orders service", "Good idea: the gateway sees every request, so it is the natural place", "Put it in both the gateway and the orders service, to be safe"]}
+  answer={0}
+>
 
 That's a business rule about orders, so it belongs in the orders service, which owns everything about orders. In the gateway it would be one more thing every team's changes have to work around, and the order rules would be split across two places.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Gateway products are often sold hard, and many small clients don't need one: a single backend can check its own keys. The signal that a client does need one is many services with duplicated, inconsistent auth, limits and logging. When you recommend one, also recommend the rule that keeps it healthy: "the gateway does auth, limits, routing and logging, and nothing else". Write it down, because that rule erodes quietly over time.

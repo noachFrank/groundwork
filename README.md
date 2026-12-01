@@ -19,6 +19,8 @@ All of **Stage 1** and **Stage 2** are written: 64 lessons.
 | Prerequisites at the top of every lesson (needed or helpful, done or not, with links), never locking anything | Done |
 | Weekly feedback: "How clear was this?" after each lesson, notes at any time, and a feedback file the learner sends you | Done |
 | The beginner rule: every idea a lesson uses is taught first, checked automatically (see [content/STYLE.md](content/STYLE.md)) | Done |
+| Lessons in short parts: each lesson's reading is split into 2–4 parts of about 10–15 minutes, read one at a time. The app remembers which part you're on, and Today says where to pick up | Done |
+| Questions while you read: every part has "Check yourself" questions you answer before seeing the explanation, and some Do tasks show up right after the part they practise | Done |
 | **Stage 1, Learning with AI** (4 lessons): AI as a tutor, when AI is confidently wrong, asking good questions, studying with AI (quizzes, explaining back, the stuck rule) | Done |
 | **Stage 1, How computers run software** (10 lessons): files and paths, the terminal, Bash, code and the programs that run it, processes and ports, environment variables and PATH, settings files (JSON, YAML, .env), packages and lockfiles, npm run dev, installing Python | Done |
 | **Stage 1, Git and GitHub** (7 lessons): first commits, .gitignore and history, branches, conflicts, push/pull/pull requests, undoing mistakes, and the milestone: publishing a page with GitHub Pages | Done |

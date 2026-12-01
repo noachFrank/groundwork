@@ -69,6 +69,7 @@ tasks:
   - id: broken-config
     type: flaw
     title: The settings file that stopped the shop
+    afterPart: 2
     language: json
     instructions: |
       A shop's website won't start. The error says: `SyntaxError: Unexpected token ']', ..."", "eggs",],` ... `is not valid JSON`. Someone edited this settings file by hand this morning. Which line breaks the rules of JSON?
@@ -245,6 +246,8 @@ docs:
 videos: []
 ---
 
+<Part title="Settings files and JSON" />
+
 ## In this lesson
 
 - Why programs keep their settings in plain text files, in strict **formats**.
@@ -282,11 +285,11 @@ The price of that reliability is strictness. People can skip over a typo. Progra
 
 There are several common formats. You'll meet three: JSON, YAML and .env.
 
-<details>
-<summary>Quick check: why can't a program just read settings written as normal sentences?</summary>
+<Check question="Why can't a program just read settings written as normal sentences? Answer in a sentence or two.">
 
 Sentences can be written in endless ways, and the program can't be sure which word is the name, which is the value, and where each one ends. A format has one exact layout, so there's only one way to read it.
-</details>
+
+</Check>
 
 ## JSON
 
@@ -326,11 +329,15 @@ So `"port": 3000` means "the setting called port has the value 3000". The shop f
 
 An object is like a form with labeled boxes. Each label appears once, and the order doesn't matter: `{"name": "Dina", "age": 34}` and `{"age": 34, "name": "Dina"}` mean the same.
 
-<details>
-<summary>Quick check: in `{"port": 3000, "debug": false}`, what are the keys and what are the values?</summary>
+<Check
+  question="In `{&quot;port&quot;: 3000, &quot;debug&quot;: false}`, what are the keys and what are the values?"
+  options={["The keys are `3000` and `false`; the values are `\"port\"` and `\"debug\"`", "The keys are `\"port\"` and `\"debug\"`; the values are `3000` and `false`", "`\"port\"` is the key, and everything after it is its value"]}
+  answer={1}
+>
 
 The keys are `"port"` and `"debug"`. Their values are `3000` and `false`.
-</details>
+
+</Check>
 
 ### The kinds of values
 
@@ -347,11 +354,15 @@ A value can be one of six kinds, and you can tell which by how it's written:
 
 The quotes matter. `3000` is a number. `"3000"` is a piece of text that happens to contain digits. To you they look the same. To a program they aren't: it can add 1 to a number, but not to text. A port written as `"3000"` can make a program fail with an error about the wrong type.
 
-<details>
-<summary>Quick check: what kind of value is each of these: `"true"`, `true`, `null`, `"null"`?</summary>
+<Check
+  question="What kind of value is each of these: `&quot;true&quot;`, `true`, `null`, `&quot;null&quot;`?"
+  options={["True-or-false, true-or-false, no value, no value", "All four are text", "Text, true-or-false, no value, text"]}
+  answer={2}
+>
 
 `"true"` is text (it's in quotes). `true` is a true-or-false value. `null` means no value. `"null"` is text: the four letters n, u, l, l.
-</details>
+
+</Check>
 
 ### Lists: values in order, in square brackets
 
@@ -367,11 +378,15 @@ Items in a list are numbered **starting from 0**, not 1:
 
 So a list of three items has positions 0, 1 and 2, and there's no position 3. Nearly every programming language counts this way. It feels odd for a week, then normal forever. You'll see in the task what happens when you ask for position 3.
 
-<details>
-<summary>Quick check: a list has 10 items. What's the position of the last one?</summary>
+<Check
+  question="A list has 10 items. What's the position of the last one?"
+  options={["9", "10", "11"]}
+  answer={0}
+>
 
 9. Counting from 0, ten items are numbered 0 to 9.
-</details>
+
+</Check>
 
 ### Nesting: things inside things
 
@@ -394,11 +409,15 @@ A list (square brackets) of two objects (curly braces). Real JSON files are ofte
 
 To describe where a value is, people write the path to it with dots, and the position in brackets: `owner.email` means "the email inside owner", and `owners[1].name` means "the name inside owner number 1", which is Sam.
 
-<details>
-<summary>Quick check: in the shop JSON above, what's the value of `owner.name`? And what's item 2 of `products`?</summary>
+<Check
+  question="In the shop JSON above, what's the value of `owner.name`? And what's item 2 of `products`?"
+  options={["`\"Corner Shop\"`, and `\"milk\"`", "`\"Dina\"`, and `\"milk\"`", "`\"Dina\"`, and `\"eggs\"`"]}
+  answer={2}
+>
 
 `owner.name` is `"Dina"`. Item 2 of products is `"eggs"` (counting bread as 0 and milk as 1).
-</details>
+
+</Check>
 
 ### Spaces and line breaks don't matter
 
@@ -416,6 +435,8 @@ These two mean exactly the same thing:
 ```
 
 Programs ignore the spacing between pieces. People spread JSON out over many lines, with indentation, purely so humans can see the nesting. In the task you'll write it on one line, because that's easier to copy into a terminal. (Spaces **inside** quotes do count: `"Corner Shop"` and `"CornerShop"` are different text.)
+
+<Part title="Broken JSON, YAML and .env" />
 
 ## The rules that break most often
 
@@ -461,11 +482,15 @@ ConvertFrom-Json : Invalid array passed in, extra trailing ','. (32): { "product
 The PowerShell built into Windows accepts a few things strict JSON doesn't, such as single quotes. Don't rely on that: Node, Python and most other programs reject them. Write proper JSON and it works everywhere.
 </Callout>
 
-<details>
-<summary>Quick check: what's wrong with `{"port": 3000, "debug": false,}`?</summary>
+<Check
+  question="What's wrong with `{&quot;port&quot;: 3000, &quot;debug&quot;: false,}`?"
+  options={["`false` needs double quotes around it", "There's a comma after the last item", "`3000` needs double quotes around it"]}
+  answer={1}
+>
 
 There's a comma after the last item, `false`, just before the closing brace. That's a trailing comma, and JSON doesn't allow it.
-</details>
+
+</Check>
 
 ## YAML
 
@@ -531,11 +556,15 @@ No indentation at all. This one is worse: **no error**. The reader decides owner
 
 And YAML must use spaces, never the Tab key. A tab gets `Tabs are not allowed as indentation`. Most code editors type spaces when you press Tab in a `.yml` file, for exactly this reason.
 
-<details>
-<summary>Quick check: in the correct YAML above, how does the reader know `email` belongs to `owner`?</summary>
+<Check
+  question="In the correct YAML above, how does the reader know `email` belongs to `owner`?"
+  options={["It comes on the line after `owner:`", "It's indented under `owner:`, like `name`", "Its value contains an @ sign"]}
+  answer={1}
+>
 
 It's indented under `owner:`, by the same number of spaces as `name`. Indentation is how YAML shows nesting.
-</details>
+
+</Check>
 
 ## .env files, again
 
@@ -558,6 +587,18 @@ One `NAME=value` per line. No nesting, no lists. They're only used for environme
 | `NAME=value` lines, names in capitals | .env |
 
 Why have three? Each suits a job. JSON is easy for programs to write and read, so programs use it to store and exchange data. YAML is easy for people to edit by hand, so it's used for long settings files. `.env` is the simplest possible way to list environment variables.
+
+<Check
+  question="A file has lines like `port: 3000`, with some lines indented and some starting with a dash. Which format is it?"
+  options={["JSON", ".env", "YAML"]}
+  answer={2}
+>
+
+YAML. `name: value` lines, indentation for nesting and dashes for list items are YAML's signs. JSON would have curly braces and double quotes, and a `.env` file would have `NAME=value` lines.
+
+</Check>
+
+<Part title="Reading JSON from PowerShell" />
 
 ## Reading JSON from PowerShell
 
@@ -586,11 +627,15 @@ Three things to know:
 - **A misspelled name is silently empty.** `$ctiy` prints nothing, with no error, just like a misspelled Bash variable.
 - **`$env:` is a special case.** `$env:PATH` from the last lesson is an environment variable, shared with programs you start. `$city` is an ordinary one, private to this window.
 
-<details>
-<summary>Quick check: you set `$shop` in one window, then open a second window and type `$shop`. What do you get?</summary>
+<Check
+  question="You set `$shop` in one window, then open a second window and type `$shop`. What do you get?"
+  options={["Nothing, because variables live in the window they were made in", "The same value, because variables are saved on the computer", "An error saying `$shop` doesn't exist"]}
+  answer={0}
+>
 
 Nothing. Variables live in the window they were made in. In the new window, run the line that sets `$shop` again.
-</details>
+
+</Check>
 
 ### ConvertFrom-Json
 
@@ -644,11 +689,15 @@ Going the other way, **`ConvertTo-Json`** turns an object back into JSON text. I
 }
 ```
 
-<details>
-<summary>Quick check: what's the difference between `Get-Content shop.json` and `$shop` after ConvertFrom-Json?</summary>
+<Check
+  question="What's the difference between `Get-Content shop.json` and `$shop` after ConvertFrom-Json?"
+  options={["None, both are the same text from the file", "The first is a copy; the second is the file itself", "The first is just text; the second is an object you can pick values from"]}
+  answer={2}
+>
 
 The first is just text: you can read it, but PowerShell can't pick values out of it. The second is an object: PowerShell knows the names and values, so `$shop.port` works.
-</details>
+
+</Check>
 
 ### Reaching inside with dots and brackets
 
@@ -676,11 +725,11 @@ That silence is the trap. If a value comes back empty, don't assume the file is 
 
 Python and JavaScript, which you'll learn later, reach into JSON in almost exactly the same way. Once you can find your way around a JSON file, you can find your way around most data.
 
-<details>
-<summary>Quick check: `$shop.Owner.Email` (capital letters) prints the email anyway. `$shop.owner.emial` prints nothing. Why the difference?</summary>
+<Check question="`$shop.Owner.Email` (capital letters) prints the email anyway. `$shop.owner.emial` prints nothing. Why the difference? Answer in a sentence or two.">
 
 PowerShell ignores capital letters in names, so Owner and owner are the same. But `emial` is a different word, a typo, and a name that doesn't exist gives nothing.
-</details>
+
+</Check>
 
 <ConsultantNote>
 A large share of "the app suddenly won't start" calls come down to a settings file someone edited by hand. Knowing the JSON and YAML rules lets you find a missing comma in seconds, instead of reinstalling things that were never broken.

@@ -32,6 +32,7 @@ predict:
   why: Removing or renaming a field breaks every program that reads it, often silently. Versioning lets old callers keep working while they move over, with a clear deadline.
 tasks:
   - id: versions-by-hand
+    afterPart: 1
     type: terminal
     title: Compare two versions, and watch a change break things quietly
     instructions: |
@@ -79,6 +80,7 @@ tasks:
         contains: not_found
         hint: Run the last step, for customer 99.
   - id: migrate-v2
+    afterPart: 1
     type: python
     title: Move a script from v1 to v2
     instructions: |
@@ -184,6 +186,7 @@ tasks:
       def is_deprecated(url):
           return "v1" in url
   - id: read-openapi
+    afterPart: 2
     type: case
     title: Read an OpenAPI description
     instructions: A client's invoicing provider sent this extract from their OpenAPI file. Answer from what it says.
@@ -397,6 +400,8 @@ docs:
 videos: []
 ---
 
+<Part title="Breaking changes, versions and retiring them" />
+
 ## In this lesson
 
 An API is a promise: "send this, and I'll answer like that". This lesson is about what happens when that promise has to change, and how to read the promise in the first place:
@@ -459,11 +464,15 @@ v2 name is: []
 
 No error at all. Just an empty name. The same happens in Python with `customer.get("name")`, which gives `None` instead of crashing. That's the **quiet** kind: a thousand invoices go out addressed to nobody, and nobody notices for a week. That's why API teams take breaking changes so seriously.
 
-<details>
-<summary>Quick check: an API adds a new optional field, `phone`, to its customer answers. Breaking or not?</summary>
+<Check
+  question="An API adds a new optional field, `phone`, to its customer answers. Breaking or not?"
+  options={["Not breaking: existing callers just ignore the new field", "Breaking: every caller gets a field it never asked for", "Breaking, unless it's released as a new version"]}
+  answer={0}
+>
 
 Not breaking. Existing callers just ignore the new field.
-</details>
+
+</Check>
 
 ## Versions
 
@@ -495,11 +504,15 @@ Every row except email would break a v1 caller. Even the error body changed shap
 
 That's a lot of change, and it's exactly why it's a new version and not a quiet update to v1.
 
-<details>
-<summary>Quick check: v2 adds `email`, which v1 didn't have. On its own, would adding it to v1 have been a breaking change?</summary>
+<Check
+  question="v2 adds `email`, which v1 didn't have. On its own, would adding it to v1 have been a breaking change?"
+  options={["Yes: any change to the answer's shape is a breaking change", "No: adding a field is non-breaking. The renamed, moved and wrapped fields forced v2", "Yes, because v1 callers would crash on a field they don't know"]}
+  answer={1}
+>
 
 No. Adding a field is non-breaking. It's the renamed, moved and re-wrapped fields that forced a new version.
-</details>
+
+</Check>
 
 ## Deprecation and sunset
 
@@ -544,11 +557,15 @@ A script that logs a warning whenever it sees a `Deprecation` header gets months
 
 Not every API sends these headers. Many announce deprecations only by email or in their changelog. So reading those matters too.
 
-<details>
-<summary>Quick check: a response has `deprecation: true` but no sunset date. Is the endpoint about to stop working?</summary>
+<Check
+  question="A response has `deprecation: true` but no sunset date. Is the endpoint about to stop working?"
+  options={["Yes: deprecated means it stops working today", "No, and without a sunset date it never will", "Not necessarily today, but it's on its way out: plan to move"]}
+  answer={2}
+>
 
 Not necessarily today, but it's on its way out. Plan to move to its replacement, and watch the changelog for a date.
-</details>
+
+</Check>
 
 ## Changelogs
 
@@ -569,6 +586,8 @@ Added: optional "per_page" on /products.
 Notice what it gives you: **when** each change happened, **what** changed, and which ones will **break** your code. Versions often follow the **semantic versioning** you met with packages: a bump in the first number (1.x to 2.0) means breaking changes, a bump in the second (1.3 to 1.4) means additions.
 
 The changelog is the first thing to read when an integration suddenly fails ("did they change something last night?"), and the thing to check regularly for any API a client depends on.
+
+<Part title="OpenAPI and Swagger UI" />
 
 ## OpenAPI: a description computers can read
 
@@ -635,11 +654,15 @@ security:
 
 That says: "every request needs an API key, in a header called `X-Invoicely-Key`". And `enum: [draft, sent, paid, overdue]` on a parameter means "one of these values only".
 
-<details>
-<summary>Quick check: a parameter says `in: query` and `name: status`. How do you send it?</summary>
+<Check
+  question="A parameter says `in: query` and `name: status`. How do you send it?"
+  options={["In the path, like `/invoices/overdue`", "In the body, as `status` in the JSON", "In a header called `status`", "In the query string, like `/invoices?status=overdue`"]}
+  answer={3}
+>
 
 In the query string, after a `?` in the address, like `/invoices?status=overdue`.
-</details>
+
+</Check>
 
 ## Swagger UI: docs you can try
 
@@ -657,11 +680,13 @@ Because the page is generated from the file, it's always in step with it. That's
 
 Other tools read the same file too: Postman can import it as a ready-made collection of requests, and test tools can check that the real API answers the way the file promises.
 
-<details>
-<summary>Quick check: why is Swagger UI less likely to be out of date than hand-written docs?</summary>
+<Check question="Why is Swagger UI less likely to be out of date than hand-written docs? Answer in a sentence or two.">
 
 It's generated from the OpenAPI file every time. If the file is updated, the page is too. And many teams generate the file from their code, so all three stay in step.
-</details>
+
+</Check>
+
+<Part title="SDKs, and reading any API's docs" />
 
 ## SDKs: the API as ordinary functions
 
@@ -716,11 +741,15 @@ The calling code never sees an address, a status code or the `data` wrapper. A r
 - **For**: much less code, auth and errors and paging handled for you, and a new API version is often just an SDK update.
 - **Against**: it's one more package to keep updated, it can hide what's really being sent (which makes debugging harder), and it may lag behind new API features.
 
-<details>
-<summary>Quick check: an API's SDK has a function `client.invoices.list(status="overdue")`. What request does it probably send?</summary>
+<Check
+  question="An API's SDK has a function `client.invoices.list(status='overdue')`. What request does it probably send?"
+  options={["None over the network: an SDK keeps its own copy of the data", "Something like `GET /invoices?status=overdue`, with the auth header added", "Something like `POST /invoices/list`, with the status in the body"]}
+  answer={1}
+>
 
 Something like `GET /invoices?status=overdue`, with the auth header added, then it reads the JSON and returns the invoices.
-</details>
+
+</Check>
 
 ## Reading any API's docs: a checklist
 
@@ -749,6 +778,16 @@ Here's the checklist filled in for Groundwork's own practice API, from everythin
 | Changelog | None. Only the deprecation headers on v1. A real client would ask about that |
 
 If a vendor can't answer most of these, that's important information for your client.
+
+<Check
+  question="A vendor's docs list every endpoint clearly, but say nothing about rate limits, a sandbox or deprecation. What does that mean for your estimate?"
+  options={["Nothing: the endpoints are all the integration actually uses", "It means the API has no rate limits, so the work will be quicker", "They're risks to write into the estimate, and to raise with the client"]}
+  answer={2}
+>
+
+They're risks. Missing items on the checklist don't mean the limits don't exist: you'll find them out in production instead, when it's expensive. Write them into the estimate, and ask the vendor before the client signs.
+
+</Check>
 
 <ConsultantNote>
 "How long will the integration take?" depends heavily on the docs. Ten minutes with this checklist before you estimate tells you whether it's a two-day job or a two-week job. Missing rate-limit details, no sandbox or no deprecation policy are all risks to write into your estimate, and to raise with the client before they sign with that vendor.

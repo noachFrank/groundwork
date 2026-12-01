@@ -225,6 +225,8 @@ docs:
 videos: []
 ---
 
+<Part title="How publishing works, and repositories on GitHub" />
+
 ## In this lesson
 
 The Stage 1 milestone. You'll put a page on the public internet, with an address you can send to anyone.
@@ -302,11 +304,23 @@ origin	..\shared-copy.git (push)
 
 Then `git push -u github main` sends main to GitHub. It's the same push as before, with a different remote name: "send my main to the remote called github, and remember it".
 
-<details>
-<summary>Quick check: why does the GitHub repository have to be created empty?</summary>
+<Check question="Why does the GitHub repository have to be created empty? Answer in a sentence or two.">
 
 Your laptop already has the history. If GitHub's copy started with its own commit, like a README, the two histories wouldn't match, and your push would be rejected because the remote has work you don't have.
-</details>
+
+</Check>
+
+<Check
+  question="Your `my-site` repository already has a remote called `origin`. How do you add GitHub as well?"
+  options={["Delete the repository and clone it from GitHub", "Run `git remote add origin` again with GitHub's address", "Add it as a second remote with another name, like `github`"]}
+  answer={2}
+>
+
+Add it as a second remote with its own name: `git remote add github https://github.com/YOUR-USERNAME/my-first-site.git`. A repository can have several remotes. Using `origin` again fails with `remote origin already exists`.
+
+</Check>
+
+<Part title="Signing in, checking your page, and GitHub Pages" />
 
 ## Signing in from Git
 
@@ -341,11 +355,15 @@ These need GitHub, so they can't be shown from a real run here. What you'd see, 
 - **`Permission denied`** or a **403** error: you're signed in, but as a different GitHub account than the one that owns the repository.
 - **The sign-in window never appears**: look behind your other windows. It sometimes opens underneath.
 
-<details>
-<summary>Quick check: a website tells you to paste your GitHub password into the terminal when Git asks. Should you?</summary>
+<Check
+  question="A website tells you to paste your GitHub password into the terminal when Git asks. Should you?"
+  options={["Yes, that's how Git signs in to GitHub", "Only if you've turned on two-step sign-in", "No, use the browser sign-in that Git Credential Manager opens"]}
+  answer={2}
+>
 
 No. GitHub doesn't accept account passwords from Git any more, and it isn't safe. Use the browser sign-in that Git Credential Manager opens.
-</details>
+
+</Check>
 
 ## Using AI for this, the right way
 
@@ -376,11 +394,15 @@ Check the name, and check you're in my-site.
 
 Notice the address bar in the browser: it starts `file:///C:/Users/...`. That means the browser is reading a file straight off your disk. Only you can see it. Once the page is published, the address starts `https://`, and it's coming from GitHub's server.
 
-<details>
-<summary>Quick check: you send a friend the address from your browser's address bar after `start index.html`. Can they open it?</summary>
+<Check
+  question="You send a friend the address from your browser's address bar after `start index.html`. Can they open it?"
+  options={["No, it's a `file:///` address pointing at your own disk", "Yes, any address in the address bar can be shared", "Yes, as long as your computer is switched on"]}
+  answer={0}
+>
 
 No. It's a `file:///` address, pointing at a file on your own disk. Their browser can't reach your computer. They need the `https://...github.io/...` address once the page is published.
-</details>
+
+</Check>
 
 ## GitHub Pages
 
@@ -401,11 +423,17 @@ When a browser asks for that address, GitHub's server sends back `index.html` fr
 
 Pages only sends files. It doesn't run any code on its server, and has no database. That's fine for your page, and for a lot of real websites. What it means is the next section but one.
 
-<details>
-<summary>Quick check: your repository has index.html and about.html. Which one does a visitor see at `https://you.github.io/my-first-site/`?</summary>
+<Check
+  question="Your repository has index.html and about.html. Which one does a visitor see at `https://you.github.io/my-first-site/`?"
+  options={["about.html, because it was added last", "index.html, the file a server sends when no page is named", "A list of both files to choose from"]}
+  answer={1}
+>
 
 index.html. It's the file a server sends when the address doesn't name a page. about.html is at `.../my-first-site/about.html`.
-</details>
+
+</Check>
+
+<Part title="Deploying, static sites, and what public means" />
 
 ## Deployment
 
@@ -425,11 +453,15 @@ When you push, GitHub starts a job to rebuild your site. You can watch it in the
 
 If the live site still shows the old version after the green tick, your browser is probably showing a saved copy. Press **Ctrl+F5** to make it fetch the page fresh.
 
-<details>
-<summary>Quick check: you commit a change to your page, but don't push. Is the live site updated?</summary>
+<Check
+  question="You commit a change to your page, but don't push. Is the live site updated?"
+  options={["Yes, GitHub sees every commit straight away", "Yes, after about a minute", "No, GitHub only sees it, and deploys it, when you push"]}
+  answer={2}
+>
 
 No. The commit is only on your laptop. GitHub only sees it, and deploys it, when you push.
-</details>
+
+</Check>
 
 ## Static sites
 
@@ -447,11 +479,15 @@ Compare it with Groundwork itself. Groundwork has a backend: the server process 
 
 Many real business websites are static. When a site needs logins, a database or payments, it needs a backend too. That's Stage 3.
 
-<details>
-<summary>Quick check: a bakery wants a website with its opening hours, menu and a map. Does it need a backend?</summary>
+<Check
+  question="A bakery wants a website with its opening hours, menu and a map. Does it need a backend?"
+  options={["No, information that rarely changes works as a static site", "Yes, every business website needs a backend", "Yes, because a map needs a database"]}
+  answer={0}
+>
 
 No. That's all information that rarely changes, so a static site is enough, and much cheaper and safer.
-</details>
+
+</Check>
 
 ## What "public" really means
 
@@ -473,11 +509,15 @@ So before anything goes into a public repository:
 Anyone in the world can open it, and search engines may find it. Don't put your address, phone number, or anything else private on it. Remember *Asking questions that get good answers*: private data stays private.
 </Callout>
 
-<details>
-<summary>Quick check: you put your phone number on the page, push, then remove it and push again. Is it private again?</summary>
+<Check
+  question="You put your phone number on the page, push, then remove it and push again. Is it private again?"
+  options={["Yes, the latest version doesn't have it", "No, it's still in the earlier commit, and may already be copied", "Yes, once GitHub rebuilds the site"]}
+  answer={1}
+>
 
 No. It's still in the earlier commit, which anyone can read in the public repository, and someone may already have seen or copied the page. Don't publish private details in the first place.
-</details>
+
+</Check>
 
 <ConsultantNote>
 "Do we really need a server for this?" is a question that saves clients money. Many small business sites would be faster, safer and nearly free as static sites. Recognizing when the simple option is enough is good consulting.

@@ -293,6 +293,8 @@ docs:
 videos: []
 ---
 
+<Part title="What small scripts are for, and CSV files" />
+
 ## In this lesson
 
 - What makes a job worth automating with a small script.
@@ -321,11 +323,15 @@ Good candidates are jobs that are all three of these:
 
 A quick way to size it up: if a person spends an hour a week on it, that's about 50 hours a year. Even a script that takes a day to write and test pays for itself several times over.
 
-<details>
-<summary>Quick check: is "write a thank-you note to each new client" a good job for a small script?</summary>
+<Check
+  question="Is 'write a thank-you note to each new client' a good job for a small script?"
+  options={["Yes. It's repetitive, and it's done on a computer", "Not really. Each note needs judgment, so it isn't rule-based", "Yes, as long as there are more than a hundred clients"]}
+  answer={1}
+>
 
 Not really. It's repetitive and on a computer, but it isn't rule-based: each note needs judgment about the client. A script could fill in names and dates in a template, but the thinking is the part that matters.
-</details>
+
+</Check>
 
 ## The shape of most scripts
 
@@ -351,11 +357,15 @@ read_rows(text)  →  rows  →  totals_by_category(rows)  →  totals  →  wri
 
 That has a real benefit when something goes wrong, from *Debugging when there's no error message*: you can print what comes out of each function and see straight away which step is wrong. If `rows` looks right but `totals` doesn't, the bug is in `totals_by_category`.
 
-<details>
-<summary>Quick check: a script that reads a JSON list of orders and prints how many there are. Which of the three steps does it have?</summary>
+<Check
+  question="A script that reads a JSON list of orders and prints how many there are. Which of the three steps does it have?"
+  options={["Only read and work it out, since nothing is saved to a file", "Only work it out, because counting is the whole job", "All three: read, work it out, and write"]}
+  answer={2}
+>
 
 All three. Read (`json.loads` the text), work it out (count the orders, for example with `len`), write (here, `print` the number to the screen instead of saving a file).
-</details>
+
+</Check>
 
 ## CSV files
 
@@ -393,11 +403,17 @@ Two things to know:
 - **Everything in a CSV is text.** There's no difference between the number 42.50 and the text "42.50": it's all just characters in a file. A program reading it gets text, and has to convert numbers itself.
 - **A value with a comma in it gets quote marks around it**, like `"Lunch, with client"`, so the comma isn't mistaken for a column break. That's one reason to let Python's `csv` module do the reading instead of doing it by hand: it understands these rules.
 
-<details>
-<summary>Quick check: in the CSV above, what's the value in the description column of the third row?</summary>
+<Check
+  question="In the CSV above, what's the value in the description column of the third row?"
+  options={["`Taxi`", "`Design tool`", "`Travel`", "`18.00`"]}
+  answer={0}
+>
 
 `Taxi`. The third row (after the header) is `2026-03-04,Travel,Taxi,18.00`, and description is the third column.
-</details>
+
+</Check>
+
+<Part title="Reading, grouping and sorting rows" />
 
 ## Reading a CSV: csv.DictReader
 
@@ -481,11 +497,15 @@ KeyError: 'Amount'
 
 A KeyError when reading a CSV almost always means a column name doesn't match the header. Print `rows[0]` to see the real keys.
 
-<details>
-<summary>Quick check: a CSV's header is `name,price`. You read it with DictReader. What type is `rows[0]["price"]`?</summary>
+<Check
+  question="A CSV's header is `name,price`. You read it with DictReader. What type is `rows[0]['price']`?"
+  options={["A float, like `9.99`", "An int, rounded to `10`", "Text (a string), like `'9.99'`"]}
+  answer={2}
+>
 
 Text (a string), like `'9.99'`. Everything in a CSV is text. Use `float(rows[0]["price"])` to get a number.
-</details>
+
+</Check>
 
 ## Checking for a key: in and not in
 
@@ -532,11 +552,15 @@ KeyError: 'Food'
 
 `if "Food" not in totals:` lets you spot that first, and set it up before you add to it. That's the heart of grouping.
 
-<details>
-<summary>Quick check: with `stock = {"apples": 0}`, what's `"apples" in stock`?</summary>
+<Check
+  question="With `stock = {'apples': 0}`, what's `'apples' in stock`?"
+  options={["`False`, because its value is 0", "`True`, because the key is there", "`0`, the value it holds"]}
+  answer={1}
+>
 
 True. The key exists, even though its value is 0. `in` checks whether the key is there, not what it holds.
-</details>
+
+</Check>
 
 ## Grouping with a dictionary
 
@@ -607,11 +631,15 @@ for row in rows:
 
 Change `row["category"]` to `row["customer"]` and it's totals per customer. Per month, per city, per anything. It's one of the most useful shapes in all of programming.
 
-<details>
-<summary>Quick check: what goes wrong if you write `totals[key] = float(row["amount"])`, without the `totals[key] +` part?</summary>
+<Check
+  question="What goes wrong if you write `totals[key] = float(row['amount'])`, without the `totals[key] +` part?"
+  options={["Python stops with a KeyError on the very first row", "Each row replaces the total, so you get the last amount, not the sum", "Nothing. Python adds it to what's already there"]}
+  answer={1}
+>
 
 Each row **replaces** the category's total instead of adding to it, so you get the last amount for each category, not the sum. Travel would be 34.0 instead of 94.5. No error: a silent bug.
-</details>
+
+</Check>
 
 ## Sorting with sorted()
 
@@ -651,11 +679,17 @@ Travel 94.5
 
 So `for category in sorted(totals):` goes through the categories alphabetically, and `totals[category]` looks up each one's total. `sorted()` doesn't change `totals` itself: it makes a sorted copy of the keys, and the dictionary stays as it was.
 
-<details>
-<summary>Quick check: what does `sorted({"b": 1, "a": 2})` give?</summary>
+<Check
+  question="What does `sorted({'b': 1, 'a': 2})` give?"
+  options={["`{'a': 2, 'b': 1}`", "`[1, 2]`", "`[2, 1]`", "`['a', 'b']`"]}
+  answer={3}
+>
 
 `['a', 'b']`: the keys, in order. Not the values, and not a dictionary.
-</details>
+
+</Check>
+
+<Part title="Writing files safely" />
 
 ## Writing files
 
@@ -724,11 +758,15 @@ FileNotFoundError: [Errno 2] No such file or directory: 'reprot.txt'
 
 The exercise's starter reads `report.txt` back at the end, but until you've written `write_report`, there's no such file. So it wraps the read in `try` and `except FileNotFoundError`, from *Reading errors and tracebacks*, and prints a friendly note instead of crashing. That's a fair use of `except`: a specific error you expect, handled sensibly.
 
-<details>
-<summary>Quick check: what does `f.write(f"{name}: {total:.2f}\n")` write if name is "Food" and total is 31.2?</summary>
+<Check
+  question="What does `f.write(f'{name}: {total:.2f}\n')` write if name is 'Food' and total is 31.2?"
+  options={["`Food: 31.2`, then a line break", "`Food: 31.20\\n`, with the `\\n` written as text", "`Food: 31.20`, then a line break", "`name: total`, then a line break"]}
+  answer={2}
+>
 
 `Food: 31.20`, followed by a line break.
-</details>
+
+</Check>
 
 ### Why `with`: closing the file
 
@@ -771,11 +809,11 @@ ValueError: I/O operation on closed file.
 
 "I/O" means input and output: reading and writing. If you see this, check your indentation: every `f.write` belongs inside the `with` block.
 
-<details>
-<summary>Quick check: your script writes a report, but the file is empty when you open it. The script crashed halfway. Why might `with` have helped?</summary>
+<Check question="Your script writes a report, but the file is empty when you open it. The script crashed halfway. Why might `with` have helped? Answer in a sentence or two.">
 
 `with` closes the file even when an error happens inside the block, so everything written before the crash is saved. Without it, the text may still have been waiting to be saved when the program stopped.
-</details>
+
+</Check>
 
 ## Line breaks: \n
 
@@ -805,11 +843,15 @@ Seen with `repr`, which shows the special characters instead of acting on them, 
 
 That's what a text file really is: one long string, with `\n` wherever a line ends. Notepad shows each `\n` as a line break.
 
-<details>
-<summary>Quick check: how many lines does `f.write("a\nb\nc\n")` write?</summary>
+<Check
+  question="How many lines does `f.write('a\nb\nc\n')` write?"
+  options={["Three: `a`, `b` and `c`", "One, because it's a single `f.write`", "Four, counting an empty one at the end"]}
+  answer={0}
+>
 
 Three: `a`, `b` and `c`, each ending with a line break.
-</details>
+
+</Check>
 
 ## "w" versus "a"
 
@@ -842,11 +884,15 @@ Which do you want?
 - A **report**, like the exercise, should be `"w"`. Running it again should replace last month's report, not pile this month's under it.
 - A **log** (a running record of what happened, like the log files from *Bash: the language of servers*) should be `"a"`, so the history builds up.
 
-<details>
-<summary>Quick check: you run the exercise's `write_report` three times. How many lines does report.txt have?</summary>
+<Check
+  question="You run the exercise's `write_report` three times. How many lines does report.txt have?"
+  options={["Nine, three added by each run", "Three, the same as after one run", "One, the last line written"]}
+  answer={1}
+>
 
 Three, one per category, the same as after one run. `"w"` empties the file each time before writing. With `"a"`, it would have nine.
-</details>
+
+</Check>
 
 ## Run new scripts on a copy
 
@@ -886,11 +932,11 @@ An ordinary KeyError, easy to fix. But look at `expenses.csv` afterwards: it's *
 
 Once a script has proved itself on copies, you can run it on the real thing with confidence. The exercise follows this rule: it reads from `EXPORT` and writes to a separate `report.txt`.
 
-<details>
-<summary>Quick check: why is writing the output to a different file from the input so much safer?</summary>
+<Check question="Why is writing the output to a different file from the input so much safer? Answer in a sentence or two.">
 
 Because opening with "w" empties a file immediately. If the output is a different file, a crash or bug can only spoil the output. The input is untouched, so you just fix the script and run it again.
-</details>
+
+</Check>
 
 <ConsultantNote>
 A script that saves a client's office manager two hours a month is often worth more to them than a big new system. Look for these during discovery: ask "what do you do every week that feels like copying and pasting?" The answers are often quick, cheap wins that build trust. And when you hand a script over, say plainly which file it reads, which it writes, and that it never changes the original.

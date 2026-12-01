@@ -263,6 +263,8 @@ docs:
 videos: []
 ---
 
+<Part title="Silent bugs: reproducing and narrowing down" />
+
 ## In this lesson
 
 - Why the worst bugs are the ones that **don't** crash.
@@ -312,11 +314,15 @@ A bug that gives a wrong answer without crashing is called a **silent bug**. It'
 
 Finding silent bugs takes a method, not luck. The rest of this lesson is that method, applied to this exact script.
 
-<details>
-<summary>Quick check: a script prints a total with no error. Does that mean it's right?</summary>
+<Check
+  question="A script prints a total with no error. Does that mean it's right?"
+  options={["Yes. If anything were wrong, Python would show an error", "Only if the number looks about right", "No. You only know by comparing it with an answer you worked out"]}
+  answer={2}
+>
 
 No. "No error" only means Python could run every line. It says nothing about whether the answer is right. You find out by comparing it with an answer you've worked out yourself.
-</details>
+
+</Check>
 
 ## The method
 
@@ -360,11 +366,11 @@ Writing the expected answer in a comment next to it, like `# should be 45`, is a
 
 Small examples also make the next steps easier. With one item, there's one price to follow through the code, not forty.
 
-<details>
-<summary>Quick check: why is "one item at 50, with 10% off" a better reproduction than a real customer's 40-item basket?</summary>
+<Check question="Why is 'one item at 50, with 10% off' a better reproduction than a real customer's 40-item basket? Answer in a sentence or two.">
 
 You can work out the right answer (45) in your head, so you know instantly whether the result is wrong. With 40 items you'd need a calculator just to know what to expect, and there's far more to follow through the code.
-</details>
+
+</Check>
 
 ## Step 2: narrow it down
 
@@ -414,11 +420,17 @@ Read it:
 
 Right in, wrong out: the bug is **inside `apply_discount`**. That function is one line, `return price - percent`. Now look at it with fresh eyes: it takes away **10**, not **10%**. Found it.
 
-<details>
-<summary>Quick check: a function gets a list of prices with one missing, and gives back the wrong total. Is the bug in that function?</summary>
+<Check
+  question="A function gets a list of prices with one missing, and gives back the wrong total. Is the bug in that function?"
+  options={["Not necessarily. The data going in was already wrong, so look earlier", "Yes. It gave the wrong total, so the bug must be inside it", "Yes. The bug is always where you first notice the problem"]}
+  answer={0}
+>
 
 Not necessarily. The data going in was already wrong, so the bug is somewhere **earlier**, in whatever built that list. The function might be fine. (Remember *crash versus cause* from *Python: functions in depth*: where you notice a problem often isn't where it started.)
-</details>
+
+</Check>
+
+<Part title="Looking at real values, fixing and checking" />
 
 ## Step 3: look at the real values
 
@@ -450,11 +462,15 @@ If a debug print doesn't appear at all, that's information too: the program neve
 
 Print debugging works everywhere, including Groundwork's editor, which is why the exercise uses it.
 
-<details>
-<summary>Quick check: you add `print(start)` and `print(end)` and get two lines, `3` and `6`. What would make that output easier to read?</summary>
+<Check
+  question="You add `print(start)` and `print(end)` and get two lines, `3` and `6`. What would make that output easier to read?"
+  options={["Printing them in the opposite order, end first", "Using a debugger, because print can only show one value", "Labels, like `print('start', start, 'end', end)`"]}
+  answer={2}
+>
 
 Labels: `print("start", start, "end", end)` gives `start 3 end 6` on one line, so you can't mix them up.
-</details>
+
+</Check>
 
 ### A first look at debuggers
 
@@ -509,11 +525,15 @@ This page was asked for, and the debugger shows `start` is already 3 on page 1. 
 
 You don't need the debugger for this course: prints do the same job, and `breakpoint()` doesn't work in Groundwork's editor, only in a real terminal. But when you meet one in an editor, it's the same idea as print debugging, with more power: pause, look at real values, step on.
 
-<details>
-<summary>Quick check: the debugger is paused on the line `end = start + per_page`. Has `end` been set yet?</summary>
+<Check
+  question="The debugger is paused on the line `end = start + per_page`. Has `end` been set yet?"
+  options={["Yes. The line shown is the one that just ran", "No. The line shown is the next one to run", "Yes, as soon as the debugger pauses anywhere"]}
+  answer={1}
+>
 
 No. The line shown is the **next** one to run. Type `n` to run it, and then `end` exists.
-</details>
+
+</Check>
 
 ## Step 4: fix the cause, not the symptom
 
@@ -555,11 +575,11 @@ A good test of a fix: could you explain **why** it's right, in a sentence? "10% 
 
 The exercise's tests do steps 1 to 3 for you: they check pages 1, 2 and 3, and also a different page size, which catches a symptom-style fix.
 
-<details>
-<summary>Quick check: your fix makes the reproduction give the right answer. Why run the other cases too?</summary>
+<Check question="Your fix makes the reproduction give the right answer. Why run the other cases too? Answer in a sentence or two.">
 
 Because a fix can make the one example right while leaving the bug elsewhere (a special case), or break something that used to work. Only checking several cases shows the cause is really fixed.
-</details>
+
+</Check>
 
 ## Change one thing at a time
 
@@ -588,11 +608,17 @@ Now `return` is inside the loop, so the function returns after the very first pr
 
 **Change one thing, then run it again.** If the result improves, keep the change. If it gets worse, undo just that one change. Each run then tells you exactly what one change did. It feels slower, and it's much faster.
 
-<details>
-<summary>Quick check: you change two lines and the bug is gone. Which change fixed it?</summary>
+<Check
+  question="You change two lines and the bug is gone. Which change fixed it?"
+  options={["The second one, since it was the last change you made", "Both of them. It took the two together to fix it", "You can't tell until you undo one and run it again"]}
+  answer={2}
+>
 
 You can't tell. Maybe one, maybe both, and the other might have broken something you haven't noticed yet. Undo one, run it again, and you'll know.
-</details>
+
+</Check>
+
+<Part title="Slicing, asking what changed, and injection" />
 
 ## Slicing: a chunk of a list
 
@@ -651,11 +677,15 @@ IndexError: list index out of range
 
 That's the IndexError from *Reading errors and tracebacks*. A slice never gives an IndexError. That's handy for pages (the last page can be short), but it also means a slice with the wrong positions **fails silently**: you just get the wrong items, or an empty list. That's exactly what's happening to the shop's last page.
 
-<details>
-<summary>Quick check: with the list above, what's `items[1:2]`? Is it `"Desk"`?</summary>
+<Check
+  question="With the list above, what's `items[1:2]`?"
+  options={["`'Desk'`, the item at position 1", "`['Desk']`, a list with one item", "`['Desk', 'Chair']`, positions 1 and 2", "`['Lamp', 'Desk']`, the first two"]}
+  answer={1}
+>
 
 It's `['Desk']`: a **list** with one item in it. A slice always gives back a list, even if it has one item, or none. `items[1]` would give `"Desk"` on its own.
-</details>
+
+</Check>
 
 ### Pages are counted from 1, positions from 0
 
@@ -723,11 +753,15 @@ There's the story. The commit changed the "First page" link from `page=0` to `pa
 
 For packages and settings, the same question works with different tools: release notes, or asking "did anyone change anything on Tuesday?" Often someone did.
 
-<details>
-<summary>Quick check: a report export started giving wrong totals on the 3rd of March. What's the first thing worth looking at?</summary>
+<Check
+  question="A report export started giving wrong totals on the 3rd of March. What's the first thing worth looking at?"
+  options={["Read the whole export code from the top, line by line", "Run the biggest export from that day again", "Wait and see whether it happens again next month", "What changed on or just before the 3rd of March"]}
+  answer={3}
+>
 
 What changed on or just before the 3rd of March: `git log --since=` a day or two before, any deployment that day, package updates, and settings changes. Also check the data itself: was the 3rd the first time something unusual appeared in it?
-</details>
+
+</Check>
 
 ## Other habits that help
 
@@ -768,11 +802,11 @@ When text that people type gets treated as part of a command, it's called **inje
 
 The fix is never "ask customers not to type apostrophes". It's to keep typed text and commands strictly separate, and every database tool has a proper way to do that. You'll learn it properly in the security part of the course. For now, the lesson for debugging is: **when an odd character, like a quote mark, breaks something, look twice.** It may be a security hole, not just a bug.
 
-<details>
-<summary>Quick check: why does O'Brien break the command, but Smith doesn't?</summary>
+<Check question="Why does O'Brien break the command, but Smith doesn't? Answer in a sentence or two.">
 
 The command puts the surname between quote marks. O'Brien contains a quote mark of its own, which ends the quoted text early, so the rest of the name is read as part of the command.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Clients rarely report bugs precisely. "It's broken sometimes" is normal. Turning that into "it fails for surnames with apostrophes since last Tuesday's update" is a valuable skill. It's careful questions plus this method, and it's what makes clients trust you with their systems.

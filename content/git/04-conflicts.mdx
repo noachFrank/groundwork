@@ -186,6 +186,8 @@ docs:
 videos: []
 ---
 
+<Part title="Changing text with -replace, and what a conflict is" />
+
 ## In this lesson
 
 - Why merges sometimes stop with a **conflict**, and why that's Git being careful, not broken.
@@ -254,11 +256,15 @@ The changed copy only existed on the screen. It's `| Set-Content index.html` tha
 Get-Content : A parameter cannot be found that matches parameter name 'replace'.
 ```
 
-<details>
-<summary>Quick check: you run `(Get-Content page.html) -replace 'cat', 'dog'` and see "dog" on screen. Does page.html now say dog?</summary>
+<Check
+  question="You run `(Get-Content page.html) -replace 'cat', 'dog'` and see 'dog' on screen. Does page.html now say dog?"
+  options={["Yes, `-replace` changes the file directly", "No, nothing wrote it back to the file", "Only after you commit the change"]}
+  answer={1}
+>
 
 No. Nothing wrote it back. Add `| Set-Content page.html` to the end to save the change.
-</details>
+
+</Check>
 
 ## When Git can't decide
 
@@ -315,11 +321,15 @@ fatal: cannot switch branch while merging
 
 You have to finish the merge, or cancel it.
 
-<details>
-<summary>Quick check: two branches changed the same file, but in completely different places. Will merging them conflict?</summary>
+<Check
+  question="Two branches changed the same file, but in completely different places. Will merging them conflict?"
+  options={["Yes, any two changes to the same file conflict", "Only if both branches have more than one commit", "No, Git combines changes in different places by itself"]}
+  answer={2}
+>
 
 No. Conflicts are about the same lines, not the same file. Git combines changes in different places by itself.
-</details>
+
+</Check>
 
 ## What a conflict looks like
 
@@ -349,11 +359,17 @@ These are **conflict markers**. Read the file in three parts:
 
 The markers are just text. Git put them into the file so you can see both versions side by side. They aren't HTML, and if they're left in, the browser will show them on the page as plain text.
 
-<details>
-<summary>Quick check: you're on main, merging a branch called fix-prices. Which version is above the `=======` line?</summary>
+<Check
+  question="You're on main, merging a branch called fix-prices. Which version is above the `=======` line?"
+  options={["Main's version, the branch you're on", "fix-prices' version, the branch coming in", "Whichever version was committed most recently"]}
+  answer={0}
+>
 
 Main's version, the branch you're on (HEAD). fix-prices' version is below it.
-</details>
+
+</Check>
+
+<Part title="Backing out of a conflict, and resolving it" />
 
 ## Backing out: git merge --abort
 
@@ -379,11 +395,15 @@ The markers are gone, main's title is back, and the status is clean. Nothing was
 
 You can abort any time **before** you commit the merge. It's the "get me out of here" button, and knowing it's there makes conflicts much less stressful.
 
-<details>
-<summary>Quick check: you abort a merge. Is the other branch's work deleted?</summary>
+<Check
+  question="You abort a merge. Is the other branch's work deleted?"
+  options={["Yes, aborting throws away the other branch's commits", "No, the other branch is untouched. Only the merge is cancelled", "Only the conflicted lines are deleted"]}
+  answer={1}
+>
 
 No. The other branch is untouched. Aborting only cancels the merge in progress. You can merge again whenever you like.
-</details>
+
+</Check>
 
 ## Opening Notepad from the terminal
 
@@ -405,11 +425,15 @@ So if you run `git add` while Notepad is still open with unsaved changes, Git st
 
 (This is different from Git opening Notepad for a commit message, as in *Install Git and make your first commits*. Then **Git** waits until you close Notepad. When you open Notepad yourself, nothing waits.)
 
-<details>
-<summary>Quick check: you edit the file in Notepad, but forget to press Ctrl+S, then close it and click "Don't save". What's in the file?</summary>
+<Check
+  question="You edit the file in Notepad, but forget to press Ctrl+S, then close it and click 'Don't save'. What's in the file?"
+  options={["Your edits, because Notepad saves when it closes", "An empty file", "The old version, still with the conflict markers"]}
+  answer={2}
+>
 
 The old version, still with the conflict markers. `Get-Content index.html` will show them. Open it again, make the changes, and save this time.
-</details>
+
+</Check>
 
 ## Resolving it
 
@@ -475,11 +499,15 @@ The `U` means unmerged. Finish editing the file, `git add` it, then commit.
 Git won't stop you committing a file that still has `<<<<<<<` in it, once you've staged it. Staging means "I've dealt with it", and Git takes your word. Those lines then break the code, or show up on the website for everyone to see. Always look over the file before you `git add` it.
 </Callout>
 
-<details>
-<summary>Quick check: you've deleted the markers and saved the file. Is the conflict resolved, as far as Git is concerned?</summary>
+<Check
+  question="You've deleted the markers and saved the file. Is the conflict resolved, as far as Git is concerned?"
+  options={["Yes, saving the file is enough", "Not yet: Git counts it resolved once you stage it with `git add`", "Yes, as soon as `git status` shows no markers"]}
+  answer={1}
+>
 
 Not yet. Git only counts it as resolved once you stage it with `git add`. Then `git commit` finishes the merge.
-</details>
+
+</Check>
 
 ## Fewer conflicts
 

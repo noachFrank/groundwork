@@ -35,6 +35,7 @@ predict:
   why: '"Real-time" means very different things to different people. If an hour-old number is fine, refreshing every few minutes is cheaper and more reliable than a live connection.'
 tasks:
   - id: live-lab
+    afterPart: 2
     type: lab
     lab: live
     title: Feel the difference
@@ -43,6 +44,7 @@ tasks:
 
       Run both at once and watch the numbers. How many requests does polling send to get the same updates that a WebSocket simply receives?
   - id: live-by-hand
+    afterPart: 2
     type: terminal
     title: Polling, a stream and a WebSocket, with curl
     instructions: |
@@ -318,6 +320,8 @@ videos:
     channel: Fireship
 ---
 
+<Part title="Polling and Server-Sent Events" />
+
 ## In this lesson
 
 - Why HTTP, on its own, can't push fresh data to a screen: **the client asks first**.
@@ -355,11 +359,11 @@ There are three common ways around this. Step through them, then the next sectio
 
 <Viz name="polling-vs-websockets" />
 
-<details>
-<summary>Quick check: a new chat message arrives at the server. Why can't the server just send it to your browser over HTTP?</summary>
+<Check question="A new chat message arrives at the server. Why can't the server just send it to your browser over HTTP? Answer in a sentence or two.">
 
 Because in HTTP the client has to ask first, and the server can only reply. Your browser's last request already got its answer, so there's no request waiting for the server to reply to.
-</details>
+
+</Check>
 
 ## Polling: keep asking
 
@@ -384,11 +388,15 @@ The waste grows with users. 10 people polling every 30 seconds is one request ev
 
 It's underrated, though. For a dashboard that changes hourly, or a screen people glance at, polling every minute is often exactly the right call.
 
-<details>
-<summary>Quick check: you poll every 5 seconds. Something changes on the server. What's the longest it can take to appear on screen?</summary>
+<Check
+  question="You poll every 5 seconds. Something changes on the server. What's the longest it can take to appear on screen?"
+  options={["About 2.5 seconds", "About 5 seconds", "It appears straight away"]}
+  answer={1}
+>
 
 About 5 seconds, if it changed just after your last request. On average, about half that.
-</details>
+
+</Check>
 
 ## Server-Sent Events: one answer that never ends
 
@@ -443,11 +451,17 @@ The status and headers came once, at the start. Then the messages arrived two se
 
 It suits notifications, news feeds, live scores and progress bars. It's also how AI chat tools stream their replies word by word: one request, and the answer keeps arriving.
 
-<details>
-<summary>Quick check: a page shows a live progress bar for a long upload being processed on the server. Which fits best?</summary>
+<Check
+  question="A page shows a live progress bar for a long upload being processed on the server. Which fits best?"
+  options={["Polling once a minute", "Server-Sent Events", "Reloading the whole page by hand"]}
+  answer={1}
+>
 
 Server-Sent Events: only the server needs to send updates, and it should feel live. (Polling every couple of seconds would also be perfectly acceptable.)
-</details>
+
+</Check>
+
+<Part title="WebSockets, SignalR, and what they cost" />
 
 ## WebSockets: an open line, both ways
 
@@ -489,11 +503,15 @@ In a browser, `new WebSocket("ws://localhost:4313")` does all of this, and the l
 
 It suits chat, multiplayer games, collaborative editing (several people typing in one document), and live trading screens: anything where both sides send often and delays matter.
 
-<details>
-<summary>Quick check: what status code says a connection has switched to WebSocket, and what does curl stop doing afterwards?</summary>
+<Check
+  question="What status code says a connection has switched to WebSocket, and what does curl stop doing afterwards?"
+  options={["`200 OK`, and it stops waiting for answers", "`101 Switching Protocols`, and it stops receiving messages", "`101 Switching Protocols`, and it stops sending requests"]}
+  answer={2}
+>
 
 `101 Switching Protocols`. After it, curl doesn't send any more requests: the server pushes messages down the open connection by itself.
-</details>
+
+</Check>
 
 ## SignalR
 
@@ -519,11 +537,15 @@ await connection.start();
 
 Microsoft also sells **Azure SignalR Service**, which holds all the open connections for you, so your own servers don't have to. That's the "managed service" in the client case below.
 
-<details>
-<summary>Quick check: a client's IT department blocks WebSockets on their network. Their app uses SignalR. Does it stop working?</summary>
+<Check
+  question="A client's IT department blocks WebSockets on their network. Their app uses SignalR. Does it stop working?"
+  options={["No: SignalR falls back to Server-Sent Events or long polling", "Yes: SignalR only works over WebSockets", "Only until their network is restarted"]}
+  answer={0}
+>
 
 No. SignalR falls back to Server-Sent Events or long polling automatically. It may be slightly less efficient, but it keeps working.
-</details>
+
+</Check>
 
 ## The cost of open connections
 
@@ -537,11 +559,11 @@ With an ordinary request, the server's work ends when it answers. With SSE and W
 
 None of these are reasons to avoid WebSockets when you need them. They're reasons not to use them when you don't, and to plan for them when you do.
 
-<details>
-<summary>Quick check: why does restarting a server hurt more with WebSockets than with polling?</summary>
+<Check question="Why does restarting a server hurt more with WebSockets than with polling? Answer in a sentence or two.">
 
 With polling, nothing is held open, so a restart just means a few requests fail and the next poll works. With WebSockets, every user's open connection is cut at the same moment, and they all reconnect together.
-</details>
+
+</Check>
 
 ## How to choose
 
@@ -551,6 +573,8 @@ With polling, nothing is held open, so a restart just means a few requests fail 
 | Only the server sends, and it should feel live | SSE |
 | Both sides send, instantly | WebSockets, or SignalR in a .NET shop |
 | You don't want to run the open connections yourself | A managed service, like Azure SignalR Service |
+
+<Part title="Turning real-time into a number, and diagrams" />
 
 ## Turning "real-time" into a number
 
@@ -565,11 +589,11 @@ Turn it into a number by asking:
 
 Then pick the **simplest** thing that meets the number. If staff glance at a screen every few minutes and orders arrive ten times an hour, "updated within 30 seconds" is more than enough, and polling every 30 seconds does it with no new technology at all. Write the number down: "orders on the wall screen are at most 30 seconds old". That's a requirement you can build and test.
 
-<details>
-<summary>Quick check: a client wants a "real-time" screen of today's sales total, for the managers' weekly meeting. What's your question, and your likely suggestion?</summary>
+<Check question="A client wants a real-time screen of today's sales total, for the managers' weekly meeting. What's your question, and your likely suggestion?">
 
 Ask how fresh it needs to be. For a weekly meeting, a total that's a few minutes old is fine, so polling every few minutes, or even refreshing when the page opens, is plenty.
-</details>
+
+</Check>
 
 ## Architecture diagrams
 
@@ -594,11 +618,15 @@ Reading it: the page, on the screen, asks the API every 30 seconds. The API asks
 
 The design task asks you to build a diagram like this for a delivery tracker, by placing parts into zones. Read the scenario's requirements carefully: each one rules some parts in or out, and some parts are traps.
 
-<details>
-<summary>Quick check: in a diagram, a "Database password" box is placed in the "Customer's phone" zone. What's wrong?</summary>
+<Check
+  question="In a diagram, a 'Database password' box is placed in the 'Customer's phone' zone. What's wrong?"
+  options={["Nothing, as long as the phone app needs a login", "Anything on the phone can be inspected, so it would be public", "It belongs in the Storage zone, next to the database"]}
+  answer={1}
+>
 
 Anything on the customer's phone can be inspected, so the password would be public. It belongs on your servers, in an environment variable, and the phone should only ever talk to your API.
-</details>
+
+</Check>
 
 <Callout title="The takeaway">
 Start with the need, not the technology. The simplest thing that meets the real requirement is usually the best design.

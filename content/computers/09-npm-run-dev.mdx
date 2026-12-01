@@ -173,6 +173,8 @@ docs:
 videos: []
 ---
 
+<Part title="npm scripts, npm init, and frontend and backend" />
+
 ## In this lesson
 
 - What `npm run dev` actually does. (It's simpler than it looks.)
@@ -215,11 +217,15 @@ it means there's no script called `dev` in that package.json. Open package.json 
 
 npm does one extra helpful thing: when it runs a script, it lets the command use programs from the project's own `node_modules`. That's how `vite` runs even though you never installed Vite on its own. It's one of the project's devDependencies, sitting in node_modules.
 
-<details>
-<summary>Quick check: a README says `npm run serve`. Where would you look to see what that actually runs?</summary>
+<Check
+  question="A README says `npm run serve`. Where would you look to see what that actually runs?"
+  options={["In npm's own list of built-in commands", "In the project's package.json, under scripts", "In the node_modules folder, in a package called serve"]}
+  answer={1}
+>
 
 In the project's package.json, in the `"scripts"` section, next to the name `serve`.
-</details>
+
+</Check>
 
 ## Starting a new project: npm init
 
@@ -255,11 +261,15 @@ It writes a `package.json` in the current folder, and prints it. You'll see some
 
 That's all `npm init` does: it makes one file. It doesn't download anything, and there's no node_modules yet, because the project doesn't depend on any packages yet.
 
-<details>
-<summary>Quick check: you're in a folder with no package.json and run `npm run dev`. What do you expect?</summary>
+<Check
+  question="You're in a folder with no package.json and run `npm run dev`. What do you expect?"
+  options={["An error, because there's no package.json, so no scripts", "npm creates a package.json for you, then runs it", "A dev server starts with npm's default settings"]}
+  answer={0}
+>
 
 An error, because npm can't find a package.json in that folder, so there are no scripts to run. You'd run `npm init -y` first, then add a `dev` script.
-</details>
+
+</Check>
 
 ## What a website is made of
 
@@ -308,11 +318,13 @@ Many projects have separate code, and a separate server program, for each half. 
 
 The tiny server you'll build in the task is a backend with no frontend at all: it just answers every request with a line of text.
 
-<details>
-<summary>Quick check: a developer puts the company's payment API key in a JavaScript file that the browser downloads. What's wrong?</summary>
+<Check question="A developer puts the company's payment API key in a JavaScript file that the browser downloads. What's wrong? Answer in a sentence or two.">
 
 That file is frontend code, so it's downloaded to every visitor's computer, and anyone can read the key in it. The key belongs on the backend, in an environment variable.
-</details>
+
+</Check>
+
+<Part title="Dev servers and builds" />
 
 ## What a dev server does
 
@@ -359,11 +371,15 @@ Vite has two jobs, and you've already seen both in the scripts at the top:
 
 You'll meet other tools that do similar jobs, like webpack, or Next.js, which includes its own. You don't need them now. The idea is the same: `npm run dev` starts a dev server, whichever tool provides it.
 
-<details>
-<summary>Quick check: how could you tell whether a project you downloaded uses Vite, without running anything?</summary>
+<Check
+  question="How could you tell whether a project you downloaded uses Vite, without running anything?"
+  options={["Look for a vite.exe file in the project's main folder", "You can't: you have to run it and read what it prints", "Look for `vite` in package.json's devDependencies or scripts"]}
+  answer={2}
+>
 
 Open its package.json. Look for `vite` in devDependencies, or in the scripts. A `vite.config.js` or `vite.config.ts` file in the main folder is another clue.
-</details>
+
+</Check>
 
 ### Why the terminal has to stay open
 
@@ -375,11 +391,15 @@ A dev server is a process, like any other. It runs **inside the terminal window 
 
 This is the same reason you keep the black Groundwork window open: it's Groundwork's server process.
 
-<details>
-<summary>Quick check: you start a dev server, then close the terminal window. What happens to the website at localhost:5173?</summary>
+<Check
+  question="You start a dev server, then close the terminal window. What happens to the website at localhost:5173?"
+  options={["It keeps working in the background", "It stops working, because the process ended", "It keeps working until you restart the computer"]}
+  answer={1}
+>
 
 It stops working. The dev server was a process running in that window, so closing the window ended it, and nothing is listening on port 5173 any more.
-</details>
+
+</Check>
 
 ## Dev and build
 
@@ -396,6 +416,18 @@ To publish a website, you run a **build**: usually `npm run build`. A build take
 | Does it keep running? | Yes, until you stop it | No, it finishes |
 
 Groundwork works the same way. On its first start, `start.bat` ran a build into a `dist` folder. Then it started a small server that hands those finished files to your browser.
+
+<Check
+  question="You run `npm run build`. It prints some lines, then the prompt comes back. Did something go wrong?"
+  options={["Yes, the server crashed and needs restarting", "Yes, it should keep running like a dev server", "No, a build writes its files, often to `dist`, and finishes"]}
+  answer={2}
+>
+
+No. A build isn't a server: it writes a folder of finished files, usually `dist`, and then it's done. Only `npm run dev` keeps running until you stop it.
+
+</Check>
+
+<Part title="Your own server, and getting any project running" />
 
 ## Your own tiny server
 
@@ -473,11 +505,25 @@ Open http://localhost:5173
 
 That's steps 2, 3, 5 and 6. (`cp` is Bash's copy command, from *Bash basics*. In PowerShell, `Copy-Item .env.example .env` does the same.) Steps 1, 4 and 7 are on you.
 
-<details>
-<summary>Quick check: you downloaded a project, ran `npm run dev`, and got "'vite' is not recognized". Which step did you skip?</summary>
+<Check
+  question="You downloaded a project, ran `npm run dev`, and got 'vite' is not recognized. Which step did you skip?"
+  options={["Step 2, checking the version of Node", "Step 3, installing the packages", "Step 5, setting the environment variables"]}
+  answer={1}
+>
 
 Step 3, installing the packages. Vite is one of the project's packages, so it isn't there until `npm ci` or `npm install` puts it in node_modules.
-</details>
+
+</Check>
+
+<Check
+  question="A project starts with `npm run dev`, then fails with `Missing PAYMENT_API_KEY`. What do you do?"
+  options={["Copy `.env.example` to `.env` and fill in the real value", "Run `npm install` again to download the key", "Add the key to the frontend JavaScript files"]}
+  answer={0}
+>
+
+That's step 5. The key is a secret, so it isn't shared with the code. Copy `.env.example` to `.env`, and fill in the real value, which someone on the team gives you. It belongs on the backend, never in frontend code.
+
+</Check>
 
 <ConsultantNote>
 "Can you get this project running?" is a common first task with a new client. Work through the checklist in order, and when something fails, the error usually points straight at one step. If the README is missing steps, write them down as you go: the next person will thank you.

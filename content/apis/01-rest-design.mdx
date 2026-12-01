@@ -400,6 +400,8 @@ docs:
 videos: []
 ---
 
+<Part title="Resources, collections and the four everyday actions" />
+
 ## In this lesson
 
 In *APIs and JSON* you met REST and called an API to read orders. This module goes deeper into APIs, starting with how a good one is **designed**. That matters even if you never build one, because you'll judge them, and a well-designed API is easier and safer to use:
@@ -500,11 +502,15 @@ content-type: application/json
 
 (`...` marks lines left out here. You'll see them all in the task.)
 
-<details>
-<summary>Quick check: is `/customers` a resource or a collection? What about `/customers/7`?</summary>
+<Check
+  question="Is `/customers` a resource or a collection? What about `/customers/7`?"
+  options={["`/customers` is a collection, and `/customers/7` is one resource", "Both are collections, because both start with `/customers`", "`/customers` is a resource, and `/customers/7` is a list of 7 customers", "Both are resources, because each one has its own address"]}
+  answer={0}
+>
 
 `/customers` is the collection: all customers, answered with a list. `/customers/7` is a resource: customer 7, answered with one object.
-</details>
+
+</Check>
 
 ## CRUD: the four everyday actions
 
@@ -565,11 +571,17 @@ Keep-Alive: timeout=5
 
 With the key, it works. That answer is the next section.
 
-<details>
-<summary>Quick check: why does a create go to `/orders` and not `/orders/104`?</summary>
+<Check
+  question="Why does a create go to `/orders` and not to `/orders/104`?"
+  options={["Because addresses used with POST can't contain numbers", "Because `/orders/104` is only for reading, never for changing", "Because the order doesn't exist yet, so it has no id: the server picks one", "Because the API key only works on the collection's address"]}
+  answer={2}
+>
 
 Because the order doesn't exist yet, so it has no id or address. You POST to the collection, and the server chooses the new order's id and tells you.
-</details>
+
+</Check>
+
+<Part title="Success codes, PUT versus PATCH, and filtering" />
 
 ## 201, 204 and Location: what success looks like
 
@@ -618,11 +630,15 @@ Keep-Alive: timeout=5
 
 There's no `content-type`, and nothing after the blank line. That has a practical consequence in Python: there's no JSON to read, so **don't call `.json()`** on a 204 response. It fails with an error, because an empty body isn't valid JSON.
 
-<details>
-<summary>Quick check: a POST answers `201 Created`. Where can you find the new resource's address?</summary>
+<Check
+  question="A POST answers `201 Created`. Where can you find the new resource's address?"
+  options={["In the status line, straight after the word Created", "In the Location header, like `location: /orders/104`", "Nowhere: you have to GET the whole collection to find it", "In the Content-Type header"]}
+  answer={1}
+>
 
 In the Location header (like `location: /orders/104`). Its id is also in the body.
-</details>
+
+</Check>
 
 ## PUT versus PATCH: two ways to change something
 
@@ -666,11 +682,15 @@ content-type: application/json
 
 That's why many APIs use PATCH for everyday edits: it's much harder to get wrong. The Python task's `ship()` needs PATCH, and its tests check that PUT isn't used.
 
-<details>
-<summary>Quick check: you want to change only an order's total. You send `{"total": 40}` with PUT to an API that doesn't refuse it. What might happen to the order's customer and item?</summary>
+<Check
+  question="You want to change only an order's total. You send a body with just the total in it, with PUT, to an API that doesn't refuse it. What might happen to the order's customer and item?"
+  options={["Nothing: PUT only changes the fields you send", "They're copied into a new, second order", "The server quietly turns the PUT into a PATCH", "They could be wiped: PUT replaces the whole order with what you sent"]}
+  answer={3}
+>
 
 They could be wiped, because PUT means "replace the whole order with exactly this", and this only had a total. Use PATCH to change one field.
-</details>
+
+</Check>
 
 ## Filtering with query strings
 
@@ -703,11 +723,15 @@ The ampersand (&) character is not allowed. The & operator is reserved for futur
 
 If you see that, put the whole address in double quotes.
 
-<details>
-<summary>Quick check: in `/orders?customer=Ada&status=shipped`, which part says which collection, and which part filters it?</summary>
+<Check
+  question="In `/orders?customer=Ada&status=shipped`, which part says which collection, and which part filters it?"
+  options={["`customer=Ada` names the collection, and `status=shipped` filters it", "The whole address is the address of one resource, Ada's order", "`/orders` names the collection, and the part after `?` filters it", "`/orders?customer=Ada` names the collection, and `&status=shipped` filters it"]}
+  answer={2}
+>
 
 `/orders` names the collection. `?customer=Ada&status=shipped` is the query string, which filters it to Ada's shipped orders.
-</details>
+
+</Check>
 
 ## params=: let Python build the query string
 
@@ -743,11 +767,15 @@ http://localhost:4314/orders?customer=Ada+Lovelace+%26+co
 
 The spaces became `+` and the `&` became `%26`, so the server sees one value, "Ada Lovelace & co", instead of a broken address. This is called **encoding**, and `params=` does it every time, so you never have to.
 
-<details>
-<summary>Quick check: why not write `BASE + "/orders?customer=" + name` yourself?</summary>
+<Check
+  question="Why use `params=` instead of gluing the query string together yourself, like `BASE + '/orders?customer=' + name`?"
+  options={["Gluing pieces of text together is much slower to run", "A name with a space, `&` or `?` in it would break the address. `params=` encodes those safely", "Servers only accept query strings that Python's requests built", "`params=` also adds the API key header for you"]}
+  answer={1}
+>
 
 If the name contains a space, `&`, `?` or similar, the address breaks or means something else. params= encodes those characters safely.
-</details>
+
+</Check>
 
 ## Nested addresses
 
@@ -767,11 +795,17 @@ Both styles are common, and you'll meet both. Groundwork's practice API uses the
 
 One rule of thumb: keep nesting to **one level**. `/customers/7/orders` is clear. `/customers/7/orders/102/items/3/notes` is hard to read and hard to change later. Once something has its own id, it usually gets its own top-level address, like `/orders/102`.
 
-<details>
-<summary>Quick check: rewrite `/invoices?customer_id=7` as a nested address.</summary>
+<Check
+  question="Rewrite `/invoices?customer_id=7` as a nested address."
+  options={["`/invoices/7/customers`", "`/invoices/customer_id/7`", "`/customers/7/invoices`"]}
+  answer={2}
+>
 
 `/customers/7/invoices`: customer 7, then that customer's invoices.
-</details>
+
+</Check>
+
+<Part title="Safe and idempotent methods, and changes from Python" />
 
 ## Safe methods: GET must only read
 
@@ -792,11 +826,15 @@ A **safe** method is one that never changes anything on the server. GET is safe.
 
 Now picture an API with `GET /orders/102/delete`. Someone pastes that link into a team chat to ask about it. The chat app fetches it for a preview, and order 102 is gone. Nobody clicked anything. That's why the API review task's line 4 is dangerous, and why the REST way is `DELETE /orders/102`.
 
-<details>
-<summary>Quick check: a page has a "Cancel my subscription" link that does `GET /subscription/cancel`. What could go wrong?</summary>
+<Check
+  question="A page has a 'Cancel my subscription' link that does `GET /subscription/cancel`. What could go wrong?"
+  options={["Anything that follows links, like a browser prefetching or an email scanner, could cancel it without the person choosing to", "Nothing, as long as only the subscriber can see the link on their own page", "The server refuses it, because a GET request isn't able to change any data", "It would cancel every customer's subscription, not just this person's one"]}
+  answer={0}
+>
 
 Anything that follows links, like a browser prefetching or an email scanner checking links, could cancel the subscription without the person choosing to. Cancelling changes data, so it should be a POST or DELETE.
-</details>
+
+</Check>
 
 ## Idempotent methods: can I send it again?
 
@@ -842,11 +880,15 @@ Safe always implies idempotent (reading twice changes nothing), but not the othe
 
 That's why retrying needs care, which the next lesson takes further. Stage 4 shows how payment APIs make even a POST safe to retry.
 
-<details>
-<summary>Quick check: a PUT that sets order 104 to a full new set of fields times out. Is it safe to send again?</summary>
+<Check
+  question="A PUT that sets order 104 to a full new set of fields times out. Is it safe to send again?"
+  options={["No: it might create a second copy of order 104", "No: only GET requests are ever safe to repeat", "Only if you're sure the first one never arrived", "Yes: PUT is idempotent, so replacing it twice leaves the same order"]}
+  answer={3}
+>
 
 Yes. PUT is idempotent: replacing the order with the same fields a second time leaves exactly the same order.
-</details>
+
+</Check>
 
 ## Sending changes from Python
 
@@ -895,6 +937,16 @@ Leave out `headers=KEY`, and you get the same 401 you saw with curl:
 ```text
 401 {'error': 'Missing or wrong API key. Send the header X-API-Key: practice-key'}
 ```
+
+<Check
+  question="In `requests.post(BASE + '/orders', json={...}, headers=KEY)`, what does `json=` do?"
+  options={["Reads the JSON answer into a Python dictionary, like `.json()`", "Turns the dictionary into a JSON body, and adds the `Content-Type: application/json` header", "Adds the API key header, like `headers=` does", "Saves the JSON answer into a file, like curl's `-o`"]}
+  answer={1}
+>
+
+`json=` is about what you **send**: it turns a Python dictionary into the request's JSON body and adds the Content-Type header, like `-d "@new-order.json"` and the first `-H` in curl. `.json()` is the other direction: it reads the JSON that comes **back**.
+
+</Check>
 
 <ConsultantNote>
 When you evaluate a vendor's API for a client, design quality is a real signal. Consistent nouns, correct methods, proper status codes and filtering on the server usually mean a careful team and fewer surprises. Verbs in addresses, GETs that change data, and "200 OK" with an error message inside usually mean a long, expensive integration. Say so early, before the client commits.

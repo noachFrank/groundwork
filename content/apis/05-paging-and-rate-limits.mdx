@@ -380,6 +380,8 @@ docs:
 videos: []
 ---
 
+<Part title="Pagination: pages, next links and cursors" />
+
 ## In this lesson
 
 Two limits every real API has, and every integration has to handle:
@@ -428,11 +430,15 @@ Laid out to read:
 
 The danger is plain: code that reads `items` and stops has 5 products, and no error to say it's missing 18. Everything looks fine, until the day a list grows past one page.
 
-<details>
-<summary>Quick check: `GET /customers` returns 50 customers, and `per_page` is 50. Is that all of them?</summary>
+<Check
+  question="`GET /customers` returns 50 customers, and `per_page` is 50. Is that all of them?"
+  options={["Yes: it answered without an error, so that's everything", "You can't tell: check the next link, or the total, before assuming", "No: there's always at least one more page after the first"]}
+  answer={1}
+>
 
 You can't tell from the count. Exactly a full page is a warning sign. Check the answer's next link (or total, or total pages) before assuming you have everything.
-</details>
+
+</Check>
 
 ## Next links
 
@@ -467,11 +473,11 @@ PS> curl.exe -s "http://localhost:4314/products?page=9&per_page=5"
 
 No error, no 404. Just an empty list. Many APIs behave like this, so don't write code that waits for an error to know it's finished. Stop when `next` is null.
 
-<details>
-<summary>Quick check: why is following `next` better than adding 1 to the page number yourself?</summary>
+<Check question="Why is following `next` better than adding 1 to the page number yourself? Answer in a sentence or two.">
 
 The API knows when there's no more, and says so with null. It also works unchanged if the API uses cursors or changes how its addresses look, because you never build the address yourself.
-</details>
+
+</Check>
 
 ## Page numbers or cursors
 
@@ -501,11 +507,17 @@ GET /v1/customers?limit=3&starting_after=cus_C
 
 Either way, the loop is the same: fetch, keep the items, move on, until there's nothing more. Here, "nothing more" is `has_more` being false instead of `next` being null. The API's documentation tells you which style it uses.
 
-<details>
-<summary>Quick check: a script reads 10,000 orders page by page while new orders keep arriving. Page numbers or cursors?</summary>
+<Check
+  question="A script reads 10,000 orders page by page while new orders keep arriving. Page numbers or cursors?"
+  options={["Cursors: new orders won't shift the pages, so none are seen twice or missed", "Page numbers: you can jump straight to any page if something fails", "Either: both stay correct while the list is changing"]}
+  answer={0}
+>
 
 Cursors. With page numbers, new orders shift the pages while you read, so you'd see some orders twice or miss some. A cursor carries on after the last order you actually saw.
-</details>
+
+</Check>
+
+<Part title="The while loop, and loops that never end" />
 
 ## The while loop
 
@@ -582,11 +594,15 @@ Line by line:
 
 It made exactly 5 requests, one per page, and stopped by itself.
 
-<details>
-<summary>Quick check: in the loop above, what makes it stop?</summary>
+<Check
+  question="In the loop above, what makes it stop?"
+  options={["The `for` loop runs out of items on the last page", "The API answers with an error once you're past the last page", "On the last page `next` is None, so `url` becomes None and the condition is false"]}
+  answer={2}
+>
 
 On the last page, `next` is `None`, so `url` is set to `None`, and `while url is not None` becomes false.
-</details>
+
+</Check>
 
 ## Infinite loops
 
@@ -614,11 +630,17 @@ What you'd see:
 Before running any `while` loop, ask: "what inside the loop makes this condition false?" If you can't point at the line, it's an infinite loop.
 </Callout>
 
-<details>
-<summary>Quick check: `count = 1`, then `while count <= 3: print(count)`. What happens?</summary>
+<Check
+  question="`count = 1`, then `while count <= 3: print(count)`. What happens?"
+  options={["It prints 1 forever, because nothing inside changes `count`", "It prints 1, 2 and 3, then stops", "It prints nothing, since the condition is checked first"]}
+  answer={0}
+>
 
 It prints 1 forever. Nothing changes count, so `count <= 3` stays true. It needs `count = count + 1` inside the loop.
-</details>
+
+</Check>
+
+<Part title="Rate limits, backoff and quotas" />
 
 ## Rate limits
 
@@ -651,11 +673,15 @@ x-ratelimit-reset: 60
 
 And a different client id, straight after, gets a normal `200 OK` with 4 remaining. Each caller has its own allowance.
 
-<details>
-<summary>Quick check: you get 429. Should you change something in the request before retrying?</summary>
+<Check
+  question="You get 429. Should you change something in the request before retrying?"
+  options={["Yes: 429 is a 4xx, so the request itself must be wrong", "No: the request is fine. Wait as long as Retry-After says, then send it again", "Yes: send it with a different API key"]}
+  answer={1}
+>
 
 No. The request is fine, you just sent too many too fast. Wait (as long as Retry-After says), then send the same request again.
-</details>
+
+</Check>
 
 ## Retry-After
 
@@ -696,11 +722,15 @@ A careful script reads `Remaining`, and when it gets low, slows down or pauses u
 
 The exact names vary between APIs (`RateLimit-Remaining`, `X-Rate-Limit-Remaining`...), so check the documentation. In Python, `response.headers["X-RateLimit-Remaining"]` reads one, and capitals don't matter.
 
-<details>
-<summary>Quick check: `x-ratelimit-remaining: 0` and `x-ratelimit-reset: 20`. What should a careful script do before its next request?</summary>
+<Check
+  question="`x-ratelimit-remaining: 0` and `x-ratelimit-reset: 20`. What should a careful script do before its next request?"
+  options={["Send it now: 0 means nothing else is waiting in line", "Wait 20 minutes, then send it", "Stop for good: the allowance is used up", "Wait about 20 seconds, until the window resets"]}
+  answer={3}
+>
 
 Wait about 20 seconds, until the window resets. Sending now would get a 429.
-</details>
+
+</Check>
 
 ## Waiting politely: backoff
 
@@ -733,11 +763,11 @@ The full routine, combining everything:
 
 You'll write step 1 and 2 as `wait_seconds()` in the Python task. Stage 4 adds a twist: a little randomness in each wait, so a thousand clients don't all retry at the same instant.
 
-<details>
-<summary>Quick check: why double the wait, rather than always waiting 1 second?</summary>
+<Check question="Why double the wait, rather than always waiting 1 second? Answer in a sentence or two.">
 
 So a struggling server gets more and more breathing room. Fixed short retries from many clients keep it overloaded. Doubling backs off quickly, and still retries soon if the problem was brief.
-</details>
+
+</Check>
 
 ## Staying under the limit in the first place
 
@@ -762,11 +792,15 @@ The difference matters. A rate limit stops **bursts**: wait a minute and you're 
 
 Paid AI APIs work this way, which matters in Stage 3.
 
-<details>
-<summary>Quick check: a script gets 429 at 3pm on the 28th, and waiting an hour doesn't help. Rate limit or quota?</summary>
+<Check
+  question="A script gets 429 at 3pm on the 28th, and waiting an hour doesn't help. Rate limit or quota?"
+  options={["The per-minute rate limit", "The monthly quota", "A bug on the server"]}
+  answer={1}
+>
 
 Probably the monthly quota. A rate limit would have reset within a minute or so. Check the error body and the account's usage page.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Rate limits and quotas belong in every integration estimate. "How many requests will this need per day, and what does the API allow on the client's plan?" is a five-minute calculation that can change a design completely. It's far better to find out in a planning meeting than in production on launch day.

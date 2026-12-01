@@ -267,6 +267,8 @@ docs:
 videos: []
 ---
 
+<Part title="Array methods, and functions as values" />
+
 ## In this lesson
 
 - Why modern JavaScript replaces most loops with **array methods**, and what a method is.
@@ -356,11 +358,15 @@ console.log(orders.length);
 
 `big` has the two orders over 50. `orders` still has all three. If you don't store or use what the method gives back, it's lost.
 
-<details>
-<summary>Quick check: someone writes `orders.filter((o) => o.total > 50);` on a line by itself, then uses `orders`. Has anything been filtered?</summary>
+<Check
+  question="Someone writes `orders.filter((o) => o.total > 50);` on a line by itself, then uses `orders`. Has anything been filtered?"
+  options={["Yes. `orders` now holds only the big orders", "No. filter made a new array, and nobody stored it", "Yes, but only until the next line runs"]}
+  answer={1}
+>
 
 No. filter made a new array of the big orders, and nobody stored it, so it was thrown away. `orders` is unchanged. You'd need `const big = orders.filter(...)`.
-</details>
+
+</Check>
 
 ## Functions are values
 
@@ -414,11 +420,15 @@ The brackets made `isInLondon` run **immediately**, before `filter` was involved
 
 The rule: **name without brackets** means "here's the function". **Name with brackets** means "run it now".
 
-<details>
-<summary>Quick check: what's the difference between `isBig` and `isBig(order)`?</summary>
+<Check
+  question="What's the difference between `isBig` and `isBig(order)`?"
+  options={["`isBig` is the function itself. `isBig(order)` runs it and gives true or false", "They're the same thing, written two different ways", "`isBig` runs it on every order. `isBig(order)` runs it on just one"]}
+  answer={0}
+>
 
 `isBig` is the function itself, a value you can store or hand to filter. `isBig(order)` runs it on one order and gives its answer, true or false.
-</details>
+
+</Check>
 
 ## Arrow functions
 
@@ -490,11 +500,17 @@ The first line has braces, so it's a normal function body, which needs a `return
 
 Rule of thumb: **braces mean you write `return`. No braces mean you don't.**
 
-<details>
-<summary>Quick check: what does `(n) => n * 2` give back for 5? And `(n) => { n * 2 }`?</summary>
+<Check
+  question="What does `(n) => n * 2` give back for 5? And `(n) => { n * 2 }`?"
+  options={["`10`, and `10`", "`10`, and an error", "`10`, and `undefined`", "`n * 2`, and `undefined`"]}
+  answer={2}
+>
 
 `10`. And `undefined`: with braces, there has to be a `return`, and there isn't one.
-</details>
+
+</Check>
+
+<Part title="filter, map, find, reduce and chains" />
 
 ## filter: keep the ones that pass
 
@@ -515,11 +531,15 @@ console.log(orders.filter((o) => o.city === "Paris"));
 
 filter always gives an array, of any length from 0 to all of them, and it never changes the items. It only chooses.
 
-<details>
-<summary>Quick check: what does `[5, 50, 500].filter((n) => n > 1000)` give?</summary>
+<Check
+  question="What does `[5, 50, 500].filter((n) => n > 1000)` give?"
+  options={["`undefined`", "`[500]`, the closest one", "An error, because nothing matched", "`[]`, an empty array"]}
+  answer={3}
+>
 
 `[]`, an empty array. Nothing passed the test.
-</details>
+
+</Check>
 
 ## map: turn each one into something else
 
@@ -543,11 +563,15 @@ console.log(orders.map((o) => `${o.customer}: ${o.total}`));
 
 map **always** gives an array the **same length** as the one you started with, in the same order: one result per item. If you want fewer items, that's filter's job.
 
-<details>
-<summary>Quick check: an array has 10 orders. How many items does `.map((o) => o.id)` give? And `.filter((o) => o.total > 100)`?</summary>
+<Check
+  question="An array has 10 orders. How many items does `.map((o) => o.id)` give? And `.filter((o) => o.total > 100)`?"
+  options={["10, and somewhere between 0 and 10", "10 for both", "Somewhere between 0 and 10, for both"]}
+  answer={0}
+>
 
 map gives exactly 10, one id per order. filter gives somewhere between 0 and 10: only the ones over 100.
-</details>
+
+</Check>
 
 ## find: the first one that matches
 
@@ -570,11 +594,15 @@ Two big differences from filter:
 
 That `undefined` is where many bugs start, as you'll see shortly. Any code that uses find's answer has to cope with "not found". That's what the `?? null` in the exercise is for.
 
-<details>
-<summary>Quick check: you want the order with id 102. Should you use filter or find? What does each give?</summary>
+<Check
+  question="You want the order with id 102. Should you use filter or find? What does each give?"
+  options={["filter, which gives Grace's order itself", "find, which gives the order itself, not an array", "Either. Both give exactly the same thing"]}
+  answer={1}
+>
 
 find: it gives Grace's order itself. filter would give an array holding that one order, `[{...}]`, so you'd have to take item 0 out of it.
-</details>
+
+</Check>
 
 ## reduce: combine them all into one
 
@@ -635,11 +663,15 @@ TypeError: Reduce of empty array with no initial value
 
 Real data is sometimes empty: a customer with no orders, a day with no sales. So **always give reduce a starting value**. With `, 0` on the end, an empty array just gives 0.
 
-<details>
-<summary>Quick check: what does `[2, 3, 4].reduce((sum, n) => sum + n, 10)` give?</summary>
+<Check
+  question="What does `[2, 3, 4].reduce((sum, n) => sum + n, 10)` give?"
+  options={["`9`", "`10`", "`19`", "`[12, 13, 14]`"]}
+  answer={2}
+>
 
 `19`. It starts at 10, not 0, then adds 2, 3 and 4.
-</details>
+
+</Check>
 
 ## Chains
 
@@ -693,11 +725,13 @@ TypeError: orders.find(...).map is not a function
 
 "is not a function" means: "the thing before `.map` doesn't have a map method". It's an order object, and objects don't. When a chain breaks, ask: **what does each step give back**?
 
-<details>
-<summary>Quick check: read this aloud: `orders.filter((o) => o.total > 100).map((o) => o.id)`</summary>
+<Check question="Say this in plain words: `orders.filter((o) => o.total > 100).map((o) => o.id)`. What does it give back?">
 
 "Take the orders, keep the ones with a total over 100, and turn each of those into its id." The result is an array of ids.
-</details>
+
+</Check>
+
+<Part title="When a value is missing: undefined, ?. and ??" />
 
 ## "Cannot read properties of undefined"
 
@@ -744,11 +778,15 @@ The crash is on the second line. But the cause is the first: no order has id 999
 - A **function with no return**.
 - **Data that didn't have that field**, often from another program.
 
-<details>
-<summary>Quick check: the error says `(reading 'name')` and the line is `const label = user.profile.name;`. What was undefined?</summary>
+<Check
+  question="The error says `(reading 'name')` and the line is `const label = user.profile.name;`. What was undefined?"
+  options={["`user`", "`label`", "`name`", "`user.profile`"]}
+  answer={3}
+>
 
 `user.profile`, the thing just before `.name`. So user has no profile, or it's spelled differently. `user` itself was fine: if it had been undefined, the message would say `(reading 'profile')`.
-</details>
+
+</Check>
 
 ## `?.`: read only if it's there
 
@@ -785,11 +823,15 @@ Grace has no address. `people[1].address.city` would crash with `(reading 'city'
 
 Use `?.` where a missing value is **expected and fine**. Don't sprinkle it everywhere to make errors go away: if a value **should** always be there, a crash is telling you something real, and hiding it just moves the bug.
 
-<details>
-<summary>Quick check: `order` exists but has no `customer` key. What does `order.customer?.name` give? And `order.customer.name`?</summary>
+<Check
+  question="`order` exists but has no `customer` key. What does `order.customer?.name` give? And `order.customer.name`?"
+  options={["Both give `undefined`", "`undefined`, and the plain version crashes", "Both crash with 'Cannot read properties of undefined'"]}
+  answer={1}
+>
 
 `undefined`, because `?.` sees that customer is undefined and stops. The plain version crashes: `Cannot read properties of undefined (reading 'name')`.
-</details>
+
+</Check>
 
 ## `??`: use a default instead
 
@@ -827,11 +869,15 @@ console.log(0 || 10);
 
 If a basket's total really is 0, `total || 10` would wrongly say 10. `total ?? 10` keeps the 0. So for defaults, prefer `??`.
 
-<details>
-<summary>Quick check: what does `undefined ?? "none"` give? And `"Ada" ?? "none"`?</summary>
+<Check
+  question="What does `undefined ?? 'none'` give? And `'Ada' ?? 'none'`?"
+  options={["`'none'`, and `'none'`", "`undefined`, and `'Ada'`", "`'Ada'`, and `'none'`", "`'none'`, and `'Ada'`"]}
+  answer={3}
+>
 
 `"none"`, because the value is undefined. And `"Ada"`, because it's a real value.
-</details>
+
+</Check>
 
 <ConsultantNote>
 When you read a client's frontend code, these chains are everywhere, often several lines long. Reading them step by step, saying "keep the ones that…, turn each into…", is the skill. When they're too long to follow, that's worth mentioning in a review too. And when a client's error reports are full of "Cannot read properties of undefined", it usually means data is arriving in a shape the code didn't expect: a question about the data, not just the code.

@@ -169,6 +169,8 @@ docs:
 videos: []
 ---
 
+<Part title="Environment variables and PATH" />
+
 ## In this lesson
 
 - What **environment variables** are: settings that every program can read.
@@ -207,11 +209,15 @@ Here's the detail that explains a lot of confusing behavior. When a process star
 - Change a variable in one PowerShell window, and only that window, plus programs started from it afterwards, see the change.
 - Close the window, and the change is gone.
 
-<details>
-<summary>Quick check: you set `$env:GREETING` in one PowerShell window. Can a program started from a different window read it?</summary>
+<Check
+  question="You set `$env:GREETING` in one PowerShell window. Can a program started from a different window read it?"
+  options={["Yes, environment variables are shared by the whole computer", "No, only that window and programs started from it have the change", "Only if you restart the computer first"]}
+  answer={1}
+>
 
 No. Each window is its own process with its own copy of the environment. Only that window, and programs started from it, have the change.
-</details>
+
+</Check>
 
 ## PATH: how commands are found
 
@@ -290,11 +296,15 @@ C:\Program Files\nodejs\node.exe
 
 Here there are two Nodes. The first line is the one that runs when you type `node`. When a command does something unexpected, or runs the wrong version, `where.exe` is the first thing to check.
 
-<details>
-<summary>Quick check: two different versions of Node are installed in two PATH folders. Which one runs when you type `node`?</summary>
+<Check
+  question="Two different versions of Node are installed in two PATH folders. Which one runs when you type `node`?"
+  options={["The newer version", "The one in whichever folder comes first in PATH", "Both run, one after the other", "Windows asks you which one"]}
+  answer={1}
+>
 
 The one in whichever folder comes first in PATH. Windows stops at the first match.
-</details>
+
+</Check>
 
 ### Why a new terminal fixes things
 
@@ -305,6 +315,8 @@ So after installing anything: **close the terminal and open a new one.** This fi
 ### Changing PATH for good
 
 Changing `$env:PATH` in PowerShell only lasts as long as that window. You'll see this at the end of the task. To change it permanently, search the Start menu for **"Edit environment variables for your account"**. Usually, though, you let installers do it.
+
+<Part title="Keeping secrets out of code, and .env files" />
 
 ## Keeping secrets out of code
 
@@ -341,11 +353,11 @@ This has a second benefit. The **same code** can run with **different values** i
 
 Nothing in the code changes. Only the environment does.
 
-<details>
-<summary>Quick check: a teammate says "it's fine, the repository is private". Why is a key in the code still a problem?</summary>
+<Check question="A teammate says it's fine to write the key in the code, because the code is private. Why is it still a problem? Answer in a sentence or two.">
 
 Everyone with access to the code can read the key, including future teammates, contractors and anyone it's copied to. If the code is ever shared or leaked, the key goes with it, and it stays in the history even after it's removed. And the same key ends up used on every computer, instead of a test key on laptops and the live key only on the real server.
-</details>
+
+</Check>
 
 ## .env files
 
@@ -409,11 +421,15 @@ That one is safe to share. A new teammate copies it to `.env`, then fills in the
 A `.env` file must **never** be shared or uploaded with the code. You'll see how to stop that happening by accident in the Git module. Leaked keys get found and abused by automated programs within minutes. If a key ever does leak, don't just delete it from the code: tell whoever manages the service, so the key can be cancelled and replaced.
 </Callout>
 
-<details>
-<summary>Quick check: you add `API_KEY=abc123` to a project's `.env` file, then run `node app.js`. The code finds API_KEY empty. What's missing?</summary>
+<Check
+  question="You add `API_KEY=abc123` to a project's `.env` file, then run `node app.js`. The code finds API_KEY empty. What's missing?"
+  options={["The value needs quotes around it", "Nothing loaded the file, so it never became an environment variable", "You have to restart Windows after editing .env", "API keys can't be stored in .env files"]}
+  answer={1}
+>
 
 Nothing loaded the file. Plain `node app.js` doesn't read `.env`. Run `node --env-file=.env app.js`, or use whatever the project's README says loads it.
-</details>
+
+</Check>
 
 <ConsultantNote>
 When you review a client's code, search it for passwords and keys. Finding them written into the code, or a `.env` file shared with it, is one of the most common and serious problems in small companies' software, and one of the easiest to fix.

@@ -75,6 +75,7 @@ tasks:
   - id: quiz-prompt
     type: explain
     title: Write your quiz-me prompt
+    afterPart: 1
     instructions: |
       Write a prompt you'll actually use after each lesson to get an AI to quiz you. Use your own words. You can test it on a real AI assistant afterwards if you like.
     prompt: |
@@ -99,6 +100,7 @@ tasks:
   - id: explain-it-back
     type: explain
     title: Explain it back
+    afterPart: 2
     instructions: |
       Time to try explaining back on something real, from two lessons ago. **Don't look back at that lesson** while you write: this is retrieval practice too. Write as if to a friend who has never used an AI assistant. When you've finished, compare with the checklist and the model answer. Wherever you were vague is the part to go back and re-read. If you have an AI assistant, paste in the feedback prompt too: its follow-up questions are the most useful part.
     prompt: |
@@ -234,6 +236,8 @@ docs:
 videos: []
 ---
 
+<Part title="Remembering, and getting quizzed" />
+
 ## In this lesson
 
 The first lesson gave you the routine for when you're stuck: try it yourself, ask for a hint, finish it yourself, explain it back. This lesson is about everything **around** that: how to make what you learn actually stay in your head, using an AI assistant as a study partner.
@@ -275,11 +279,15 @@ You've been doing retrieval practice since the first lesson:
 
 An AI assistant lets you do more of it, on anything, whenever you want.
 
-<details>
-<summary>Quick check: you try to remember an idea, struggle, and get it wrong. Was that wasted effort?</summary>
+<Check
+  question="You try to remember an idea, struggle, and get it wrong. Was that wasted effort?"
+  options={["Yes: you'd have learned more by rereading the lesson", "Yes: getting it wrong makes the wrong answer stick", "No: the struggle strengthens the memory and shows what to revisit"]}
+  answer={2}
+>
 
 No. The struggle to remember is what strengthens the memory, and the correct answer sticks much better after a real attempt. Getting it wrong also tells you exactly what to go back to.
-</details>
+
+</Check>
 
 ## Getting an AI to quiz you properly
 
@@ -342,11 +350,17 @@ Type your actual answer, even if you're unsure. "I think it's something about th
 The AI marking your answers is still an AI, and it can be confidently wrong. If its "correct answer" disagrees with the lesson, trust the lesson.
 </Callout>
 
-<details>
-<summary>Quick check: the AI gives you five questions with the answers hidden further down the page. Is that good enough?</summary>
+<Check
+  question="The AI gives you five questions with the answers hidden further down the page. Is that good enough?"
+  options={["Yes, as long as you promise yourself not to scroll down", "Not really: ask for one question at a time, answers held back", "Yes, because seeing all five at once helps you plan"]}
+  answer={1}
+>
 
 Not really. It's too easy to glance down. Ask for one question at a time, with each answer held back until you've replied.
-</details>
+
+</Check>
+
+<Part title="Mixing topics, explaining back, and new angles" />
 
 ## Interleaving: mix in older topics
 
@@ -382,11 +396,11 @@ checking AI answers, or the tutor routine, mixed in among the others.
 
 Groundwork's Reviews page does this for you, too: cards from different lessons come back mixed together.
 
-<details>
-<summary>Quick check: why does an interleaved quiz feel harder, and is that a problem?</summary>
+<Check question="Why does an interleaved quiz feel harder, and is that a problem? Answer in a sentence or two.">
 
 It's harder because you have to work out which idea each question is about, and remember older material. That's not a problem: that extra effort is exactly what makes it work.
-</details>
+
+</Check>
 
 ## Explaining back
 
@@ -429,11 +443,15 @@ It's the same idea as rubber duck debugging, from the last lesson, aimed at your
 
 Some Groundwork lessons have an "Explain it to a client" task that works the same way: you write an explanation, score it against a checklist, and you can paste it into an AI for feedback. Being able to explain technical ideas simply is a big part of a consultant's job, so this is practice for the work itself, not just for learning. You'll try it in the **Explain it back** task in this lesson.
 
-<details>
-<summary>Quick check: when you're explaining back, which part shows you what to study next?</summary>
+<Check
+  question="When you're explaining back, which part shows you what to study next?"
+  options={["The places where you get vague or stuck, and questions you can't answer", "The parts you can explain quickly and smoothly", "Whatever the AI tells you to study, in its summary"]}
+  answer={0}
+>
 
 The places where you get vague or stuck, and the follow-up questions you can't answer. That's where the gaps are.
-</details>
+
+</Check>
 
 ## When a lesson doesn't click: ask for another angle
 
@@ -470,11 +488,17 @@ A different explanation is still an AI answer, and AI can be confidently wrong. 
 
 Re-reading the lesson after a fresh explanation is also a good test in itself. If the paragraph that confused you now makes sense, the new angle worked. If it still doesn't, ask a more specific question about the exact sentence that loses you.
 
-<details>
-<summary>Quick check: the AI's new explanation is really clear, but it says something the lesson doesn't. What do you do?</summary>
+<Check
+  question="The AI's new explanation is really clear, but it says something the lesson doesn't. What do you do?"
+  options={["Go with the AI, since its explanation is clearer", "Check it against the lesson and, if it matters, the official docs", "Ignore it, since a new explanation is never right"]}
+  answer={1}
+>
 
 Check it against the lesson and, if it matters, the official documentation. A clear explanation can still be wrong. If the lesson seems wrong or unclear, flag it.
-</details>
+
+</Check>
+
+<Part title="A learning log, and when you're stuck" />
 
 ## Keep a learning log
 
@@ -503,11 +527,15 @@ It takes two minutes and does three jobs:
 
 Every Groundwork lesson has a **My notes** box at the side, which is a good place for this. You can also paste your log into an AI and ask it to quiz you on everything from the past week, which is interleaving for free.
 
-<details>
-<summary>Quick check: is copying the lesson's Words table into your notes a good learning log?</summary>
+<Check
+  question="Is copying the lesson's Words table into your notes a good learning log?"
+  options={["Yes: it has every new word and its meaning", "Yes, as long as you copy it out by hand, not paste it", "Not really: copying isn't retrieval, and it's not your own words"]}
+  answer={2}
+>
 
 Not really. Copying isn't retrieval, and it's not in your own words. Write what you remember and understood, then add what you're still unsure about.
-</details>
+
+</Check>
 
 ## Knowing when you're stuck too long
 
@@ -538,11 +566,15 @@ Note that the 30 minutes is **without progress**. If you're slowly getting somew
 
 This **stuck rule** isn't giving up. Professional developers follow it too: they ask a colleague after half an hour, because an hour lost to something a teammate could explain in a minute is a waste.
 
-<details>
-<summary>Quick check: you've been stuck for 40 minutes, trying the same fix over and over. What's the first step of the stuck rule?</summary>
+<Check
+  question="You've been stuck for 40 minutes, trying the same fix over and over. What's the first step of the stuck rule?"
+  options={["Keep trying the same fix a few more times", "Write down exactly what you tried and what happened", "Ask the AI for the full answer straight away", "Give up on the lesson and move on"]}
+  answer={1}
+>
 
 Write down exactly what you tried and what happened. That often shows you the answer. If it doesn't, it's ready to paste in when you ask for a bigger hint.
-</details>
+
+</Check>
 
 <ConsultantNote>
 These habits don't stop when the course ends. Consultants constantly learn new tools on the job, often under time pressure: a client uses a system you've never seen, and you need to understand it by Thursday. Quizzing yourself, explaining things back and knowing when to ask for help are how you get up to speed fast, and how you avoid confidently telling a client something you only half understand.

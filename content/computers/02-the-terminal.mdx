@@ -220,6 +220,8 @@ docs:
 videos: []
 ---
 
+<Part title="How commands are built, and shortcuts" />
+
 ## In this lesson
 
 - How every command is put together, so you can read ones you've never seen.
@@ -282,11 +284,15 @@ It looks dense, but you only need a little of it:
 
 The first time you run `Get-Help`, PowerShell may ask whether to download the full help pages. Press **N**: the short version is enough. It then says it's "displaying only partial help", which is fine.
 
-<details>
-<summary>Quick check: in `Get-ChildItem Documents -Recurse`, what's the argument and what's the option?</summary>
+<Check
+  question="In `Get-ChildItem Documents -Recurse`, what's the argument and what's the option?"
+  options={["The argument is `-Recurse` and the option is `Documents`", "The argument is `Documents` and the option is `-Recurse`", "Both are arguments, because they come after the command"]}
+  answer={1}
+>
 
 The argument is `Documents`, the folder to list. The option is `-Recurse`, which means "look inside folders inside it too". It starts with a dash, so it's the option.
-</details>
+
+</Check>
 
 ### Verb-noun names
 
@@ -320,11 +326,15 @@ The **Name** column is the interesting one. Every name is a verb, a dash, and `I
 
 Many commands also have short names borrowed from older systems, like `ls` for `Get-ChildItem`, `cat` for `Get-Content`, and `pwd` for `Get-Location`. They do exactly the same thing.
 
-<details>
-<summary>Quick check: you've never seen `Remove-ItemProperty`. Is it safe to run just to see what happens?</summary>
+<Check
+  question="You've never seen `Remove-ItemProperty`. Is it safe to run just to see what happens?"
+  options={["No, the verb is Remove, so it deletes something", "Yes, PowerShell asks before it changes anything", "Yes, as long as you run it in the practice folder"]}
+  answer={0}
+>
 
 No. The verb is Remove, so it deletes something. Only Get commands are safe to try blind. Run `Get-Help Remove-ItemProperty` first to find out what it removes.
-</details>
+
+</Check>
 
 ## Tab completion
 
@@ -344,11 +354,15 @@ Type the first few letters of a command, file or folder name, then press **Tab**
 
 If you press Tab and nothing happens, that's information too. It usually means nothing with that name is where you think it is: you're in a different folder, or the name starts differently. Check with `Get-Location` and `Get-ChildItem` before you go any further.
 
-<details>
-<summary>Quick check: you type `Get-Content rep` and press Tab, but nothing happens. What does that tell you?</summary>
+<Check
+  question="You type `Get-Content rep` and press Tab, but nothing happens. What does that tell you?"
+  options={["Tab completion only works for command names", "Nothing starting with 'rep' is in the current folder", "The file is there, but it's too big to complete"]}
+  answer={1}
+>
 
 There's no file or folder starting with "rep" in the current folder. Either you're in the wrong folder, or the file is called something else. Tab just saved you from an error.
-</details>
+
+</Check>
 
 ## Command history
 
@@ -366,11 +380,17 @@ PowerShell remembers every command you've run in this window. That list is your 
 
 The history belongs to the window. Close it, and a new window starts with an empty history (or close to it).
 
-<details>
-<summary>Quick check: you press Up and a command appears. Has it run again?</summary>
+<Check
+  question="You press Up and a command appears. Has it run again?"
+  options={["Yes, Up runs your last command again", "Yes, but only if it worked the first time", "No, it's back at the prompt, waiting for Enter"]}
+  answer={2}
+>
 
 No. It's just been put back at the prompt, ready for you to change or run. It runs only when you press Enter.
-</details>
+
+</Check>
+
+<Part title="Seeing what's running, pipes and redirects" />
 
 ## Seeing what's running
 
@@ -398,11 +418,15 @@ You can ignore the other columns for now. They're about memory, in units most pe
 
 The full list is long, usually a couple of hundred lines, and your names will be different. Most are parts of Windows working quietly in the background. You'll come back to this list in *Programs, processes and ports*. For now it's a perfect example of output that's too long to read, which is where pipes come in.
 
-<details>
-<summary>Quick check: Groundwork's black window is open. Will it be in Get-Process's list?</summary>
+<Check
+  question="Groundwork's black window is open. Will it be in Get-Process's list?"
+  options={["No, it only lists Windows' own programs", "Yes, everything running is in the list", "Only if you started it from PowerShell"]}
+  answer={1}
+>
 
 Yes. Everything running is in the list, including Groundwork. (It's called node, for reasons you'll see in a couple of lessons.)
-</details>
+
+</Check>
 
 ## Connecting commands
 
@@ -440,11 +464,15 @@ Read it left to right, like an assembly line:
 
 The result: the five programs that have used the most processor time. Each command does one small job. The pipe joins them into something bigger. In the task you'll run `Get-Process` with and without a pipe, and see the difference.
 
-<details>
-<summary>Quick check: in `Get-Process | Select-Object -First 5`, where does Select-Object get its list from?</summary>
+<Check
+  question="In `Get-Process | Select-Object -First 5`, where does Select-Object get its list from?"
+  options={["From Get-Process, handed over through the pipe", "It looks up the running programs by itself", "From the screen, after Get-Process prints it"]}
+  answer={0}
+>
 
 From Get-Process, through the pipe. Select-Object doesn't look at your computer itself. It only works on what's handed to it.
-</details>
+
+</Check>
 
 ### Redirect: `>`
 
@@ -484,11 +512,15 @@ Get-Content overwrite-test.txt    # shows only: second
 
 `| Out-File name.txt` does the same job as `> name.txt`: the pipe hands the output to `Out-File`, which writes it into the file. You'll see both in this course. They're interchangeable.
 
-<details>
-<summary>Quick check: what's the difference between `|` and `>`?</summary>
+<Check
+  question="What's the difference between `|` and `>`?"
+  options={["`|` writes into a file, and `>` passes output to a command", "`|` passes output to a command, and `>` writes it into a file", "None, they're two ways of writing the same thing"]}
+  answer={1}
+>
 
 `|` passes output into another **command**. `>` writes output into a **file**, replacing whatever was in it.
-</details>
+
+</Check>
 
 ## Stopping a command: Ctrl+C
 
@@ -504,11 +536,17 @@ Press Ctrl+C and the lines stop. ping prints a short summary and the prompt come
 
 Ctrl+C in a terminal means **stop**, not copy. That surprises everyone at first. To copy text from the PowerShell window, select it with the mouse, then right-click. To paste, right-click with nothing selected.
 
-<details>
-<summary>Quick check: a command has been running for five minutes and you want your prompt back. Should you close the window?</summary>
+<Check
+  question="A command has been running for five minutes and you want your prompt back. Should you close the window?"
+  options={["Yes, closing the window is the only way to stop it", "No, wait: commands always finish by themselves", "Try Ctrl+C first, which stops it and keeps the window"]}
+  answer={2}
+>
 
 Try Ctrl+C first. It stops the command and keeps the window, its current folder and its history. Closing the window works too, but you lose all that.
-</details>
+
+</Check>
+
+<Part title="Reading errors, and which shell you're in" />
 
 ## Reading errors
 
@@ -554,11 +592,25 @@ It even tells you what to do: "Check the spelling of the name". (You'll see "is 
 
 A good habit for any error: read it slowly, once, all the way through the first line. If it still makes no sense, copy the exact text and search for it, or ask about it using the four-part question from the *Asking good questions* lesson.
 
-<details>
-<summary>Quick check: you run `Get-Content notes.txt` and get "Cannot find path". You're sure the file exists. What's the most likely problem?</summary>
+<Check
+  question="You run `Get-Content notes.txt` and get 'Cannot find path'. You're sure the file exists. What's the most likely problem?"
+  options={["Get-Content is spelled wrong", "You're in a different folder from the file", "The file is too big for Get-Content to open", "PowerShell needs to be reinstalled"]}
+  answer={1}
+>
 
 You're in a different folder from the file. A relative name like `notes.txt` is looked for in the current folder. Run `Get-Location` to see where you are, then `cd` to the right folder, or give the full path.
-</details>
+
+</Check>
+
+<Check
+  question="You type `Get-Contnet notes.txt` and the error says the term 'Get-Contnet' is not recognized. What's wrong?"
+  options={["There's no command with that name: it's a typo", "The file notes.txt isn't in this folder", "PowerShell can't open .txt files"]}
+  answer={0}
+>
+
+"Is not recognized" is about the **command**, not the file: there's no command called `Get-Contnet`. Fix the spelling to `Get-Content`. If the file were the problem, you'd see "Cannot find path" instead.
+
+</Check>
 
 ## Which shell is which?
 
@@ -609,11 +661,25 @@ Same window, same folder, same files. Different shell, different commands. Typin
 
 You'll still meet cmd: files ending in `.bat`, like Groundwork's `start.bat`, are run by it. The ideas are the same everywhere: commands, arguments, options, pipes and errors. Only the command names differ.
 
-<details>
-<summary>Quick check: a guide tells you to type `dir`, and you're in PowerShell. Will it work?</summary>
+<Check
+  question="A guide tells you to type `dir`, and you're in PowerShell. Will it work?"
+  options={["No, `dir` is a cmd command, so PowerShell rejects it", "Yes, PowerShell has `dir` as a short name for Get-ChildItem", "Only after you type `cmd` to switch shells"]}
+  answer={1}
+>
 
 Yes, as it happens: PowerShell has `dir` as a short name for Get-ChildItem. But many cmd and Bash commands don't exist in PowerShell, and the other way round. When a guide's command is "not recognized", check which shell the guide was written for.
-</details>
+
+</Check>
+
+<Check
+  question="Your prompt says `C:\Users\sam>`, with no `PS` at the start. Which shell are you in?"
+  options={["PowerShell", "Bash", "Command Prompt (cmd)"]}
+  answer={2}
+>
+
+Command Prompt, also called cmd. PowerShell's prompt starts with `PS`, and Bash's looks like `sam@server:~$`. Type `exit` to leave cmd and get back to PowerShell.
+
+</Check>
 
 <ConsultantNote>
 Setup instructions, documentation and fixes are written as commands. A consultant who's comfortable in the terminal can follow any project's instructions, and can see exactly what a script is about to do before anyone runs it.

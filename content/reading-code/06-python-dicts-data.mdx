@@ -33,6 +33,7 @@ tasks:
   - id: one-order
     type: python
     title: Read and change one order
+    afterPart: 1
     instructions: |
       You'll use: looking up a key, changing and adding keys, and `.get()` with a fallback, all from this lesson. There are no functions in this one, just four numbered steps.
 
@@ -386,6 +387,8 @@ docs:
 videos: []
 ---
 
+<Part title="Dictionaries: looking up, changing, and missing keys" />
+
 ## In this lesson
 
 - **Dictionaries**: storing values by label instead of by position.
@@ -460,11 +463,11 @@ NameError: name 'customer' is not defined
 
 That's the same NameError you met in *Python: values, variables and printing*: Python looked for a variable called `customer`, and there isn't one.
 
-<details>
-<summary>Quick check: why is a dictionary a better fit than a list for one person's details (name, email, age)?</summary>
+<Check question="Why is a dictionary a better fit than a list for one person's details (name, email, age)? Answer in a sentence or two.">
 
 Because each value means something different. With a dictionary you read `person["email"]` by its label. With a list you'd have to remember that the email is at position 1, and that breaks as soon as someone adds a field.
-</details>
+
+</Check>
 
 ## Looking up a key
 
@@ -502,11 +505,15 @@ Python looked for a key that is the number 0, and there isn't one. More on KeyEr
 
 `len()` works on dictionaries too: `len(order)` is the number of keys, 3.
 
-<details>
-<summary>Quick check: with `person = {"name": "Grace", "age": 85}`, what's `person["age"]`? What's `person["age"] + 1`?</summary>
+<Check
+  question="With `person = {'name': 'Grace', 'age': 85}`, what's `person['age']`? What's `person['age'] + 1`?"
+  options={["`85` and `86`", "`'age'` and an error", "`85` and `851`"]}
+  answer={0}
+>
 
 `person["age"]` is `85`. `person["age"] + 1` is `86`: the lookup gives an ordinary number, so you can do sums with it.
-</details>
+
+</Check>
 
 ## Changing and adding keys
 
@@ -534,11 +541,15 @@ Line by line:
 
 It's the same line for both jobs: `dictionary[key] = value`. Python decides whether to replace or add by whether the key is already there.
 
-<details>
-<summary>Quick check: `stock = {"apples": 12}`. After `stock["apples"] = 0` and then `stock["pears"] = 5`, what does `print(stock)` show?</summary>
+<Check
+  question="`stock = {'apples': 12}`. After `stock['apples'] = 0` and then `stock['pears'] = 5`, what does `print(stock)` show?"
+  options={["A KeyError, because there's no `'pears'` key yet", "`{'apples': 12, 'pears': 5}`", "`{'apples': 0, 'pears': 5}`"]}
+  answer={2}
+>
 
 `{'apples': 0, 'pears': 5}`. The first line replaced apples' value. The second added a new key.
-</details>
+
+</Check>
 
 ## When a key is missing: KeyError
 
@@ -568,11 +579,15 @@ KeyError is one of the most common errors in real code, for two reasons:
 
 (You'll also notice that looking a key up **doesn't add it**. Only `=` adds keys.)
 
-<details>
-<summary>Quick check: `KeyError: 'email '`. The dictionary has a key "email". What's wrong?</summary>
+<Check
+  question="`KeyError: 'email '`. The dictionary has a key 'email'. What's wrong?"
+  options={["The key asked for has a space after `email`", "The dictionary has no keys in it at all", "Keys have to be looked up with `.get()`"]}
+  answer={0}
+>
 
 Look closely at the quotes: there's a space after email. The code asked for "email " (with a space), which isn't the same key. The exact value in the error message is how you spot it.
-</details>
+
+</Check>
 
 ## Looking up safely: .get()
 
@@ -613,11 +628,17 @@ This order has no discount, so 49 minus 0 is 49. An order with `"discount": 5` w
 
 Don't switch everything to `.get()` just to make KeyErrors go away. A None that sneaks through can crash much later, somewhere confusing: the None trap from *Python: functions that work together*.
 
-<details>
-<summary>Quick check: what's `{"name": "Ada"}.get("age", 18)`? And `{"name": "Ada", "age": 36}.get("age", 18)`?</summary>
+<Check
+  question="What's `{'name': 'Ada'}.get('age', 18)`? And `{'name': 'Ada', 'age': 36}.get('age', 18)`?"
+  options={["18, then 18", "18, then 36", "None, then 36", "A KeyError, then 36"]}
+  answer={1}
+>
 
 18, then 36. The fallback is only used when the key is missing. When it's there, you get the real value.
-</details>
+
+</Check>
+
+<Part title="Nested data, loops inside loops, and best so far" />
 
 ## The shape of real data
 
@@ -699,11 +720,15 @@ TypeError: list indices must be integers or slices, not str
 
 When you're lost, do what the example above does: print one step at a time, and look at what you have.
 
-<details>
-<summary>Quick check: in the orders above, what's `orders[1]["items"][0]["name"]`?</summary>
+<Check
+  question="In the orders above, what's `orders[1]['items'][0]['name']`?"
+  options={["`'Keyboard'`", "`'Mouse'`", "`'Monitor'`"]}
+  answer={2}
+>
 
 `"Monitor"`. The second order is Grace's, its first item is the monitor, and its name is "Monitor".
-</details>
+
+</Check>
 
 ## Loops inside loops
 
@@ -753,11 +778,15 @@ Notice the inner loop goes over `order["items"]`, using the outer loop's variabl
 - `print("  ", item["name"], ...)` is indented twice: it's inside the inner loop, so it runs once per item.
 - `print("Done")` isn't indented: it runs once, after everything.
 
-<details>
-<summary>Quick check: three orders have 2, 1 and 3 items. How many lines does the inner print make? How many does the outer print make?</summary>
+<Check
+  question="Three orders have 2, 1 and 3 items. How many lines does the inner print make? How many does the outer print make?"
+  options={["3 and 6", "6 and 3", "6 and 6"]}
+  answer={1}
+>
 
 The inner print runs once per item: 2 + 1 + 3 = 6 lines. The outer print runs once per order: 3 lines.
-</details>
+
+</Check>
 
 ## The "best so far" pattern
 
@@ -823,11 +852,17 @@ if order_total(order) > order_total(best):
     best = order
 ```
 
-<details>
-<summary>Quick check: how would you change the pattern to find the smallest order instead?</summary>
+<Check
+  question="How would you change the pattern to find the smallest order instead?"
+  options={["Flip the comparison: `if order['total'] < best['total']:`", "Start with `best = 0` instead of the first order", "Change `best = order` to `order = best`"]}
+  answer={0}
+>
 
 Flip the comparison: `if order["total"] < best["total"]:`. Everything else stays the same.
-</details>
+
+</Check>
+
+<Part title="JSON text, modules and json.loads" />
 
 ## JSON arrives as text
 
@@ -899,11 +934,15 @@ Python even guesses the fix. Add `import json` at the top.
 
 `import` doesn't download anything. json comes with every Python. Packages you install with pip, like requests, are imported the same way once they're installed.
 
-<details>
-<summary>Quick check: a script starts with `import json`. What does `json.loads` mean?</summary>
+<Check
+  question="A script starts with `import json`. What does `json.loads` mean?"
+  options={["A file called `json.loads` on the computer", "The function called `loads`, from inside the json module", "A key called `loads` in a dictionary called json"]}
+  answer={1}
+>
 
 "The function called loads, from inside the json module." The dot connects the module and the function.
-</details>
+
+</Check>
 
 ## json.loads: from JSON text to Python data
 
@@ -984,11 +1023,17 @@ print(type(text))
 
 Back to double quotes, `true` and `null`: proper JSON text. You won't need dumps in this lesson's exercise, but you'll see it in real code.
 
-<details>
-<summary>Quick check: what's `json.loads('[1, 2, 3]')`? And what's `len()` of it?</summary>
+<Check
+  question="What's `json.loads('[1, 2, 3]')`? And what's `len()` of it?"
+  options={["A real list, `[1, 2, 3]`, with length 3", "The same text, with length 9", "A dictionary, with length 3"]}
+  answer={0}
+>
 
 The list `[1, 2, 3]`, a real Python list. Its `len()` is 3. (The text itself has 9 characters, so before json.loads, `len()` would have said 9.)
-</details>
+
+</Check>
+
+<Part title="Triple quotes, APIs, and putting it together" />
 
 ## Text over several lines: triple quotes
 
@@ -1050,11 +1095,15 @@ New York
 
 `data` is one long string. json.loads reads it and gives back a list of 2 dictionaries. Bonus: inside triple quotes you can use ordinary `"` marks freely, which JSON needs, without ending the string.
 
-<details>
-<summary>Quick check: is `"""hello"""` a different type from `"hello"`?</summary>
+<Check
+  question="Is a string written in triple quotes a different type from one written in ordinary quotes?"
+  options={["Yes, it's a special type for text over several lines", "Yes, it becomes a list, with one item per line", "No, both are ordinary strings, of type str"]}
+  answer={2}
+>
 
 No. Both are strings, with the same text. Triple quotes only change how you're allowed to write it: across several lines.
-</details>
+
+</Check>
 
 ## Where this data comes from: APIs
 
@@ -1097,11 +1146,15 @@ ask the API → JSON text comes back → json.loads → lists and dictionaries �
 
 How to do the asking, and how APIs work in full, comes in Stage 2. The part you're learning here, reading nested JSON data once it arrives, is the same either way.
 
-<details>
-<summary>Quick check: an API answers with JSON text. What's the first thing your Python code does with it?</summary>
+<Check
+  question="An API answers with JSON text. What's the first thing your Python code does with it?"
+  options={["Turn it into Python data with `json.loads`", "Loop over it with `for` straight away", "Look up its keys with square brackets"]}
+  answer={0}
+>
 
 Turn it into Python data with `json.loads`, so you can look things up by key and loop over it. Until then it's only a string.
-</details>
+
+</Check>
 
 ## Putting it together
 

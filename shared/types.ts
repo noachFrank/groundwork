@@ -13,6 +13,8 @@ interface TaskBase {
   connectivity: Connectivity;
   /** When false the task is a bonus and does not hold back completion. */
   required: boolean;
+  /** Also shown in the reading, at the end of this part (counting from 1), so it can be done while learning. */
+  afterPart?: number;
 }
 
 export interface PracticeCheck {
@@ -148,6 +150,16 @@ export interface Lesson {
   videos: VideoClip[];
   /** Path of the MDX file, relative to the content folder. */
   file: string;
+  /** The reading, split into short parts that are read one at a time. */
+  parts: LessonPart[];
+  /** Counted from the text, for check-content only. */
+  partStats?: { parts: { title: string; words: number; checks: number }[]; quickChecksLeft: number };
+}
+
+export interface LessonPart {
+  title: string;
+  /** Reading time for this part, checks included. */
+  minutes: number;
 }
 
 export interface Topic {
@@ -210,6 +222,8 @@ export interface LessonProgress {
   rewritten: boolean;
   seconds: number;
   tasks: TaskResult[];
+  /** The part of the reading the learner is on, counting from 0. */
+  learnPart: number;
 }
 
 export interface PlanSettings {
@@ -267,6 +281,9 @@ export interface LessonSummary {
   rewritten: boolean;
   needReview: boolean;
   comeBackLater: boolean;
+  step: StepName;
+  parts: LessonPart[];
+  learnPart: number;
 }
 
 export interface Today {

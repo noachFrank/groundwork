@@ -87,6 +87,12 @@ export function createApi({ store, content, connectivity, labs, practicePath, da
     store.setStep(id, step);
     return c.json(store.progress(id));
   }));
+  api.post('/lessons/:id/part', withLesson(async (c, id) => {
+    const { part } = (await c.req.json()) as { part: number };
+    if (!Number.isInteger(part) || part < 0) return c.json({ error: 'Unknown part' }, 400);
+    store.setLearnPart(id, part);
+    return c.json(store.progress(id));
+  }));
   api.post('/lessons/:id/predict', withLesson(async (c, id) => {
     const { answer } = (await c.req.json()) as { answer: number };
     store.recordPredict(id, answer);

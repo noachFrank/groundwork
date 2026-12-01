@@ -32,6 +32,7 @@ predict:
   why: 5xx codes mean the problem was on the server's side, and 503 in particular means "temporarily". It's worth retrying after a pause. A 4xx means your request needs to change, and sending the same thing again will fail the same way.
 tasks:
   - id: error-tour
+    afterPart: 2
     type: terminal
     title: Cause every kind of failure, and read it
     instructions: |
@@ -366,6 +367,8 @@ docs:
 videos: []
 ---
 
+<Part title="Client and server errors, and the 4xx codes" />
+
 ## In this lesson
 
 When an API call fails, your code has to decide what to do about it. The status code is the API telling you which kind of failure it was. This lesson is about reading those codes and responding sensibly:
@@ -405,11 +408,15 @@ That difference decides the most important question: **should my code try again?
 
 One exception: **429 Too Many Requests** is a 4xx, but it means "slow down", so waiting and retrying is right. It gets its own lesson, *Pagination and rate limits*.
 
-<details>
-<summary>Quick check: your code gets 400, and tries again straight away with exactly the same request. What happens?</summary>
+<Check
+  question="Your code gets 400, and tries again straight away with exactly the same request. What happens?"
+  options={["It usually works the second time, once the server catches up", "It gets 400 again: the request itself is the problem, so it fails the same way", "The server switches to a 5xx code, since it's now the server's problem"]}
+  answer={1}
+>
 
 It gets 400 again. A 4xx means the request itself is the problem, so the same request fails the same way. Something in it has to change first.
-</details>
+
+</Check>
 
 ## The 4xx codes you'll meet
 
@@ -472,11 +479,15 @@ The key answered question 1, so the 401 went away. But question 2 still fails, b
 
 The next lesson, *Proving who's calling*, is all about the "who are you" part.
 
-<details>
-<summary>Quick check: you're logged in, but get 403 when trying to delete another user's order. Will logging in again help?</summary>
+<Check
+  question="You're logged in, but get 403 when trying to delete another user's order. Will logging in again help?"
+  options={["Yes: logging in again gets you a fresh login that's allowed", "Yes: 403 means your login has expired", "No: the server knows who you are, and has decided you're not allowed"]}
+  answer={2}
+>
 
 No. 403 means the server knows who you are and has decided you're not allowed. You'd need different permissions.
-</details>
+
+</Check>
 
 ## 400, 409 and 422: something about the data
 
@@ -532,11 +543,17 @@ HTTP/1.1 409 Conflict
 
 What should code do with a 409? Not resend the same thing. Usually: fetch the current state (does invoice 1001 already exist, and is it the one I meant to create?), then decide.
 
-<details>
-<summary>Quick check: a sign-up form sends an email address that's already registered. 400, 409 or 422?</summary>
+<Check
+  question="A sign-up form sends an email address that's already registered. 400, 409 or 422?"
+  options={["400 Bad Request", "409 Conflict", "422 Unprocessable Content"]}
+  answer={1}
+>
 
 409 Conflict. The request is readable and the email is a valid email address, but it clashes with what already exists on the server.
-</details>
+
+</Check>
+
+<Part title="Server errors, error bodies and timeouts" />
 
 ## The 5xx codes, and the server in the middle
 
@@ -573,11 +590,15 @@ retry-after: 5
 
 The `retry-after: 5` header is the server saying "try again in 5 seconds". You'll use it properly in *Pagination and rate limits*.
 
-<details>
-<summary>Quick check: you call an API and get 504. Is the load balancer broken?</summary>
+<Check
+  question="You call an API and get 504. Is the load balancer broken?"
+  options={["Probably not: it waited for the app behind it, and the app didn't answer in time", "Yes: 504 means the load balancer itself has crashed", "No: 504 means your own internet connection is down"]}
+  answer={0}
+>
 
 Probably not. 504 means the load balancer (or proxy) waited for the app behind it, and the app didn't answer in time. The app is the one in trouble.
-</details>
+
+</Check>
 
 ## Read the error body
 
@@ -624,11 +645,11 @@ The rule: always **log the body** along with the status. "Request failed: 422" s
 Some badly designed APIs answer `200 OK` with `{"error": "card declined"}`. Code that only checks the status thinks it worked. If you're stuck with such an API, check the body too, and mention it in your review.
 </Callout>
 
-<details>
-<summary>Quick check: why log the error body, not just the status code?</summary>
+<Check question="Why log the error body, not just the status code? Answer in a sentence or two.">
 
 The status says which kind of failure. The body usually says exactly what was wrong, like which field or value, so whoever reads the log knows what to fix.
-</details>
+
+</Check>
 
 ## When there's no answer at all
 
@@ -673,11 +694,17 @@ response = requests.get(url, timeout=5)
 
 If no answer comes within 5 seconds, `requests` stops waiting and raises an exception, which you can catch and handle. That's the next section.
 
-<details>
-<summary>Quick check: a request times out. What's its status code?</summary>
+<Check
+  question="A request times out. What's its status code?"
+  options={["504 Gateway Timeout, the code for timeouts", "500, because something went wrong on the server", "It hasn't got one: no answer arrived, so your code gets an exception"]}
+  answer={2}
+>
 
 It hasn't got one. A timeout means no answer arrived, so there's no status. Your code gets an exception instead.
-</details>
+
+</Check>
+
+<Part title="Handling errors in Python, and retrying" />
 
 ## Catching these in Python: requests exceptions
 
@@ -724,11 +751,15 @@ except requests.ConnectionError:
 
 This surprises people: a **404 is not an exception**. The request worked. The server answered, and its answer was "no". `requests` hands you a normal response with `status_code` 404, and it's your code's job to look at it. That's why the task checks `.status_code` after the `try`.
 
-<details>
-<summary>Quick check: `requests.get(url, timeout=5)` gets a 503 answer. Which except block runs?</summary>
+<Check
+  question="`requests.get(url, timeout=5)` gets a 503 answer. Which except block runs?"
+  options={["Neither: a 503 is an answer, so no exception is raised", "`except requests.ConnectionError`, since the server couldn't help", "`except requests.Timeout`, since the server is overloaded"]}
+  answer={0}
+>
 
 Neither. A 503 is an answer, so no exception is raised. The code carries on with a response whose status_code is 503.
-</details>
+
+</Check>
 
 ## raise_for_status(): turning error statuses into exceptions
 
@@ -762,11 +793,15 @@ Line by line:
 
 When should you use it? When any error should simply stop this piece of work, `raise_for_status()` is short and hard to forget. When **different** errors need **different** handling, as in the task (retry a 503, don't retry a 404), check `.status_code` yourself.
 
-<details>
-<summary>Quick check: what does `raise_for_status()` do on a 201 Created?</summary>
+<Check
+  question="What does `raise_for_status()` do on a 201 Created?"
+  options={["Raises `requests.HTTPError`, because the status isn't 200", "Nothing: 201 is a 2xx success, so the code carries on", "Returns the new resource's address from the Location header"]}
+  answer={1}
+>
 
 Nothing. 201 is a 2xx success, so no exception is raised and the code carries on.
-</details>
+
+</Check>
 
 ## Retrying sensibly
 
@@ -791,11 +826,15 @@ Put everything together, and the **retryable errors** are the ones where the sam
 
 You'll write the waiting part in *Pagination and rate limits*. Stage 4 covers the rest properly.
 
-<details>
-<summary>Quick check: which of these should a script retry: 404, 422, 503, a timeout?</summary>
+<Check
+  question="Which of these should a script retry: 404, 422, 503, a timeout?"
+  options={["All four, after a short wait", "Only the timeout, since it never got an answer", "The 503 and the timeout", "The 404 and the 422"]}
+  answer={2}
+>
 
 The 503 and the timeout. 404 and 422 are about the request itself, so they'd fail the same way again.
-</details>
+
+</Check>
 
 <ConsultantNote>
 "How does it handle errors?" is one of the most revealing questions about any integration. Scripts that ignore status codes, wait forever with no timeout, or retry everything (including 401s, all night) are extremely common, and they fail silently: orders quietly stop syncing and nobody notices for a week. Good error handling, plus an alert when it gives up, is often the difference between a minor blip and a lost month of data.

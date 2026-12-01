@@ -98,6 +98,7 @@ tasks:
   - id: missing-return
     type: flaw
     title: Why is the discount None?
+    afterPart: 1
     language: python
     instructions: |
       This crashes on the last line with `TypeError: unsupported operand type(s) for -: 'int' and 'NoneType'`. Which line is really to blame?
@@ -264,6 +265,8 @@ docs:
 videos: []
 ---
 
+<Part title="Why functions, return versus print, and None" />
+
 ## In this lesson
 
 - Why programmers split code into functions at all.
@@ -333,11 +336,15 @@ The rate lives in **one** line. Change it there, and every price follows, becaus
 - **Testing.** A function can be checked on its own, with lots of inputs. That's exactly what Groundwork's hidden checks do with yours.
 - **Smaller pieces.** Big programs are hundreds of small functions calling each other. Each one is small enough to understand.
 
-<details>
-<summary>Quick check: the same discount rule is copied into five places, and you fix a bug in four of them. What happens?</summary>
+<Check
+  question="The same discount rule is copied into five places, and you fix a bug in four of them. What happens?"
+  options={["Python shows an error pointing at the fifth copy", "The fix spreads to the fifth copy automatically", "The fifth copy still has the bug, and nothing tells you"]}
+  answer={2}
+>
 
 The fifth place still has the bug, and nothing tells you. Some customers get the right discount and some the wrong one, which is much harder to track down than a bug that happens every time. With one shared function, there's only one place to fix.
-</details>
+
+</Check>
 
 ## return versus print
 
@@ -423,11 +430,15 @@ Two lines. `Ada Lovelace` comes from the `print` **inside** the function. `None`
 
 A function that **works something out** should almost always **return** it. Let the code that called it decide whether to print it, store it, or use it in another calculation. Functions whose whole job is showing something to a person, like printing a receipt, can print, and that's fine. Their name should say so.
 
-<details>
-<summary>Quick check: `total = add_printing(2, 3)`. What appears on screen, and what's in `total`?</summary>
+<Check
+  question="`total = add_printing(2, 3)`. What appears on screen, and what's in `total`?"
+  options={["`5` on screen, and `total` is `5`", "`5` on screen, and `total` is `None`", "Nothing on screen, and `total` is `5`"]}
+  answer={1}
+>
 
 `5` appears on screen, printed by the function. `total` is `None`, because the function never returned anything.
-</details>
+
+</Check>
 
 ## How None sneaks in
 
@@ -505,11 +516,17 @@ def discount_for(total):
 
 Now 150 gives 15.0, 60 gives 3.0, and 20 reaches the last line and gives 0. When you read a function, follow each path to its end and check it ends in a `return`.
 
-<details>
-<summary>Quick check: in the broken version, what does `discount_for(100)` give back?</summary>
+<Check
+  question="In the broken version, what does `discount_for(100)` give back?"
+  options={["`10.0`", "`None`", "`5.0`"]}
+  answer={0}
+>
 
 `10.0`. 100 >= 100 is True, so the first `return` runs. Only orders under 100 hit the broken path.
-</details>
+
+</Check>
+
+<Part title="Tracing crashes, calls inside calls, and local variables" />
 
 ## The crash is where it was noticed, not where it started
 
@@ -553,11 +570,15 @@ When a crash makes no sense on its own line, ask two questions, over and over:
 
 You stop when you find the line that made the wrong value. That's the line to fix. You'll practice exactly this in the second task, and *Reading errors and tracebacks* goes further later.
 
-<details>
-<summary>Quick check: an error says `line 9, in <module>` and the last line mentions `NoneType`. Line 9 is `print(total + tax)`. Is line 9 the bug?</summary>
+<Check
+  question="An error says `line 9, in <module>` and the last line mentions `NoneType`. Line 9 is `print(total + tax)`. Is line 9 the bug?"
+  options={["Probably not: `total` or `tax` is None, made earlier", "Yes: the traceback points at the line that is wrong", "Yes: `print` can't add two values together"]}
+  answer={0}
+>
 
 Probably not. Line 9 is where Python noticed. One of `total` or `tax` is None. Find where each was stored, and check whether the function that made it returns on every path.
-</details>
+
+</Check>
 
 ## Calls inside calls
 
@@ -595,11 +616,15 @@ This only works because the inner function **returns**. If double printed instea
 
 You've seen this before without the name: `print(with_tax(3.5))` is a call inside a call. So is `first[0].upper()` later in this lesson, which works left to right in the same spirit: first `first[0]`, then `.upper()` on that.
 
-<details>
-<summary>Quick check: what does `double(add_one(double(1)))` give?</summary>
+<Check
+  question="What does `double(add_one(double(1)))` give?"
+  options={["`5`", "`4`", "`6`"]}
+  answer={2}
+>
 
 `6`. Inside out: double(1) is 2, add_one(2) is 3, double(3) is 6.
-</details>
+
+</Check>
 
 ## Variables inside a function stay inside
 
@@ -660,11 +685,17 @@ print(result)
 
 That's another reason return matters: it's the function's one exit for values.
 
-<details>
-<summary>Quick check: a function sets `count = 5` inside it and returns nothing. Outside, you write `print(count)`. What happens?</summary>
+<Check
+  question="A function sets `count = 5` inside it and returns nothing. Outside, you write `print(count)`. What happens?"
+  options={["A NameError: `count` only existed inside the function", "It prints `5`, the last value stored", "It prints `None`, since nothing was returned"]}
+  answer={0}
+>
 
 `NameError: name 'count' is not defined`, unless there's a separate `count` outside the function. The `count` inside vanished when the function ended. Return it, and store the result.
-</details>
+
+</Check>
+
+<Part title="Working with text, money, and honest function names" />
 
 ## Letters by position
 
@@ -711,11 +742,15 @@ IndexError: string index out of range
 
 One difference from lists: you can read a string's letters, but you can't change them in place. Tools like `.upper()`, next, give you a new string instead.
 
-<details>
-<summary>Quick check: with `city = "Paris"`, what are `city[1]` and `city[-2]`?</summary>
+<Check
+  question="With `city = 'Paris'`, what are `city[1]` and `city[-2]`?"
+  options={["`'P'` and `'s'`", "`'a'` and `'i'`", "`'a'` and `'s'`"]}
+  answer={1}
+>
 
 `"a"` and `"i"`. Counting from 0: P is 0, a is 1. Counting from the end: s is -1, i is -2.
-</details>
+
+</Check>
 
 ## Capitals and small letters: .upper() and .lower()
 
@@ -788,11 +823,15 @@ print(name.upper)
 
 (The long number at the end changes every time.) If you see `built-in method` where you expected text, add the brackets. Try to join it to text and you get an error that says the same thing in a different way: `TypeError: can only concatenate str (not "builtin_function_or_method") to str`.
 
-<details>
-<summary>Quick check: what does `"hopper"[0].upper() + "."` give?</summary>
+<Check
+  question="What does `'hopper'[0].upper() + '.'` give?"
+  options={["`'HOPPER.'`", "`'h.'`", "`'H.'`"]}
+  answer={2}
+>
 
 `"H."`. `"hopper"[0]` is `"h"`, `.upper()` makes it `"H"`, and `+ "."` joins a dot on.
-</details>
+
+</Check>
 
 ## Two decimal places for money
 
@@ -849,11 +888,15 @@ TypeError: can only concatenate str (not "int") to str
 
 So do all the maths with numbers first, and format at the very end, just before showing. That's why the exercise's function is called `format_price`: it's the last step, turning a finished number into text for people.
 
-<details>
-<summary>Quick check: what does `f"{7:.2f}"` give? Is it a number?</summary>
+<Check
+  question="What does `f'{7:.2f}'` give? Is it a number?"
+  options={["The text `'7.00'`: a string", "The number `7.00`: a float", "The number `7`: an int"]}
+  answer={0}
+>
 
 `"7.00"`, and no: it's a string. Use the number 7 for maths, and the formatted text for display.
-</details>
+
+</Check>
 
 ## Functions that do what they say
 
@@ -886,11 +929,11 @@ When you review code, for each function ask:
 
 If the name and the body disagree, one of them is wrong, and it's worth asking which.
 
-<details>
-<summary>Quick check: a function called `is_member(name)` returns the text "yes" or "no". Is anything off?</summary>
+<Check question="A function called `is_member(name)` returns the text 'yes' or 'no'. Is anything off? Answer in a sentence or two.">
 
 Names starting with `is_` usually promise `True` or `False`. Code like `if is_member(name):` would treat "no" as true-ish and let everyone in, because any non-empty text counts as true in an if. Either return a bool, or rename it.
-</details>
+
+</Check>
 
 <ConsultantNote>
 A function called `get_user` that also deletes old records, or `calculate_total` that quietly sends an email, is a warning sign in a code review. Functions should do what their name says, and nothing surprising. Spotting names that lie is part of judging code quality, and you can do it long before you could write the code yourself. When you read unfamiliar code, start with the function names, what goes in, and what comes back. Then dig into only the ones you need.

@@ -246,6 +246,8 @@ docs:
 videos: []
 ---
 
+<Part title="What you are building, and the starter files" />
+
 ## In this lesson
 
 This is the **Stage 2 milestone**: connect two services in a small app with live updates. Almost everything you need, you've already met. Here it all comes together, plus a few small new pieces:
@@ -304,11 +306,15 @@ So separate programs have to **send** each other information, and the usual way 
 | Sends | Events to the board | Events to every open browser stream |
 | Window | 2 | 1 |
 
-<details>
-<summary>Quick check: the orders service is stopped and started again. What happens to nextId, and why?</summary>
+<Check
+  question="The orders service is stopped and started again. What happens to `nextId`, and why?"
+  options={["It carries on from where it got to, because it's saved", "It starts from 1: it lived in memory, which is thrown away", "It starts from 1, but only if the board restarts too"]}
+  answer={1}
+>
 
 It starts from 1 again. It's a variable in the orders process's memory, and that memory is thrown away when the process stops. Nothing is saved to a file or database. (That's one of the things a real version would fix.)
-</details>
+
+</Check>
 
 ## The starter files
 
@@ -350,11 +356,15 @@ That `null` is worth knowing. Send an order with no customer, and the order is s
 
 Forms also have a way to write characters that would confuse the format: a space can arrive as `+` or `%20`, and `%25` means `%`. `URLSearchParams` turns those back for you. `"item=Desk+lamp&note=50%25+off"` gives `Desk lamp` and `50% off`.
 
-<details>
-<summary>Quick check: why can't the orders service use JSON.parse on the body curl sends?</summary>
+<Check
+  question="Why can't the orders service use `JSON.parse` on the body curl sends?"
+  options={["`JSON.parse` only works in the browser, not in Node", "curl sends the body in pieces, so it has to be joined", "It's form data, `item=Desk lamp&customer=Ada`, not JSON"]}
+  answer={2}
+>
 
 Because `item=Desk lamp&customer=Ada` isn't JSON. It's form data. JSON.parse would throw an error. URLSearchParams is the reader for this format.
-</details>
+
+</Check>
 
 ### The board's three addresses
 
@@ -371,6 +381,8 @@ if (req.method === "GET" && req.url === "/") {          // the page
 ```
 
 Anything else gets `404 Not found`. Notice that `/events` only accepts **POST**. That matters in a moment.
+
+<Part title="Streaming events, and your notifyBoard" />
 
 ## The SSE format: what's actually on the wire
 
@@ -414,11 +426,11 @@ That's the whole **SSE format**:
 
 The blank line isn't decoration. Write only one `\n`, and the browser thinks the message hasn't finished. It waits for more, and nothing ever appears on the page.
 
-<details>
-<summary>Quick check: why does the board never call res.end() on a /stream request?</summary>
+<Check question="Why does the board never call `res.end()` on a `/stream` request? Answer in a sentence or two.">
 
 Because the response has to stay open, so the board can keep writing new events to it. Ending it would close the stream.
-</details>
+
+</Check>
 
 ## EventSource: the browser's side
 
@@ -442,11 +454,15 @@ events.onmessage = (message) => {
 
 The best part is what you don't have to write. **If the connection drops**, because the board restarted or the network blinked, EventSource **reconnects by itself** after a few seconds, and keeps trying until the board is back. You'll see that in the task. What it can't do is fetch the messages it missed while disconnected: those are simply gone.
 
-<details>
-<summary>Quick check: which runs more often, onopen or onmessage?</summary>
+<Check
+  question="Which runs more often, `onopen` or `onmessage`?"
+  options={["`onmessage`: once for every event that arrives", "`onopen`: it runs again before each message", "They always run the same number of times"]}
+  answer={0}
+>
 
 onmessage: once for every event. onopen runs once each time the stream connects, which is once at the start, and again after each reconnect.
-</details>
+
+</Check>
 
 ## Your part: notifyBoard
 
@@ -489,11 +505,15 @@ Each option, left out, gives a real and confusing result. Here's what happened w
 - **No `JSON.stringify`**, passing the object itself as `body`: fetch turns it into the text `[object Object]`, which is what JavaScript writes for an object it hasn't been told how to turn into text. The board logs `[object Object]`, sends it to the browser, and the page's `JSON.parse` fails on it.
 - **No `headers`:** this board doesn't check, so it still works here. Many real APIs do check, and refuse JSON without the header.
 
-<details>
-<summary>Quick check: your notifyBoard sends the event but the board's window prints nothing, and board-log.txt is empty. The orders service shows no errors. What's the first thing to check in your fetch call?</summary>
+<Check
+  question="Your notifyBoard sends the event but the board's window prints nothing, and board-log.txt is empty. The orders service shows no errors. What's the first thing to check in your fetch call?"
+  options={["The body: fetch can't send an empty body", "The `method`: without `method: \"POST\"`, fetch sends a GET", "The address: the board's port must match the orders service's"]}
+  answer={1}
+>
 
 The `method`. Without `method: "POST"`, fetch sends a GET, the board answers 404, and no error appears anywhere. (Then check you saved orders.js and restarted `node orders.js`.)
-</details>
+
+</Check>
 
 ### When the board is down: try and catch
 
@@ -563,6 +583,8 @@ The `await` in front of `fetch` matters here. Without it, the function moves on 
 Have a go at writing it before you look closely at the finished version. If you get stuck, ask your AI tutor something like: *"Here's my notifyBoard function and the error I get. What should I look at? Don't write it for me."* That's the routine from the very first lesson, and this is exactly the kind of moment it's for.
 </Callout>
 
+<Part title="Running it, checking it, and breaking it" />
+
 ## Running it
 
 You'll use three PowerShell windows:
@@ -588,6 +610,16 @@ SyntaxError: Unexpected token ')'
 Line 15 is where Node got confused: often a missing `}` or `,` just before it.
 
 Remember: Node reads a program when it **starts**. If you change `orders.js` while it's running, nothing changes until you stop it with Ctrl+C and run `node orders.js` again.
+
+<Check
+  question="You fix a mistake in orders.js and save it, while `node orders.js` is still running. You place another order. Which version of the code handles it?"
+  options={["The fixed version, because you saved the file", "Neither: Node stops as soon as the file changes", "The old one, until you stop it with Ctrl+C and start it again"]}
+  answer={2}
+>
+
+The old version. Node reads a program when it **starts**, so a change to orders.js does nothing until you stop it with Ctrl+C and run `node orders.js` again.
+
+</Check>
 
 ## The end-to-end check
 
@@ -624,11 +656,15 @@ When something doesn't work, don't guess. Walk the table from the top, and **fin
 
 This habit, following one real request through every hop and looking for evidence, is how real systems are debugged too. It's the same idea as the correlation id in *Publish and subscribe*, done by hand.
 
-<details>
-<summary>Quick check: the order shows on the page. Is that a complete end-to-end check?</summary>
+<Check
+  question="The order shows on the page. Is that a complete end-to-end check?"
+  options={["Yes, completely: if it shows, every part must be working", "No: it only counts once you've read board-log.txt as well", "For the happy path, yes, but a thorough check also tests failures"]}
+  answer={2}
+>
 
 For the happy path, yes: the order made it all the way from curl to the screen. A thorough check also tries what happens when a part fails, which is why the task stops the board on purpose and checks orders still work.
-</details>
+
+</Check>
 
 ## Breaking it on purpose
 
@@ -641,6 +677,16 @@ The task stops the board while the orders service keeps running, then starts it 
 5. **You place order 4.** It appears straight away.
 
 Step 4 is the honest weakness of this design, and the reason the rest of this stage exists: a queue between the services would have held order 3's event until the board came back.
+
+<Check
+  question="The board was stopped when order 3 was placed. Once the board is running again, why does order 3 never appear?"
+  options={["Nothing kept the event while the board was down, so it was lost", "The orders service crashed, so order 3 was never created", "The page has to be refreshed before older orders show up"]}
+  answer={0}
+>
+
+The board was down when the event was sent, and nothing kept it, so it's lost. The order itself was still created: window 2 said "Couldn't reach the board", and your try and catch kept the orders service running. A queue between the services would have held the event until the board came back.
+
+</Check>
 
 ## Stepping back
 

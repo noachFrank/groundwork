@@ -29,6 +29,7 @@ predict:
   why: Each person has a full copy of the repository. A shared copy, called a **remote**, sits in the middle. You **push** commits up to it, and others **pull** them down.
 tasks:
   - id: teammate-sim
+    afterPart: 2
     type: terminal
     title: Play both teammates
     instructions: |
@@ -272,6 +273,8 @@ docs:
 videos: []
 ---
 
+<Part title="Full copies, remotes and the shared copy" />
+
 ## In this lesson
 
 - How a team shares one project, when everyone has their own full copy.
@@ -308,11 +311,15 @@ To share work, a team agrees on one more copy that everyone sends their commits 
 
 Nobody's copy is special to Git. The remote is only "the shared one" because the team agrees it is. Every laptop has the full history too, so if the remote is lost, any laptop can rebuild it.
 
-<details>
-<summary>Quick check: the shared copy is unreachable for a day. Can you still commit, branch and read the history?</summary>
+<Check
+  question="The shared copy is unreachable for a day. Can you still commit, branch and read the history?"
+  options={["No, Git needs the shared copy for every command", "Only reading the history works, not committing", "Yes, your laptop has the whole repository and its history"]}
+  answer={2}
+>
 
 Yes. Your laptop has the whole repository and its history. You only need the shared copy to send commits to others, or get theirs. You push when it's back.
-</details>
+
+</Check>
 
 ## Remotes
 
@@ -361,11 +368,15 @@ and then push using the remote name
     git push <name>
 ```
 
-<details>
-<summary>Quick check: does `git remote add origin ...` upload anything?</summary>
+<Check
+  question="Does `git remote add origin ...` upload anything?"
+  options={["No, it only saves a name and an address. `git push` sends commits", "Yes, it uploads every commit to the new remote", "Yes, but only the latest commit"]}
+  answer={0}
+>
 
 No. It only saves a name and an address in the repository's settings. `git push` is what sends commits.
-</details>
+
+</Check>
 
 ## Bare repositories
 
@@ -393,11 +404,17 @@ Why no files? Because nobody works **in** the shared copy. People only push to i
 
 That's exactly how GitHub keeps repositories on its side: bare. You never edit files "on GitHub's computer" directly in Git. You push.
 
-<details>
-<summary>Quick check: you open the shared-copy.git folder looking for index.html. Where is it?</summary>
+<Check
+  question="You open the shared-copy.git folder looking for index.html. Where is it?"
+  options={["It wasn't pushed, so it isn't there", "Inside the history, in the `objects` folder, in Git's own format", "In a hidden folder called `.git` inside shared-copy.git"]}
+  answer={1}
+>
 
 Inside the history, in the `objects` folder, stored in Git's own format. A bare repository has no ordinary working files. To get the files, clone it.
-</details>
+
+</Check>
+
+<Part title="Push, clone and pull" />
 
 ## git push: sending your commits
 
@@ -465,11 +482,15 @@ In the new folder you get:
 
 You clone **once**, to join a project. From then on, you pull.
 
-<details>
-<summary>Quick check: a new teammate clones your project and says "the .env file is missing". Is something wrong?</summary>
+<Check
+  question="A new teammate clones your project and says 'the .env file is missing'. Is something wrong?"
+  options={["Yes, the clone failed partway through", "Yes, you need to push .env first", "No, .env is ignored, so it was never committed and can't be cloned"]}
+  answer={2}
+>
 
 No, that's correct. .env is ignored, so it was never committed and can't be cloned. They make their own .env, usually by copying `.env.example` and getting the real values from someone privately.
-</details>
+
+</Check>
 
 ## git pull: getting others' commits
 
@@ -508,11 +529,15 @@ When there's nothing new, it just says:
 Already up to date.
 ```
 
-<details>
-<summary>Quick check: what two things does `git pull` do?</summary>
+<Check
+  question="What two things does `git pull` do?"
+  options={["Fetches new commits from the remote, then merges them into your branch", "Sends your commits, then downloads the remote's commits", "Deletes your copy, then clones the remote again"]}
+  answer={0}
+>
 
 It fetches new commits from the remote, then merges them into your current branch. That merge can be a fast-forward, a merge commit, or occasionally a conflict.
-</details>
+
+</Check>
 
 ## When a push is rejected
 
@@ -572,11 +597,11 @@ The pull merged the teammate's commit into yours. Now your main **includes** eve
 * f0b9cb6 Teammate's change
 ```
 
-<details>
-<summary>Quick check: why does pulling first make the push work?</summary>
+<Check question="Your push was rejected. Why does pulling first make the next push work? Answer in a sentence or two.">
 
 After the pull, your main contains the teammate's commit as well as yours. The push no longer removes anything from the shared copy, it only adds, so Git accepts it.
-</details>
+
+</Check>
 
 ## Force pushing: the button not to press
 
@@ -599,11 +624,17 @@ The teammate's commit, "Teammate's work", is **gone** from the shared copy. Anyo
 
 So: **never force push to a shared branch like main.** When a push is rejected, the answer is pull, not force. (There are rare safe uses, on a branch only you work on. Until you know exactly why you need it, don't.)
 
-<details>
-<summary>Quick check: a normal push never loses anyone's work. What's different about a force push?</summary>
+<Check
+  question="A normal push never loses anyone's work. What's different about a force push?"
+  options={["A force push sends the commits faster, skipping the checks", "A force push replaces the remote's branch with yours, removing commits you didn't have", "A force push merges both histories without asking"]}
+  answer={1}
+>
 
 A normal push only adds commits, and is rejected if it would remove any. A force push replaces the remote's branch with yours, so any commits you didn't have, usually teammates' work, are removed.
-</details>
+
+</Check>
+
+<Part title="Hosting services, pull requests and review" />
 
 ## Where remotes live: Git hosting services
 
@@ -648,11 +679,15 @@ Pull requests catch mistakes before they reach main, spread knowledge around the
 - **A clear title and description**: what changed, why, and how to check it.
 - **No surprises**: no unrelated tidying mixed in, and certainly no secrets.
 
-<details>
-<summary>Quick check: is a pull request a Git command?</summary>
+<Check
+  question="Is a pull request a Git command?"
+  options={["Yes, it's `git pull` with a request message", "Yes, it's another name for `git push`", "No, it's a feature of hosting services like GitHub, built on branches and merging"]}
+  answer={2}
+>
 
 No. It's a feature of hosting services like GitHub, built on top of branches and merging. Git itself only has the branch and the merge.
-</details>
+
+</Check>
 
 ## Code review
 
@@ -678,6 +713,16 @@ Good reviews are about the work, not the person:
 - **Ask** when you don't understand. Often the question finds the bug.
 
 Being reviewed is a skill too. Comments are about the code, not about you, and everyone's code gets comments.
+
+<Check
+  question="Which review comment is most helpful?"
+  options={["'This is a mess, please rewrite all of it before we merge.'", "'This function does three jobs. Could we split out the email part?'", "'Wrong. I'd never write it like this, please change it.'"]}
+  answer={1}
+>
+
+The second one. It's about the code, not the person, and it's specific: it says what to change and why. The others tell the author something is wrong, but not what, so they can't act on it.
+
+</Check>
 
 ## Forks
 

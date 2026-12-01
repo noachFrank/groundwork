@@ -35,6 +35,7 @@ predict:
   why: CORS is enforced by the browser, not the server. The request often goes through just fine. It's the page that isn't allowed to read the answer.
 tasks:
   - id: cors-lab
+    afterPart: 1
     type: lab
     lab: cors
     title: Cause a real CORS error, then fix it
@@ -298,6 +299,8 @@ videos:
     channel: Fireship
 ---
 
+<Part title="Origins, and the CORS permission slip" />
+
 ## In this lesson
 
 - The browser safety rule behind the most confusing error in web development: the **same-origin policy**.
@@ -343,11 +346,15 @@ Change any one, and it's a **different origin**. The path doesn't count. You can
 
 That last row surprises people. The browser compares the text of the host, not where it leads.
 
-<details>
-<summary>Quick check: are `https://shop.example` and `https://api.shop.example` the same origin?</summary>
+<Check
+  question="Are `https://shop.example` and `https://api.shop.example` the same origin?"
+  options={["No: the hosts are different", "Yes: both belong to shop.example", "Yes: same scheme and same port"]}
+  answer={0}
+>
 
 No. The host is different (`api.shop.example` versus `shop.example`), so they're different origins.
-</details>
+
+</Check>
 
 ## The same-origin policy
 
@@ -361,11 +368,15 @@ Notice exactly what it limits:
 
 So the shady page can knock on the bank's door, but it can't see what the bank says back. Your balance stays private.
 
-<details>
-<summary>Quick check: a page on `http://localhost:4311` fetches `http://localhost:4311/api/data`. Does the same-origin policy get in the way?</summary>
+<Check
+  question="A page on `http://localhost:4311` fetches `http://localhost:4311/api/data`. Does the same-origin policy get in the way?"
+  options={["Yes: `/api/data` is a different path, so a different origin", "Yes: every fetch is blocked unless the server allows it", "No: same scheme, host and port, so it's the same origin"]}
+  answer={2}
+>
 
 No. Same scheme, host and port, so it's the same origin, and the page may read the response.
-</details>
+
+</Check>
 
 ## CORS: the permission slip
 
@@ -420,11 +431,17 @@ No `access-control-` headers at all. A browser page on `evil.example` would be r
 
 That's why the HTTP lab in lesson 4 works. Its Send button runs in Groundwork's page, on `localhost:4310`, and calls the practice API on `localhost:4314`: a different origin. It only works because the practice API grants Groundwork's origin permission.
 
-<details>
-<summary>Quick check: a response says `Access-Control-Allow-Origin: https://shop.example`. A page on `https://www.shop.example` fetched it. Can that page read it?</summary>
+<Check
+  question="A response says `Access-Control-Allow-Origin: https://shop.example`. A page on `https://www.shop.example` fetched it. Can that page read it?"
+  options={["Yes: www.shop.example is the same site", "No: it's a different origin, and the header must match exactly", "Yes, as long as the response was 200 OK"]}
+  answer={1}
+>
 
 No. `https://www.shop.example` is a different origin from `https://shop.example` (different host), and the header must match exactly.
-</details>
+
+</Check>
+
+<Part title="Who enforces CORS, preflights, and allowing everyone" />
 
 ## The browser enforces it, not the server
 
@@ -455,11 +472,15 @@ Read it in pieces: **what** was blocked (`fetch at 'http://localhost:4312/data'`
 
 And this is why the server's logs look fine: from the server's point of view, nothing went wrong. That's what the lab's first goal shows you: "the API still answers 200 OK" while the page is blocked.
 
-<details>
-<summary>Quick check: the API's developer says "my logs show 200 OK, so it can't be my problem". Are they right?</summary>
+<Check
+  question="The API's developer says their logs show 200 OK, so it can't be their problem. Are they right?"
+  options={["Yes: a 200 means the API did everything right", "Yes: CORS errors are always the page's own fault", "No: the browser blocked the answer, and the API must add the header"]}
+  answer={2}
+>
 
 No. The 200 shows the API answered. The CORS error happens afterwards, in the browser, because the answer didn't carry permission for that origin. The fix is still on the API: it needs to send the right `Access-Control-Allow-Origin` header.
-</details>
+
+</Check>
 
 ## Postman and curl don't care
 
@@ -482,11 +503,15 @@ So "it works in Postman but not in my website" is the classic sign of a CORS pro
 
 It also tells you what CORS is **not**: it's not a way to keep data secret from people. Anyone can read that API with curl. CORS only stops **other websites' pages** from reading it **through a visitor's browser**, with the visitor's login.
 
-<details>
-<summary>Quick check: could you protect a secret by not sending any CORS headers?</summary>
+<Check
+  question="Could you protect a secret by not sending any CORS headers?"
+  options={["Yes: without the header, nobody can read it", "No: curl or Postman can still read it", "Yes, as long as the API uses HTTPS"]}
+  answer={1}
+>
 
 No. CORS only affects pages running in browsers. Anyone can request it with curl or Postman and read it. Secrets need real protection, like a login or a key checked on the server.
-</details>
+
+</Check>
 
 ## Preflights: asking first
 
@@ -522,11 +547,15 @@ access-control-allow-origin: http://localhost:4310
 
 If the preflight's answer doesn't allow the method or the header, the browser never sends the real request, and the Console says the preflight failed.
 
-<details>
-<summary>Quick check: in the Network tab, you see an OPTIONS request to the API just before your POST. Is something wrong?</summary>
+<Check
+  question="In the Network tab, you see an OPTIONS request to the API just before your POST. Is something wrong?"
+  options={["No: it's the browser's preflight, asking permission first", "Yes: the browser sent the request twice by mistake", "Yes: an OPTIONS request means the POST was refused"]}
+  answer={0}
+>
 
 No. That's the browser's preflight, asking permission first. It's normal for any cross-origin request that sends JSON or a custom header. It's only a problem if it fails.
-</details>
+
+</Check>
 
 ## CORS with cookies
 
@@ -543,11 +572,11 @@ Access-Control-Allow-Credentials: true
 
 That's a powerful permission: it lets that origin's pages act as the logged-in user. It must only ever go to origins you completely trust, like your own frontend.
 
-<details>
-<summary>Quick check: why is `Access-Control-Allow-Credentials: true` more dangerous than the Allow-Origin header alone?</summary>
+<Check question="Why is `Access-Control-Allow-Credentials: true` more dangerous than the Allow-Origin header alone? Answer in a sentence or two.">
 
 Because with it, the allowed origin's pages can make requests as the logged-in user and read the answers, like their account details. Without it, they could only read what anyone could read without logging in.
-</details>
+
+</Check>
 
 ## Allowing every origin: `*`
 
@@ -567,11 +596,17 @@ The value of the 'Access-Control-Allow-Origin' header in the response must not b
 
 That refusal is a safety net, but it's also why the AI "fix" in the flaw task is so dangerous: it gets around it.
 
-<details>
-<summary>Quick check: a weather API with free, public forecasts and no login sends `*`. Problem?</summary>
+<Check
+  question="A weather API with free, public forecasts and no login sends `*`. Problem?"
+  options={["Yes: `*` is never safe to send", "No: the data is public, and there's no login", "Yes: then anyone could read the forecasts"]}
+  answer={1}
+>
 
 No. The data is public, there's no login to abuse, and anyone could fetch it with curl anyway. `*` fits.
-</details>
+
+</Check>
+
+<Part title="CORS in an Express server, and fixing it well" />
 
 ## Express: how a Node server sends these headers
 
@@ -665,11 +700,11 @@ app.use(async (c, next) => {
 
 Read it with what you know: get the request's `Origin` header. If it's one of Groundwork's own origins, allow it, by sending it back in `Access-Control-Allow-Origin`. If the request is a preflight, answer `204` straight away. Otherwise, `next()`: carry on to the route. That's the allow-list you saw working with curl.
 
-<details>
-<summary>Quick check: why put CORS headers in middleware, rather than in each route?</summary>
+<Check question="Why put CORS headers in middleware, rather than in each route? Answer in a sentence or two.">
 
 Because every route needs them, including preflights that no route handles. Middleware runs for every request, so you set them once, in one place, and can't forget one route.
-</details>
+
+</Check>
 
 ## The AI "fix" in the flaw task
 
@@ -712,11 +747,15 @@ Your frontend asks your own backend, on its own origin, so there's no cross-orig
 
 What **doesn't** fix it: anything in the page's own code (a page can't grant itself permission, or the rule would be pointless), browser extensions that switch CORS off (you can't ask every visitor to install one), and "allow everything with credentials".
 
-<details>
-<summary>Quick check: your site calls a vendor's API, which you don't control, and it gives a CORS error. Which fixes are open to you?</summary>
+<Check
+  question="Your site calls a vendor's API, which you don't control, and it gives a CORS error. Which fixes are open to you?"
+  options={["Ask the vendor to allow your origin, or call it from your own backend", "Add an Access-Control-Allow-Origin header to your own website", "Ask your users to turn off CORS in their browsers"]}
+  answer={0}
+>
 
 Ask the vendor to allow your origin. Or call the API from your own backend, which isn't affected by CORS, and have your frontend ask your backend instead.
-</details>
+
+</Check>
 
 <ConsultantNote>
 CORS errors look alarming and get misdiagnosed as "the API is broken" all the time. A calm "let's try that with curl" can save a client from a needless project. And when you review AI-written code, treat "allow every origin" settings, especially with credentials, as something to question.

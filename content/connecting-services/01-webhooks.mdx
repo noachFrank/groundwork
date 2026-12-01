@@ -94,6 +94,7 @@ tasks:
   - id: verify-webhook
     type: python
     title: Check the signature and skip repeats
+    afterPart: 3
     instructions: |
       You'll use: `hmac` and `hashlib` from this lesson, `.encode()`, `json.loads` (from *Python: dictionaries and real data*), and a list with `in`.
 
@@ -334,6 +335,8 @@ docs:
 videos: []
 ---
 
+<Part title="What a webhook is, and what arrives" />
+
 ## In this lesson
 
 This module is about separate programs working together. It starts with the simplest way for one service to tell another that something happened:
@@ -375,11 +378,15 @@ Notice who's the client in step 3: the payment company. Your shop is the server.
 
 Stripe, PayPal, GitHub, Shopify, Twilio, Slack and most online services send webhooks. "Does it support webhooks?" is a standard question when evaluating a vendor.
 
-<details>
-<summary>Quick check: in a webhook, which side runs a server that waits for requests: the company sending the news, or you?</summary>
+<Check
+  question="In a webhook, which side runs a server that waits for requests: the company sending the news, or you?"
+  options={["The company sending the news, which you call to ask", "You: the sender is the client, and your side is the server", "Both sides run servers that wait for each other"]}
+  answer={1}
+>
 
 You. The sender acts as the client: it sends the request. Your side has to be a server, listening at an address, so there's something there to receive it. That's why you'll write a small server in this lesson.
-</details>
+
+</Check>
 
 ## The webhook endpoint
 
@@ -398,11 +405,15 @@ A few things are true of almost every endpoint:
 
 In the task, your endpoint is `http://localhost:4398/hook`, and the sender is Groundwork's practice API on the same computer. That's why it doesn't need to be public: both are on your machine.
 
-<details>
-<summary>Quick check: is a webhook endpoint something on the sender's side or on yours?</summary>
+<Check
+  question="Is a webhook endpoint something on the sender's side or on yours?"
+  options={["Yours: an address on your server that you give the sender", "The sender's: it's where the sender keeps its news", "Neither: it's a separate service in between the two"]}
+  answer={0}
+>
 
 Yours. It's an address on **your** server, which you give to the sender so it knows where to send the news.
-</details>
+
+</Check>
 
 ## What arrives: a real delivery
 
@@ -456,11 +467,17 @@ Spread out, so it's easier to read:
 
 Almost every sender's payload has these four parts, under slightly different names. Notice there are two ids: `evt_0001` is the **event's** id, and `902` is the **order's** id. They're different things. If the order later gets refunded, that's a new event with a new event id, about the same order.
 
-<details>
-<summary>Quick check: the same order gets two events, "order.created" and later "order.refunded". Do they have the same id field?</summary>
+<Check
+  question="The same order gets two events, `order.created` and later `order.refunded`. Do they have the same `id` field?"
+  options={["Yes, because both events are about the same order", "Only if both events were sent at the same moment", "No: each event has its own id, even for one order"]}
+  answer={2}
+>
 
 No. Each **event** has its own id. They're about the same order, so the order id inside `data` is the same, but the event ids differ.
-</details>
+
+</Check>
+
+<Part title="A receiver, answering fast, and retries" />
 
 ## A receiver in thirteen lines
 
@@ -506,11 +523,15 @@ Like any server, it keeps its window busy until you press Ctrl+C.
 
 One thing this receiver doesn't do: it **checks nothing**. It believes every request. That's fine for seeing what arrives, and in the task you'll see exactly why it isn't fine for real. The rest of this lesson is the rules a real handler follows.
 
-<details>
-<summary>Quick check: three webhooks arrive, one after another. How many times does the arrow function given to createServer run?</summary>
+<Check
+  question="Three webhooks arrive, one after another. How many times does the arrow function given to `createServer` run?"
+  options={["Once, when the server starts up", "Three times, once for each request", "Once, then it reuses the same body for the rest"]}
+  answer={1}
+>
 
 Three times, once per request, each with its own `req` and `res`. (And each time, `body` starts empty again, because `let body = ""` is inside the function.)
-</details>
+
+</Check>
 
 ## Rule 1: answer fast
 
@@ -546,11 +567,15 @@ Do the minimum before answering, and everything slow **afterwards**:
 
 Any **2xx** status means "got it". The sender doesn't care what you do with the event after that. The next lesson, on message queues, is the standard way to do "afterwards" safely.
 
-<details>
-<summary>Quick check: your handler takes 12 seconds, all of it before answering, and the sender waits 10. Did the work get done?</summary>
+<Check
+  question="Your handler takes 12 seconds, all of it before answering, and the sender waits 10. Did the work get done?"
+  options={["Yes, probably, but the sender records a failure and sends it again", "No: the sender gave up, so your server stopped working on it", "Yes, and the sender counts it as a successful delivery"]}
+  answer={0}
+>
 
 Yes, probably. Your server kept going and finished it. But the sender gave up at 10 seconds and recorded a **failed** delivery, so it will send the same event again. Doing the work and answering fast are two separate things.
-</details>
+
+</Check>
 
 ## Rule 2: expect retries
 
@@ -593,11 +618,15 @@ sha256=e5998e… {"id":"evt_0002","type":"order.created", … }
 
 The last two lines are the same event, `evt_0002`, delivered twice. The headers differed only in `x-groundwork-delivery`: `1`, then `2`. This receiver wrote both down, and a careless one would act on both.
 
-<details>
-<summary>Quick check: your server was switched off for an hour, and three webhooks were sent during that time. Are they lost?</summary>
+<Check
+  question="Your server was switched off for an hour, and three webhooks were sent during that time. Are they lost?"
+  options={["Yes: nothing was listening, so they're gone for good", "No: they're stored on your server until it starts again", "Usually not: a sender that retries sends them again later"]}
+  answer={2}
+>
 
 Usually not. Each delivery failed, so a sender that retries will send them again after your server is back. (It's worth checking each sender's rules, though: how long they keep trying, and whether they retry at all.)
-</details>
+
+</Check>
 
 ## Skipping duplicates
 
@@ -634,11 +663,17 @@ This is the **idempotent** idea from *Designing REST APIs*, applied to your own 
 
 In a real system, `seen` isn't a list in memory, because that's wiped whenever the server restarts. The ids are saved in a database, which you'll meet in Stage 3. The idea is the same.
 
-<details>
-<summary>Quick check: two different events both say "payment succeeded for order 501", with different event ids. Should the second one be skipped as a duplicate?</summary>
+<Check
+  question="Two different events both say 'payment succeeded for order 501', with different event ids. Should the second one be skipped as a duplicate?"
+  options={["Yes: they say the same thing, so it's a duplicate", "Not by the id check: they're different events, so both are processed", "Yes: any second event about order 501 should be skipped"]}
+  answer={1}
+>
 
 Not by the id check: they're different events, so both are processed. Duplicate-skipping is about the **same** event delivered twice. (Two genuinely different events for one order is a different question, and your own code has to decide what makes sense.)
-</details>
+
+</Check>
+
+<Part title="Checking the signature" />
 
 ## Rule 3: check the signature
 
@@ -720,11 +755,15 @@ ok = hmac.compare_digest(expected, header)
 - `"sha256=" + …` adds the same label the sender puts in front, so the two can be compared directly.
 - **`hmac.compare_digest(a, b)`** says whether `a` and `b` are equal, like `==`. The difference: `==` stops at the first different character, so it answers a tiny bit faster when the very first character is wrong. An attacker sending thousands of guesses could time that, and work out the signature one character at a time. `compare_digest` always takes the same time. Use it for anything secret.
 
-<details>
-<summary>Quick check: an attacker intercepts a real, signed webhook and changes the total from 35 to 3500, keeping the original signature header. What happens?</summary>
+<Check
+  question="An attacker intercepts a real, signed webhook and changes the total from 35 to 3500, keeping the original signature header. What happens?"
+  options={["The HMAC of the changed body won't match, so it's refused", "It goes through, because the signature header is a real one", "Your server makes a new signature for it, so it goes through"]}
+  answer={0}
+>
 
 Your handler computes the HMAC of the **changed** body, which comes out completely different from the header. They don't match, so the request is refused. Changing even one character breaks the signature, and the attacker can't make a new one without the secret.
-</details>
+
+</Check>
 
 ### Seeing it work in Node
 
@@ -771,11 +810,11 @@ The **signing secret** is the key both sides use for the HMAC. Everything about 
 - **Where to keep it:** in an **environment variable** on your server, as in *Environment variables and PATH*. Never in your code, never in Git, never in frontend code that's downloaded to browsers. The `SECRET = "whsec_practice"` in the task is only acceptable because it's a practice secret.
 - **If it leaks:** anyone who has it can sign fake webhooks that your handler will believe. Go to the sender's settings, make a new secret (this is called **rotating** it), and update the environment variable on your server.
 
-<details>
-<summary>Quick check: a developer puts the signing secret in the webhook URL, like /webhooks?secret=whsec_abc, "to keep things simple". What's wrong?</summary>
+<Check question="A developer puts the signing secret in the webhook URL, like `/webhooks?secret=whsec_abc`, 'to keep things simple'. What's wrong with that? Answer in a sentence or two.">
 
 The secret is now in the address, and addresses get written into server logs, proxy logs and monitoring tools, where many people can read them. It's no longer a secret, so anyone who sees a log could forge webhooks. Keep it in an environment variable on your server, and let it travel only as an HMAC, never itself.
-</details>
+
+</Check>
 
 ## `.encode()`: text and bytes
 
@@ -803,11 +842,17 @@ TypeError: key: expected bytes or bytearray, but got 'str'
 
 The fix is always the same: `.encode()` the text before handing it over.
 
-<details>
-<summary>Quick check: what's the difference between "abc" and b"abc" in Python?</summary>
+<Check
+  question="In Python, what's the difference between `abc` in quotes, and the same with a `b` written just before the opening quote?"
+  options={["Nothing: the `b` is just a label you can leave off", "`\"abc\"` is text (a str), and `b\"abc\"` is bytes", "`b\"abc\"` is the HMAC of `\"abc\"`, made with a secret"]}
+  answer={1}
+>
 
 `"abc"` is text (a str). `b"abc"` is bytes, the raw numbers that text is stored as. `"abc".encode()` turns the first into the second. hmac and hashlib need the bytes.
-</details>
+
+</Check>
+
+<Part title="Testing with real services" />
 
 ## Testing webhooks from real services: tunnel tools
 
@@ -830,11 +875,15 @@ With ngrok, for example, you'd run `ngrok http 4398`, and it prints the public a
 
 Two cautions. While the tunnel is open, **anyone** who has the address can reach your laptop's server, so stop it when you're done. And the address usually changes every time you start the tunnel, so you'll need to update the sender's settings each time.
 
-<details>
-<summary>Quick check: you start your receiver on your laptop and register http://localhost:4398/hook in a real payment company's settings. Why will no webhooks arrive?</summary>
+<Check
+  question="You start your receiver on your laptop and register http://localhost:4398/hook in a real payment company's settings. Why will no webhooks arrive?"
+  options={["To the company, `localhost` means its own computer, not yours", "Port 4398 only works for the practice API, not real senders", "Your receiver has to be started after you register the address"]}
+  answer={0}
+>
 
 When the payment company sends to `localhost`, it means its own computer, not yours. Your laptop has no public address of its own. You'd need a tunnel tool to give it one, and register that address instead.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Webhook handlers are among the most common sources of quiet, expensive bugs: duplicate orders from retries, missed events from slow handlers, and forged "payment succeeded" requests to endpoints that never check signatures. Reviewing one is quick. Does it verify the signature, answer fast, skip duplicate ids, and alert someone when deliveries fail? Those four questions are worth asking about every integration a client has.

@@ -44,6 +44,12 @@ export function TodayPage() {
 
   const remainingReviewAllowance = Math.max(0, data.reviewLimit - data.reviewsDoneToday);
   const reviewsNow = Math.min(data.reviewsDue, remainingReviewAllowance);
+  // While the lesson is still at the reading, name the part to read next.
+  const next = data.nextLesson;
+  const reading = next && next.parts.length > 1 && (next.status === 'not_started' || next.step === 'predict' || next.step === 'learn');
+  const readingPart = reading
+    ? { number: next.learnPart + 1, of: next.parts.length, title: next.parts[next.learnPart].title, minutes: next.parts[next.learnPart].minutes, started: next.learnPart > 0 }
+    : null;
 
   return (
     <div className="today">
@@ -81,8 +87,14 @@ export function TodayPage() {
           <>
             <h2>{data.nextLesson.title}</h2>
             <p>{data.nextLesson.summary}</p>
+            {readingPart && (
+              <p>
+                <strong>{readingPart.started ? 'Pick up at' : 'Start with'} part {readingPart.number} of {readingPart.of}:</strong> {readingPart.title}, about {readingPart.minutes} minutes.
+                {readingPart.of > 1 && ' Each part is a good place to stop.'}
+              </p>
+            )}
             <p className="meta">
-              About {data.nextLesson.minutes} minutes ·{' '}
+              About {data.nextLesson.minutes} minutes for the whole lesson ·{' '}
               {data.nextLesson.connectivity === 'offline' ? <span className="tag tag-off">works offline</span> : <span className="tag tag-net">needs internet</span>}
             </p>
             {data.nextIsFallback && <p className="muted small">The next lesson in order needs the internet, so this is the next one you can do offline.</p>}

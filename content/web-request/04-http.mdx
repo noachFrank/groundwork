@@ -35,6 +35,7 @@ predict:
   why: HTTP was designed to be text that humans can read. (HTTPS encrypts it on the wire, and newer versions package it more compactly, but the same structure is still there.)
 tasks:
   - id: status-codes
+    afterPart: 3
     type: lab
     lab: http
     title: Earn four status codes
@@ -291,6 +292,8 @@ docs:
 videos: []
 ---
 
+<Part title="An HTTP conversation, and its methods" />
+
 ## In this lesson
 
 - What an HTTP request and response actually look like, line by line. (They're just text.)
@@ -343,11 +346,15 @@ Both messages have the same shape:
 
 That's all of HTTP's layout. Every page you've ever loaded was a conversation like this, often a hundred times over. The rest of this lesson takes each part in turn.
 
-<details>
-<summary>Quick check: in curl's `-v` output, which lines did your computer send, and which did the server send?</summary>
+<Check
+  question="In curl's `-v` output, which lines did your computer send, and which did the server send?"
+  options={["Lines starting `>` went out, and lines starting `<` came back", "Lines starting `<` went out, and lines starting `>` came back", "The top half went out, and the bottom half came back"]}
+  answer={0}
+>
 
 Lines starting `>` went out: your request. Lines starting `<` came back: the response's status line and headers. The body is printed on its own after them.
-</details>
+
+</Check>
 
 ### `HTTP/1.1`: which version of the rules
 
@@ -372,11 +379,15 @@ What it means for you:
 
 So when you read a status line, you can pass over the version, and look at the number after it. (*Faster HTTP: versions and caching*, later in Stage 2, goes into what versions 2 and 3 changed.)
 
-<details>
-<summary>Quick check: one response starts `HTTP/1.1 404 Not Found`, and another starts `HTTP/2 404`. Do they mean something different?</summary>
+<Check
+  question="One response starts `HTTP/1.1 404 Not Found`, and another starts `HTTP/2 404`. Do they mean something different?"
+  options={["Yes: in HTTP/2, 404 means something different", "No: both mean there's nothing at that path", "Yes: without Not Found, it isn't a real 404"]}
+  answer={1}
+>
 
 No. Both are a 404: nothing at that path. The version only says which edition of HTTP's rules the message was sent with, and the status codes mean the same in all of them.
-</details>
+
+</Check>
 
 ## Methods: what do you want to do?
 
@@ -413,11 +424,17 @@ content-type: application/json
 
 Same path as the GET that worked a moment ago, but a different answer. Reading is open to anyone. Deleting needs proof of who you are. The server decides what's allowed **per method**.
 
-<details>
-<summary>Quick check: you paste `http://localhost:4314/orders/102` into a browser's address bar. Can that delete the order?</summary>
+<Check
+  question="You paste `http://localhost:4314/orders/102` into a browser's address bar. Can that delete the order?"
+  options={["Yes, because the path names that order", "Only if you're logged in to the shop", "No: the address bar always sends GET, which only reads"]}
+  answer={2}
+>
 
 No. The address bar always sends GET, which only reads. Deleting needs a DELETE request, which a program (or curl with `-X DELETE`) has to send on purpose.
-</details>
+
+</Check>
+
+<Part title="Paths and headers" />
 
 ## Paths: which thing?
 
@@ -500,17 +517,21 @@ Either way, what a path means is **up to the program**. Paths often read like fo
 
 A path the program doesn't recognize gets `404 Not Found`, as you saw with `/nope` in lesson 1. If you get a 404, check the path for typos first, including capital letters: servers often treat `/Orders` and `/orders` as different paths, because `"/Orders" == "/orders"` is `False`.
 
-<details>
-<summary>Quick check: what's the path in `https://shop.example/products/lamp?color=red`?</summary>
+<Check
+  question="What's the path in `https://shop.example/products/lamp?color=red`?"
+  options={["`/products/lamp`", "`/products/lamp?color=red`", "`shop.example/products/lamp`"]}
+  answer={0}
+>
 
 `/products/lamp`. There's no port shown, so the path starts straight after the name, and runs up to the `?`. The `?color=red` part is the query.
-</details>
 
-<details>
-<summary>Quick check: a server has no file called `102` anywhere, yet `/orders/102` works. How?</summary>
+</Check>
+
+<Check question="A server has no file called `102` anywhere, yet `/orders/102` works. How? Answer in a sentence or two.">
 
 The path doesn't have to be a file. The server's code recognizes paths that start `/orders/`, takes the number after it, and looks that order up in its list.
-</details>
+
+</Check>
 
 ## Headers: everything else
 
@@ -559,11 +580,17 @@ HTTP/1.1 403 Forbidden
 
 One extra header, and the answer changed from 401 to 403. The next section explains the difference. In the lab, the checkbox "Send the header X-API-Key: practice-key" does the same thing.
 
-<details>
-<summary>Quick check: a request has no `X-API-Key` header, and the server answers 401. Where would you add the key?</summary>
+<Check
+  question="A request has no `X-API-Key` header, and the server answers 401. Where would you add the key?"
+  options={["In the path, like `/orders?X-API-Key=practice-key`", "In the body, next to the order's details", "In a header on the request: `X-API-Key: practice-key`"]}
+  answer={2}
+>
 
 In a header on the request: `X-API-Key: practice-key`. With curl, that's `-H "X-API-Key: practice-key"`. Not in the path, and not in the body.
-</details>
+
+</Check>
+
+<Part title="Status codes and the body" />
 
 ## Status codes: how did it go?
 
@@ -617,17 +644,25 @@ retry-after: 5
 
 The `retry-after: 5` header says "try again in 5 seconds". Your request was fine. Sending the same one later may well work. That's the difference that matters most: a **4xx** won't fix itself, because the request needs changing. A **5xx** might, because the problem is on the server's side.
 
-<details>
-<summary>Quick check: a user gets 403 Forbidden on an admin page. Are they logged in?</summary>
+<Check
+  question="A user gets 403 Forbidden on an admin page. Are they logged in?"
+  options={["No: 403 means you need to log in first", "Yes, probably: 403 means known, but not allowed", "Can't tell: 401 and 403 mean the same thing"]}
+  answer={1}
+>
 
 Yes, probably. 401 means "not logged in". 403 means "we know who you are, but you're not allowed in here".
-</details>
 
-<details>
-<summary>Quick check: your app gets a 400 from an API. Should it just send the same request again?</summary>
+</Check>
+
+<Check
+  question="Your app gets a 400 from an API. Should it just send the same request again?"
+  options={["No: the request itself is wrong, so change it first", "Yes: it might work the second time", "Yes, after waiting a few seconds"]}
+  answer={0}
+>
 
 No. 4xx means the request itself has a problem, so sending the identical request will get the identical answer. Read the error in the body, and change the request. A 5xx, especially a 503, is the kind worth retrying.
-</details>
+
+</Check>
 
 ## The body: the content itself
 
@@ -644,11 +679,15 @@ Requests can have a body too. When you log in, the username and password travel 
 
 Notice the body is the part that varies. The 401 and 403 answers above both had JSON bodies explaining what was wrong. **When a request fails, read the body**: good servers put the reason there, like "Missing or wrong API key. Send the header X-API-Key: practice-key".
 
-<details>
-<summary>Quick check: you run `curl.exe http://localhost:4314/orders/102` without `-i`. Which part of the response do you see?</summary>
+<Check
+  question="You run `curl.exe http://localhost:4314/orders/102` without `-i`. Which part of the response do you see?"
+  options={["The status line, the headers and the body", "Only the status line", "Only the body"]}
+  answer={2}
+>
 
 Only the body: the JSON for order 102. `-i` adds the status line and headers in front of it.
-</details>
+
+</Check>
 
 ## Content-Type: what kind of body is this?
 
@@ -688,11 +727,17 @@ If a server sends the wrong Content-Type, things break in confusing ways. Send a
 
 It works in the other direction too. When a request has a body, its own `Content-Type` header tells the server how to read it. That's why, in the lab, sending a new order also sends `Content-Type: application/json`.
 
-<details>
-<summary>Quick check: you open an address in the browser and see raw `<html>` tags as text instead of a page. What's the likely cause?</summary>
+<Check
+  question="You open an address in the browser and see raw `<html>` tags as text instead of a page. What's the likely cause?"
+  options={["The page's HTML has a mistake in it", "The server sent the wrong Content-Type, like `text/plain`", "The browser can't draw that kind of page"]}
+  answer={1}
+>
 
 The server sent the page with the wrong Content-Type, probably `text/plain`, so the browser showed it as text instead of drawing it. It should be `text/html`.
-</details>
+
+</Check>
+
+<Part title="Cookies, and reading a status line in Python" />
 
 ## HTTP has no memory
 
@@ -713,11 +758,15 @@ PS> curl.exe http://localhost:4314/me
 
 Then you log in, which works. Then you ask again **without** sending anything extra, and get exactly the same "Not logged in". You did log in, a moment ago, but that was a different request, and this one stands alone. Nothing in it says who you are.
 
-<details>
-<summary>Quick check: you log in successfully, then your very next request is told "Not logged in". The server isn't broken. What's missing?</summary>
+<Check
+  question="You log in successfully, then your very next request is told 'Not logged in'. The server isn't broken. What's missing?"
+  options={["Something in the request that says who you are, like a cookie", "Nothing: the server lost your login, so it is broken", "The second request used the wrong method"]}
+  answer={0}
+>
 
 Something in the second request that says who you are, usually a cookie. HTTP is stateless, so the server only knows what each request itself carries.
-</details>
+
+</Check>
 
 ## Cookies: how sites remember you
 
@@ -764,11 +813,15 @@ A browser does steps 2 and 3 for you, automatically, on every request. That's wh
 
 It also means **a session cookie is as good as a password** while it lasts. Anyone who copies it can send it and be you. That's what `HttpOnly` helps prevent, and it's why your browser's cookies are worth protecting. (*Cookies and sessions: how websites remember you*, later in Stage 2, goes deeper.)
 
-<details>
-<summary>Quick check: who stores the cookie, and who decides what's in it?</summary>
+<Check
+  question="Who stores the cookie, and who decides what's in it?"
+  options={["The server stores it, and the browser decides what's in it", "The browser stores it, and the server decides what's in it", "The server decides what's in it, and stores it too"]}
+  answer={1}
+>
 
 The server decides what's in it, with a Set-Cookie header. The browser (or curl, with `-c`) stores it, and sends it back with each request to that site.
-</details>
+
+</Check>
 
 ## The lab
 
@@ -837,11 +890,15 @@ TypeError: '>=' not supported between instances of 'str' and 'int'
 
 So the task has two small functions: one that splits the line, picks position 1 and converts it with `int()`, and one that checks whether a code is 400 or more (4xx and 5xx are the error families).
 
-<details>
-<summary>Quick check: what does `"HTTP/1.1 200 OK".split()[2]` give you?</summary>
+<Check
+  question="What does `'HTTP/1.1 200 OK'.split()[2]` give you?"
+  options={["`'200'`", "`'HTTP/1.1'`", "`'OK'`"]}
+  answer={2}
+>
 
 `'OK'`. The pieces are `'HTTP/1.1'` (0), `'200'` (1) and `'OK'` (2).
-</details>
+
+</Check>
 
 <ConsultantNote>
 A status code cuts through a confusing bug report fast. "The app is broken" could be a 401 (their login expired), a 404 (a wrong link), or a 503 (the server's down), and each is a completely different problem. Opening the browser's Network tab (F12) and reading the status code, then the response body, is often step one of a diagnosis.

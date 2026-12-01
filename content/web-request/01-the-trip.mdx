@@ -229,6 +229,8 @@ videos:
     note: A friendly five-minute overview of what's underneath all this.
 ---
 
+<Part title="The trip a request takes, and its five stages" />
+
 ## In this lesson
 
 - What happens between pressing Enter in a browser and seeing a page.
@@ -278,11 +280,11 @@ The order matters. You can't connect until you know the address, and you can't a
 
 The next sections take the stages one at a time.
 
-<details>
-<summary>Quick check: why can't a browser send its HTTP request first, and look up the address afterwards?</summary>
+<Check question="Why can't a browser send its HTTP request first, and look up the address afterwards? Answer in a sentence or two.">
 
 Because the request has to be sent **to** somewhere. Until the browser knows the server's address and has connected to it, there's nowhere for the request to go.
-</details>
+
+</Check>
 
 ## Stage 1: IP addresses
 
@@ -311,11 +313,17 @@ So when you type `curl.exe http://localhost:4314/hello`, two numbers are involve
 
 The IP address gets you to the right computer. The port gets you to the right program on it. You'll prove the first part in the task: `curl.exe http://127.0.0.1:4314/hello`, with the number instead of the name, gets exactly the same reply.
 
-<details>
-<summary>Quick check: an IP address and a port. Which one picks the computer, and which picks the program on it?</summary>
+<Check
+  question="An IP address and a port. Which one picks the computer, and which picks the program on it?"
+  options={["The IP address picks the computer, and the port picks the program", "The port picks the computer, and the IP address picks the program", "The IP address picks both, and the port is only for HTTPS"]}
+  answer={0}
+>
 
 The IP address picks the computer. The port picks which program on that computer gets the request. A server computer often runs several programs, each listening on its own port.
-</details>
+
+</Check>
+
+<Part title="Finding the server and connecting: DNS and HTTPS" />
 
 ## Stage 1: DNS
 
@@ -372,11 +380,15 @@ curl: (6) Could not resolve host: shop.example
 
 **Resolve** means "turn a name into an address". **Host** means the computer you're trying to reach. So this says: "I couldn't find an address for this name". In a browser, the same failure looks like a page saying something like "Hmm... can't reach this page" or "This site can't be reached", often with the code `DNS_PROBE_FINISHED_NXDOMAIN` (NXDOMAIN means "no such name").
 
-<details>
-<summary>Quick check: a site's name doesn't work, but typing its IP address does. Which stage is the problem in?</summary>
+<Check
+  question="A site's name doesn't work, but typing its IP address does. Which stage is the problem in?"
+  options={["The server is down", "Stage 2: connecting to the server", "Stage 1: finding the address, DNS"]}
+  answer={2}
+>
 
 Stage 1, finding the address: DNS. The server itself is fine, since it answers when you use its number. Only the name-to-number lookup is broken.
-</details>
+
+</Check>
 
 ## Stage 2: connecting, and HTTPS
 
@@ -426,11 +438,17 @@ Then the same HTTP request travels inside that scrambled connection. HTTPS isn't
 
 Groundwork's practice servers use plain `http://`. That's safe here, because their requests never leave your computer: there's nobody in between to read them.
 
-<details>
-<summary>Quick check: you log in to a website over HTTPS on a café's Wi-Fi. Can the café see your password?</summary>
+<Check
+  question="You log in to a website over HTTPS on a café's Wi-Fi. Can the café see your password?"
+  options={["Yes: everything on their Wi-Fi passes through their equipment", "No, and they can't even tell which website you're using", "No, though they can see which website you're talking to"]}
+  answer={2}
+>
 
 No. The café's equipment can see that you're talking to that website, but the messages, including your password, are scrambled. Only your browser and the website's server can read them.
-</details>
+
+</Check>
+
+<Part title="HTTP, and diagnosing by stage" />
 
 ## Stages 3 to 5: HTTP
 
@@ -507,11 +525,15 @@ Keep-Alive: timeout=5
 
 One page usually needs many trips. The first response is the page file. That file mentions images, style files and JavaScript files (*What "npm run dev" actually does* showed what a website is made of), and the browser makes another request for each of them. A typical news site makes over a hundred. Stage 1 usually only happens once, though: your computer remembers addresses it has just looked up.
 
-<details>
-<summary>Quick check: curl prints `HTTP/1.1 404 Not Found`. Did the request reach a server?</summary>
+<Check
+  question="Curl prints `HTTP/1.1 404 Not Found`. Did the request reach a server?"
+  options={["Yes: only a server can send a status line", "No: 404 means the server couldn't be found", "You can't tell without opening it in a browser"]}
+  answer={0}
+>
 
 Yes. Only a server can send a status line. The address was found, the connection worked, and the server read the request. It answered that it has nothing at that path.
-</details>
+
+</Check>
 
 ## Diagnosing by stage
 
@@ -536,15 +558,21 @@ Three different complaints that all sounded like "it's down", with three differe
 
 In the task, you'll cause the first two failures on purpose, so you've seen them for real.
 
-<details>
-<summary>Quick check: someone says "the website shows an error page with 404". Is the server down?</summary>
+<Check
+  question="Someone says the website shows an error page with 404. Is the server down?"
+  options={["Yes: 404 means the server isn't running", "Maybe: it could be that DNS failed", "No: the 404 page came from the server, so it's running"]}
+  answer={2}
+>
 
 No. A 404 page came **from** the server, so it's running, and stages 1 and 2 worked. The problem is the path: there's nothing at that exact address on the site. Maybe a link is wrong, or a page was removed.
-</details>
+
+</Check>
 
 <ConsultantNote>
 "The website is down" can mean many different things. Is the name not resolving? Is the server refusing connections? Is it answering with an error? Knowing the stages turns a vague complaint into one precise question, and that's what clients pay for.
 </ConsultantNote>
+
+<Part title="Watching and saving requests yourself" />
 
 ## Seeing the trips yourself: the Network tab
 
@@ -572,11 +600,15 @@ Try it on a real website some time, and you'll see why one page means many trips
 
 Developers use this constantly. "It's slow" becomes "this one request takes four seconds". "It's broken" becomes "this one request gets a 500".
 
-<details>
-<summary>Quick check: you open the Network tab on a page that's already loaded, and the list is empty. What do you do?</summary>
+<Check
+  question="You open the Network tab on a page that's already loaded, and the list is empty. What do you do?"
+  options={["Reload the page, because it only records requests while it's open", "Clear the browser's history, then look again", "Nothing: the page made no requests, so there's nothing to see"]}
+  answer={0}
+>
 
 Reload the page (F5). The Network tab only records requests made while it's open.
-</details>
+
+</Check>
 
 ## The practice servers
 
@@ -632,11 +664,15 @@ No message, and no `page.txt`. So if you used `-s` and a file you expected is mi
 
 Options can be combined, in any order. In the task, `curl.exe -s -i -o hello-full.txt ...` means: quietly (`-s`), including the status line and headers (`-i`), save into `hello-full.txt` (`-o`).
 
-<details>
-<summary>Quick check: you run a command with `-s -o result.txt`, nothing prints, and result.txt contains `{"error":"Nothing at this address"}`. Did the request work?</summary>
+<Check
+  question="You run a command with `-s -o result.txt`. Nothing prints, and result.txt contains an error saying 'Nothing at this address'. Did the request work?"
+  options={["No: the server couldn't be reached, so curl saved its own error", "The trip worked, but the server's answer was an error", "Yes: anything that -o saves means it succeeded"]}
+  answer={1}
+>
 
 The trip worked, since a server answered. But the answer was an error (it was a 404). `-o` saves whatever comes back, good or bad. To see the status as well, add `-i`, and the file will start with the status line.
-</details>
+
+</Check>
 
 ## Your first program: a .bat file
 

@@ -1,5 +1,8 @@
 import type { ArchitectureTask, Content, Lesson, Question, Task } from './types.ts';
 
+/** How a lesson's reading is split. See "Parts" in content/STYLE.md. */
+export const PARTS = { min: 2, max: 4, minWords: 300, maxWords: 2400 };
+
 function checkQuestion(q: Question, where: string, errors: string[]) {
   if (!q.id) errors.push(`${where}: question has no id`);
   if (!q.prompt) errors.push(`${where}: question has no prompt`);
@@ -120,6 +123,23 @@ export function validateLesson(l: Lesson): string[] {
   if (!l.testOut?.length) errors.push(`${where}: needs test-out questions`);
   for (const q of l.testOut ?? []) checkQuestion(q, `${where} testOut`, errors);
   if (!l.docs?.length) errors.push(`${where}: needs links to official docs`);
+  // Short parts, each with something to answer (the second round of feedback: lessons were too long to take in at once).
+  if (l.partStats) {
+    const { parts, quickChecksLeft } = l.partStats;
+    if (parts.length < PARTS.min || parts.length > PARTS.max) errors.push(`${where}: split the reading into ${PARTS.min} to ${PARTS.max} parts with <Part title="…" /> (it has ${parts.length})`);
+    parts.forEach((p, i) => {
+      const label = `${where} part ${i + 1} ("${p.title}")`;
+      if (p.words > PARTS.maxWords) errors.push(`${label}: ${p.words} words is too long for one sitting (at most ${PARTS.maxWords}). Split it, or move the break`);
+      if (p.words < PARTS.minWords) errors.push(`${label}: only ${p.words} words. Join it to the part next to it`);
+      if (p.checks < 1) errors.push(`${label}: needs at least one <Check>`);
+    });
+    if (quickChecksLeft > 0) errors.push(`${where}: ${quickChecksLeft} old <details> quick check(s) left. Turn each into a <Check>`);
+    for (const t of l.tasks ?? []) {
+      if (t.afterPart !== undefined && !(Number.isInteger(t.afterPart) && t.afterPart >= 1 && t.afterPart <= parts.length)) {
+        errors.push(`${where} task ${t.id}: afterPart must be a part number from 1 to ${parts.length}`);
+      }
+    }
+  }
   const taskIds = (l.tasks ?? []).map((t) => t.id);
   if (new Set(taskIds).size !== taskIds.length) errors.push(`${where}: duplicate task ids`);
   const cardIds = (l.cards ?? []).map((c) => c.id);

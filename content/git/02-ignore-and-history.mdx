@@ -246,6 +246,8 @@ docs:
 videos: []
 ---
 
+<Part title="Keeping files out of Git with .gitignore" />
+
 ## In this lesson
 
 - Why some files must **never** go into Git, and how `.gitignore` keeps them out.
@@ -371,17 +373,27 @@ Changes not staged for commit:
 
 The command `git rm --cached .env` tells Git to stop tracking the file while leaving it on disk. But that doesn't make the secret safe. It's already in an old commit, as you're about to see.
 
-<details>
-<summary>Quick check: you add `.env` to .gitignore. Is .env deleted?</summary>
+<Check
+  question="You add `.env` to .gitignore. Is .env deleted?"
+  options={["Yes, Git deletes ignored files from the folder", "No, it stays on your computer. Git just stops noticing it", "It's moved into the hidden .git folder"]}
+  answer={1}
+>
 
 No. The file stays on your computer, exactly as it was. Git just stops noticing it, so it never gets committed.
-</details>
 
-<details>
-<summary>Quick check: does `.gitignore` stop other programs, like Notepad or your own app, from reading `.env`?</summary>
+</Check>
+
+<Check
+  question="Does `.gitignore` stop other programs, like Notepad or your own app, from reading `.env`?"
+  options={["Yes, ignored files are locked so nothing can open them", "Only programs that were started from Git", "No, only Git reads `.gitignore`, and it only changes what goes into commits"]}
+  answer={2}
+>
 
 No. Only Git reads `.gitignore`, and it only changes what Git puts into commits. Your app still needs to read `.env`, and it can.
-</details>
+
+</Check>
+
+<Part title="Styling the page, and reading the history" />
 
 ## A little CSS
 
@@ -436,11 +448,15 @@ In the task you'll add the link at the end of the page with `Add-Content`. On re
 
 **If the heading doesn't change**, check the chain. Is the `<link>` line in index.html? Does `href` match the file name exactly? Is there a typo in the rule, like a missing `}`? Browsers don't show errors for CSS. A broken rule is just quietly skipped.
 
-<details>
-<summary>Quick check: you make a style.css with a rule in it, but forget the link tag. What does the page look like?</summary>
+<Check
+  question="You make a style.css with a rule in it, but forget the link tag. What does the page look like?"
+  options={["The rule still works, because style.css is in the same folder", "Exactly the same as before, because the browser never loads style.css", "The browser shows an error about the missing stylesheet"]}
+  answer={1}
+>
 
 Exactly the same as before. The browser only loads files the page asks for, so it never reads style.css.
-</details>
+
+</Check>
 
 ## Reading history
 
@@ -478,11 +494,15 @@ first page"   about me"                                    (you are here)
 
 You saw a hint of this in the last lesson: `git log --oneline` marks the newest commit `(HEAD -> main)`. Read it as "you are here, on main".
 
-<details>
-<summary>Quick check: you make a new commit. Does `HEAD~1` mean the same commit as it did before?</summary>
+<Check
+  question="You make a new commit. Does `HEAD~1` mean the same commit as it did before?"
+  options={["No, HEAD moves to the new commit, so HEAD~1 is now the old HEAD", "Yes, HEAD names always point at the same commit", "No, HEAD~1 now means the very first commit"]}
+  answer={0}
+>
 
 No. HEAD moves to the new commit, so HEAD~1 is now the commit that used to be HEAD. HEAD names are relative to where you are. IDs never change.
-</details>
+
+</Check>
 
 ### git show: what did one commit change?
 
@@ -572,11 +592,17 @@ Once you know which commit changed a line, `git show` with that ID shows the who
 
 Commands like `git log`, `git show` and `git blame` sometimes show more than fits on screen. Git then lets you scroll with the arrow keys or Space, and shows a `:` at the bottom. **Press Q to get back to the prompt.** Everyone gets stuck here once.
 
-<details>
-<summary>Quick check: what does `git show HEAD~2` show?</summary>
+<Check
+  question="What does `git show HEAD~2` show?"
+  options={["The last two commits, one after the other", "The files as they are in your folder right now", "What changed in the commit two before the latest one"]}
+  answer={2}
+>
 
 What changed in the commit two before the latest one: its message, author and date, and every line it added or removed.
-</details>
+
+</Check>
+
+<Part title="Why a committed secret is leaked forever" />
 
 ## A secret committed once is leaked forever
 
@@ -628,6 +654,16 @@ This is the part that's easy to miss. A repository isn't just the files you can 
 
 So deleting the file in a new commit only changes **your** latest snapshot. Every copy already made keeps the old commits, and you can't reach into other people's computers to change them.
 
+<Check
+  question="You commit a password file, delete it, and commit again. Then you zip the folder and send it to a friend. Can they see the password?"
+  options={["No, the file isn't in the folder any more", "Only if they have a GitHub account", "Yes, the zip includes `.git`, and its history still has the password"]}
+  answer={2}
+>
+
+Yes. Copying the folder copies the hidden `.git` folder too, and `.git` holds every commit ever made. Your friend can run `git show` on the older commit and read the password, even though the file is gone from the folder.
+
+</Check>
+
 ### Why can't Git just forget one commit?
 
 Git can be forced to rewrite history, but it's slow and fiddly, for a reason you already know: each commit's ID is worked out from its contents **and the commit before it**. Change an old commit, and its ID changes. Then the next commit, which records the old ID as "the one before me", has to change too, and so on all the way to the newest. Rewriting one commit means replacing every commit after it, and every teammate has to throw away their copy and fetch the new one. And copies that already left (on someone's laptop, or downloaded by a stranger from GitHub) still hold the original.
@@ -638,11 +674,11 @@ A secret committed once stays in the history **even after you delete the file**.
 
 That's the real reason for `.gitignore`. It's not tidiness: it's making sure the secret can never get into a commit in the first place.
 
-<details>
-<summary>Quick check: a teammate committed an API key yesterday, noticed today, deleted it, and committed again. They say "it's fixed". What do you tell them?</summary>
+<Check question="A teammate committed an API key yesterday, noticed today, deleted it, and committed again. They say 'it's fixed'. What do you tell them? Answer in a sentence or two.">
 
 It isn't. The key is still in yesterday's commit, and anyone with the repository can see it with `git show`. The key has to be treated as leaked: cancel it and make a new one. Then add the file to .gitignore.
-</details>
+
+</Check>
 
 <ConsultantNote>
 On a security review, one of the first checks is searching a client's Git history for secrets, not just the current code. Tools exist for exactly this. Finding a live database password in a commit from three years ago is depressingly common.

@@ -276,6 +276,8 @@ docs:
 videos: []
 ---
 
+<Part title="What a page load costs, and keep-alive" />
+
 ## In this lesson
 
 The last lessons showed that waiting, not bandwidth, is usually what makes the web slow: every round trip costs time. This lesson covers the two big ways HTTP fights that:
@@ -297,6 +299,16 @@ The request:     GET /logo.png → 200 OK         1 more round trip
 ```
 
 With a server 100ms away, that's 300ms for one small image, and two-thirds of it is setting up. Multiply by 40 files and you see the problem. Everything in the first half of this lesson is about paying for setup less often, or not letting one slow file hold up the rest.
+
+<Check
+  question="A server is 100ms away. Over HTTPS, a browser opens a new connection to fetch one small image. Roughly how long until the image arrives?"
+  options={["100ms: one round trip for the request", "200ms: one handshake, then the request", "300ms: two handshakes, then the request"]}
+  answer={2}
+>
+
+About 300ms. The TCP handshake and the TLS handshake each cost a round trip before the request's own round trip can start, so two-thirds of the time is setting up.
+
+</Check>
 
 ## Keep-alive: don't hang up between requests
 
@@ -341,17 +353,23 @@ no-reuse.txt:45:* Established connection to localhost (127.0.0.1 port 4314) from
 
 Two **Established** lines: two connections, two handshakes. On your own computer a handshake takes a fraction of a millisecond, so you won't feel it. Across an ocean, each one is a tenth of a second or more.
 
-<details>
-<summary>Quick check: does keep-alive make the second request's download faster, or does it skip something?</summary>
+<Check
+  question="Does keep-alive make the second request's download faster, or does it skip something?"
+  options={["It skips downloading files it has seen before", "It makes the download itself travel faster", "It skips the handshake a new connection needs"]}
+  answer={2}
+>
 
 It skips something: the handshake (and, on HTTPS, the TLS handshake) that a new connection would need. The download itself is the same.
-</details>
+
+</Check>
 
 ### The queue that keep-alive leaves
 
 HTTP/1.1 still has a limit: on one connection, requests go **one at a time**. The second waits until the first response has **fully** arrived, like one checkout lane with a queue. If the first is a big photo, a tiny script behind it waits for the whole photo.
 
 Browsers work around it by opening about **six connections** to each site at once. That's six lanes, but each still has a queue, and each lane cost its own handshake.
+
+<Part title="HTTP/2 and HTTP/3" />
 
 ## HTTP/2: many requests at once on one connection
 
@@ -377,11 +395,15 @@ HTTP/2, one connection:     P S C P P S P P P P        all three flow at once; S
 
 The total amount of data is the same. What changes is that small, important files no longer queue behind big ones, and one connection (one handshake) does the work of six.
 
-<details>
-<summary>Quick check: with HTTP/2, does a page still need one connection per file?</summary>
+<Check
+  question="With HTTP/2, does a page still need one connection per file?"
+  options={["No, they all share one connection", "Yes, one connection for every file", "Yes, but six of them at once"]}
+  answer={0}
+>
 
 No. All of a page's requests to one server share a single connection, interleaved as labelled frames. That's multiplexing.
-</details>
+
+</Check>
 
 ## Head-of-line blocking
 
@@ -401,11 +423,15 @@ The script and the stylesheet arrived fine, but they can't be used until the pho
 
 On a good connection, packets are rarely lost, so it rarely matters. On a phone moving between cell towers, or busy café Wi-Fi with a few percent packet loss, it hurts every page.
 
-<details>
-<summary>Quick check: HTTP/2 interleaves requests. So why does one lost packet still slow down every file?</summary>
+<Check
+  question="HTTP/2 interleaves requests. So why does one lost packet still slow down every file?"
+  options={["HTTP/2 still sends the files one at a time", "They share one TCP connection, which waits for the missing packet", "The server has to send every file again"]}
+  answer={1}
+>
 
 Because they all share one TCP connection, and TCP releases nothing past a gap until the missing packet arrives. The blocking moved down a level, from HTTP to TCP.
-</details>
+
+</Check>
 
 ## HTTP/3: fixing what TCP can't
 
@@ -443,11 +469,13 @@ From the terminal, curl can tell you with `-w`, which is explained properly furt
 
 The practice server speaks HTTP/1.1 only. So does the curl that comes with Windows: run `curl.exe -V` and its `Features:` line has no `HTTP2`, so even a big site answers it in 1.1. To see `h2` and `h3` for real, use the browser's Network tab on any big site.
 
-<details>
-<summary>Quick check: why did HTTP/3 move from TCP to UDP?</summary>
+<Check question="Why did HTTP/3 move from TCP to UDP? Answer in a sentence or two.">
 
 Because TCP delivers everything strictly in order, so one lost packet holds up every request sharing the connection, and TCP itself can't be changed. QUIC, built on UDP, handles each request's data separately.
-</details>
+
+</Check>
+
+<Part title="Caching, and seeing headers with curl" />
 
 ## Caching: the fastest request is the one you don't send
 
@@ -465,11 +493,15 @@ Who decides whether a copy may be kept, and for how long? **Not the browser. The
 
 curl, by the way, has no cache at all. Every curl command asks the server again. That makes it a good tool for seeing what the server says, but it won't skip requests the way a browser does.
 
-<details>
-<summary>Quick check: the Network tab shows a logo with "(disk cache)" in the Size column. Did the server answer anything?</summary>
+<Check
+  question="The Network tab shows a logo with '(disk cache)' in the Size column. Did the server answer anything?"
+  options={["Yes, it sent a 304 Not Modified", "Yes, it sent the logo again, faster", "No, no request was sent at all"]}
+  answer={2}
+>
 
 No. The browser used its saved copy because it was still fresh, and never sent a request.
-</details>
+
+</Check>
 
 ### Cache-Control
 
@@ -499,11 +531,15 @@ copy younger than max-age?      → fresh: use it, send nothing
 anything else                   → stale: ask the server first (revalidate)
 ```
 
-<details>
-<summary>Quick check: what's the difference between no-cache and no-store?</summary>
+<Check
+  question="What's the difference between no-cache and no-store?"
+  options={["no-cache: never keep a copy. no-store: keep one, but check first", "no-cache: keep a copy, but check first. no-store: never keep one", "Nothing, they mean the same thing"]}
+  answer={1}
+>
 
 no-cache: keep a copy, but check with the server before every use. no-store: never keep a copy at all. Despite the name, no-cache does cache.
-</details>
+
+</Check>
 
 ### ETags and 304 Not Modified
 
@@ -563,11 +599,15 @@ The 304 still costs a round trip, but it saves the download. Here it saves 288 b
 A real ETag includes double quotes, like `"catalog-v1"`, and PowerShell makes passing quotes to curl awkward. So in the task you'll send `If-None-Match: catalog-v1` without them, and Groundwork's practice API accepts that.
 </Callout>
 
-<details>
-<summary>Quick check: what does a browser send to ask "has this changed since version v7?", and what does it get back if it hasn't?</summary>
+<Check
+  question="What does a browser send to ask 'has this changed since version v7?', and what does it get back if it hasn't?"
+  options={["`If-None-Match: \"v7\"`, and a 304 Not Modified", "`ETag: \"v7\"`, and a 200 OK with no body", "`Cache-Control: no-cache`, and a 304 Not Modified"]}
+  answer={0}
+>
 
 An `If-None-Match: "v7"` request header. If the server's version is still v7, it answers 304 Not Modified with no body.
-</details>
+
+</Check>
 
 ## Seeing headers with curl: -D and -w
 
@@ -633,11 +673,15 @@ True
 
 Real headers often have one space after each comma, sometimes several, sometimes none. Stripping every part makes your code work for all of them. The task has a test with three spaces to check you did.
 
-<details>
-<summary>Quick check: what does `"  no-cache ".strip()` give?</summary>
+<Check
+  question="What does `'  no-cache '.strip()` give?"
+  options={["`\"  no-cache\"`", "`\"no-cache\"`", "`\"nocache\"`", "`\"no-cache \"`"]}
+  answer={1}
+>
 
 `"no-cache"`. The spaces at both ends are gone.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Caching is often the cheapest performance fix there is, and it's frequently set up wrong. Long `max-age` on files that change means users see old versions. `no-store` on everything means every visit downloads everything again. A quick look at a client's headers in the Network tab (or with `curl.exe -s -D - -o NUL` on any address, which prints the headers straight to the screen) often finds an easy win, and occasionally a privacy bug, like a personal page cached where other people can see it.

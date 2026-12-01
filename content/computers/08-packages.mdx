@@ -34,6 +34,7 @@ tasks:
   - id: inside-groundwork
     type: terminal
     title: Look inside Groundwork's own packages
+    afterPart: 2
     instructions: |
       Groundwork is a JavaScript project, so it has everything this lesson describes: a package.json, a node_modules folder and a lockfile. You'll read them from your practice folder. Nothing here changes Groundwork: every step only reads.
 
@@ -110,6 +111,7 @@ tasks:
   - id: works-on-my-machine
     type: case
     title: "\"It works on my machine\""
+    afterPart: 2
     instructions: A client's two developers disagree. Work out what's going on.
     scenario: |
       A client's website builds fine on Priya's laptop but fails on Tom's with an error inside a package called `date-helper`. They both ran `npm install` on the same code. The project has a `package.json` with `"date-helper": "^3.1.0"`, but nobody has ever committed a file called `package-lock.json`. Priya installed months ago, and Tom installed yesterday.
@@ -302,6 +304,8 @@ docs:
 videos: []
 ---
 
+<Part title="Packages, npm and package.json" />
+
 ## In this lesson
 
 - What a **package** is, and why almost no project is written from scratch.
@@ -350,11 +354,15 @@ d-----        11/11/2026  12:22 PM                cjs
 
 When your project uses a package, that package is a **dependency** of your project: your project depends on it to work. Take it away and the project breaks. Groundwork depends on react to draw its pages, for example.
 
-<details>
-<summary>Quick check: Groundwork uses a package to draw its pages. If that package's folder were deleted, what would happen?</summary>
+<Check
+  question="Groundwork uses a package to draw its pages. If that package's folder were deleted, what would happen?"
+  options={["Nothing, because the package's code is copied into Groundwork", "Groundwork would download it again by itself", "Groundwork would break, because it depends on that package"]}
+  answer={2}
+>
 
 Groundwork would break. It depends on that package: its code asks for it, and it isn't there any more.
-</details>
+
+</Check>
 
 ### Dependencies have dependencies
 
@@ -388,11 +396,15 @@ node_modules/scheduler
 
 Read it from the top: scheduler version 0.28.0 is installed **because** react-dom asked for it, and react-dom is there **because** "the root project", Groundwork itself, asked for it. (npm prints a few more lines after this, showing other packages that also lean on react-dom.)
 
-<details>
-<summary>Quick check: your project uses package A, and package A uses package B. Is B a dependency of your project?</summary>
+<Check
+  question="Your project uses package A, and package A uses package B. Is B a dependency of your project?"
+  options={["Yes, a transitive one: it's installed and runs as part of your project", "No, only packages you asked for by name are dependencies", "No, B stays inside A and never gets installed"]}
+  answer={0}
+>
 
 Yes, a transitive (indirect) one. It gets installed and runs as part of your project, even though you never asked for it by name.
-</details>
+
+</Check>
 
 ## Package managers and registries
 
@@ -423,11 +435,15 @@ package.json  →  npm  →  downloads from the npm registry  →  node_modules
 
 npm only needs the internet when it downloads. Once packages are in a project, npm can answer questions about them offline, which is what you'll do in the task.
 
-<details>
-<summary>Quick check: what's the difference between npm and the npm registry?</summary>
+<Check
+  question="What's the difference between npm and the npm registry?"
+  options={["None, they're two names for the same website", "npm is the program that installs; the registry is the online library", "npm is the online library; the registry is the program that installs"]}
+  answer={1}
+>
 
 npm is the program on your computer that installs packages. The registry is the online library it downloads them from.
-</details>
+
+</Check>
 
 ## package.json, line by line
 
@@ -479,11 +495,17 @@ Why split the list in two? Because a project has two audiences.
 
 Keeping them apart means a live server can skip the devDependencies and install less, which is faster and leaves less code to trust. Groundwork lists `vite` and `vitest` (a testing tool) as devDependencies, for example.
 
-<details>
-<summary>Quick check: in the package.json above, which package is only needed while working on the project?</summary>
+<Check
+  question="In the package.json above, which package is only needed while working on the project?"
+  options={["react", "react-dom", "vite"]}
+  answer={2}
+>
 
 Vite. It's listed under `devDependencies`.
-</details>
+
+</Check>
+
+<Part title="Installing, version numbers and lockfiles" />
 
 ## What happens when you install
 
@@ -540,11 +562,15 @@ Because npm can always rebuild node_modules from package.json and the lockfile, 
 
 That's also why Groundwork's first start needed the internet, and later starts don't: everything is already in its node_modules.
 
-<details>
-<summary>Quick check: you delete a project's node_modules folder by accident. Is the project ruined?</summary>
+<Check
+  question="You delete a project's node_modules folder by accident. Is the project ruined?"
+  options={["No, run the install again and npm rebuilds it", "Yes, unless you can get it back from the Recycle Bin", "Yes, you have to download the whole project again"]}
+  answer={0}
+>
 
 No. Run the install again and npm rebuilds it from package.json and the lockfile. That's exactly why it's never shared.
-</details>
+
+</Check>
 
 ## Version numbers
 
@@ -584,11 +610,15 @@ That's a real situation: chalk's newest version is 6.0.1, but a project with `^4
 
 The caret is flexible, which is useful: you get bug fixes without asking. But it means two installs a few months apart can get **different** versions, if new ones came out in between.
 
-<details>
-<summary>Quick check: package.json says `"^2.3.0"`. Versions 2.3.0, 2.8.1 and 3.0.0 exist. Which does a fresh install pick?</summary>
+<Check
+  question="package.json says `^2.3.0`. Versions 2.3.0, 2.8.1 and 3.0.0 exist. Which does a fresh install pick?"
+  options={["2.3.0, the exact version written down", "2.8.1, the newest that's still 2.x", "3.0.0, the newest there is"]}
+  answer={1}
+>
 
 2.8.1: the newest version that's still 2.x. 3.0.0 is a new major version, which `^2.3.0` doesn't accept.
-</details>
+
+</Check>
 
 ## Lockfiles
 
@@ -655,11 +685,23 @@ It tells you exactly what's wrong (`Missing: is-number@7.0.0 from lock file`) an
 | `package-lock.json` | Yes, so everyone gets identical installs |
 | `node_modules` | **No.** It's huge, and anyone can rebuild it from the two files above. |
 
-<details>
-<summary>Quick check: why can two people with the same package.json end up with different versions of a package?</summary>
+<Check question="Why can two people with the same package.json end up with different versions of a package? Answer in a sentence or two.">
 
 Because ranges like `^3.1.0` allow newer versions. Without a lockfile, each install picks the newest version that fits the range at that moment. With a lockfile and `npm ci`, both get exactly the recorded versions.
-</details>
+
+</Check>
+
+<Check
+  question="Which of these should be shared along with a project's code?"
+  options={["package.json and node_modules", "package.json and package-lock.json", "Only node_modules, since it has everything"]}
+  answer={1}
+>
+
+package.json and package-lock.json. Together they say what the project needs and exactly what was installed. node_modules is huge, and anyone can rebuild it from those two files.
+
+</Check>
+
+<Part title="pip, and trusting strangers' code" />
 
 ## Python's version: pip and requirements.txt
 
@@ -699,11 +741,15 @@ That file was made with `pip freeze > requirements.txt`, which writes down every
 | List of packages | package.json (+ package-lock.json) | requirements.txt |
 | Install the list | `npm ci` or `npm install` | `pip install -r requirements.txt` |
 
-<details>
-<summary>Quick check: a Python project comes with requirements.txt. What command installs its packages?</summary>
+<Check
+  question="A Python project comes with requirements.txt. What command installs its packages?"
+  options={["`npm install requirements.txt`", "`pip freeze > requirements.txt`", "`pip install -r requirements.txt`"]}
+  answer={2}
+>
 
 `pip install -r requirements.txt`. It reads each line of the file and installs that package at that version.
-</details>
+
+</Check>
 
 ## Trusting strangers' code
 
@@ -738,11 +784,15 @@ If it finds some, it lists each package, how serious the problem is, and usually
 - **Prefer fewer, well-known packages.** Every package, and every package it brings with it, is something you're trusting.
 - **Run `npm audit`** now and then, and update packages it flags.
 
-<details>
-<summary>Quick check: an AI suggests `npm install react-date-helpers-pro` for your project. What do you do before running it?</summary>
+<Check
+  question="An AI suggests `npm install react-date-helpers-pro` for your project. What do you do before running it?"
+  options={["Run it: if the name has 'react' in it, it's safe", "Look it up on npmjs.com: publisher, downloads, last update", "Run `npm audit` first, which checks whether it's harmful"]}
+  answer={1}
+>
 
 Look it up on npmjs.com. Check that it exists, who publishes it, how many weekly downloads it has, and when it was last updated. A brand-new package with few downloads and a plausible name is exactly what a squatter would publish.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Auditing a client's dependencies is real, billable work: how many packages there are, how out of date, any known vulnerabilities, any abandoned ones. Old, unmaintained dependencies are behind a huge number of real security breaches.

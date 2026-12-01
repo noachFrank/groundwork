@@ -87,7 +87,19 @@ export class Store {
       rewritten: this.isRewritten(r, this.lesson(id)),
       seconds: secs.s,
       tasks: tasks.map((t) => ({ taskId: t.task_id, passed: !!t.passed, bestScore: t.best_score, attempts: t.attempts })),
+      learnPart: this.clampPart(id, r?.learn_part ?? 0),
     };
+  }
+
+  /** A lesson can lose a part when it's rewritten, so never point past the last one. */
+  private clampPart(id: string, part: number): number {
+    const count = this.lesson(id)?.parts?.length ?? 0;
+    return Math.max(0, Math.min(part, count - 1));
+  }
+
+  setLearnPart(id: string, part: number) {
+    this.start(id);
+    this.db.prepare('UPDATE lesson_progress SET learn_part = ? WHERE lesson_id = ?').run(this.clampPart(id, part), id);
   }
 
   /** Finished an older version of a lesson that has since been rewritten. Lessons from before revisions existed count as revision 1. */
@@ -578,7 +590,7 @@ export class Store {
   // ---- Summaries ----------------------------------------------------------
   summaries(): LessonSummary[] {
     const statuses = this.statuses();
-    const rows = this.db.prepare('SELECT lesson_id, status, need_review, come_back_later, completed_revision FROM lesson_progress').all() as any[];
+    const rows = this.db.prepare('SELECT lesson_id, status, step, learn_part, need_review, come_back_later, completed_revision FROM lesson_progress').all() as any[];
     const flags = new Map(rows.map((r) => [r.lesson_id, r]));
     return this.content.lessons.map((l) => ({
       id: l.id,
@@ -594,6 +606,9 @@ export class Store {
       rewritten: this.isRewritten(flags.get(l.id), l),
       needReview: !!flags.get(l.id)?.need_review,
       comeBackLater: !!flags.get(l.id)?.come_back_later,
+      step: flags.get(l.id)?.step ?? 'predict',
+      parts: l.parts ?? [],
+      learnPart: this.clampPart(l.id, flags.get(l.id)?.learn_part ?? 0),
     }));
   }
 

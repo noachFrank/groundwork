@@ -126,6 +126,7 @@ tasks:
       print(safe)
       print(unsafe)
   - id: trust-store
+    afterPart: 2
     type: terminal
     title: The Certificate Authorities your computer trusts
     instructions: |
@@ -150,6 +151,7 @@ tasks:
         contains: CN=
         hint: This is created by the `... > trusted-cas.txt` step. Are you in the practice folder?
   - id: bad-certificates
+    afterPart: 2
     type: terminal
     title: Real certificate errors, on purpose
     connectivity: needs-internet
@@ -315,6 +317,8 @@ videos:
     note: A little more technical than this lesson, and worth it if you're curious.
 ---
 
+<Part title="Encryption and TLS" />
+
 ## In this lesson
 
 - Why plain HTTP isn't safe for anything private.
@@ -364,11 +368,15 @@ There's a puzzle, though. Your browser and a server you've never visited need to
 
 The answer is a clever piece of maths called a **key exchange**. Each side makes a private number it never sends, and sends a related public value instead. Each combines its own private number with the other's public value, and both arrive at the **same** secret. Someone who saw both public values still can't work it out. You'll see it in the handshake below. You don't need the maths, only the result: two strangers can agree on a secret in public.
 
-<details>
-<summary>Quick check: someone records all the encrypted traffic between you and your bank. What can they read?</summary>
+<Check
+  question="Someone records all the encrypted traffic between you and your bank. What can they read?"
+  options={["Everything, if they record it for long enough", "Everything except the passwords", "None of the content: only who, when and how much"]}
+  answer={2}
+>
 
 Nothing of the content. Without the key, it's random-looking bytes. They can see that you talked to the bank, when, and roughly how much data went back and forth.
-</details>
+
+</Check>
 
 ## TLS: the encryption HTTPS uses
 
@@ -392,11 +400,15 @@ Step through the handshake. Watch for the two jobs: the key exchange (privacy) a
 
 <Viz name="https-handshake" />
 
-<details>
-<summary>Quick check: with HTTPS, can someone in the middle see the path you're asking for, like `/account/settings`?</summary>
+<Check
+  question="With HTTPS, can someone in the middle see the path you're asking for, like `/account/settings`?"
+  options={["Yes: only the page's content is encrypted", "No: the whole request, path included, is encrypted", "Yes: the path is part of the address, so it's public"]}
+  answer={1}
+>
 
 No. The path is in the HTTP request line, and the whole request is sent after the TLS handshake, encrypted. They can see which site you connected to, but not which page.
-</details>
+
+</Check>
 
 ## The two jobs of HTTPS
 
@@ -407,11 +419,17 @@ Both matter, and the second is easy to forget. Picture a fake Wi-Fi network in a
 
 So the encryption is only worth anything if you've checked who's on the other end. That check is what certificates are for.
 
-<details>
-<summary>Quick check: a connection is fully encrypted, but nobody checked the server's identity. Is it safe to send your password?</summary>
+<Check
+  question="A connection is fully encrypted, but nobody checked the server's identity. Is it safe to send your password?"
+  options={["No: you might be talking privately to an impostor", "Yes: nobody in the middle can read it", "Yes, as long as the address starts with https"]}
+  answer={0}
+>
 
 No. You might be talking privately to an impostor. Encryption keeps out everyone in the middle, except whoever you're actually connected to. Only the identity check makes sure that's the real site.
-</details>
+
+</Check>
+
+<Part title="Certificates, authorities and the padlock" />
 
 ## Certificates: the server's ID card
 
@@ -447,11 +465,15 @@ Before it trusts the connection, your browser checks:
 
 If any answer is no, you don't get the site. You get a full-page warning instead.
 
-<details>
-<summary>Quick check: a site's certificate is for `shop.example`, but you visited `www.shop.example`. What happens?</summary>
+<Check
+  question="A site's certificate is for `shop.example`, but you visited `www.shop.example`. What happens?"
+  options={["Nothing: www is just part of the same site", "The browser warns you, since the name doesn't match exactly", "The browser quietly switches to plain HTTP"]}
+  answer={1}
+>
 
 The browser shows a warning, because the certificate isn't for the exact name in the address bar. (Unless it also covers `*.shop.example` or `www.shop.example`.)
-</details>
+
+</Check>
 
 ## Certificate Authorities: who you trust
 
@@ -496,11 +518,11 @@ curl: (60) schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain w
 
 Some company networks and filtering products deliberately put themselves in the middle: they add **their own** root to the company's computers, and re-sign every site's certificate with it, so they can inspect traffic. On those computers, a certificate's Issuer is the company's filter, not the real CA. Browsers accept it, because the company's root was added. Programs with their own list, like Python, may not. That causes certificate errors in code, and you'll see why the usual AI "fix" for them is wrong, below.
 
-<details>
-<summary>Quick check: why does your computer only need a few dozen root certificates, when there are hundreds of millions of websites?</summary>
+<Check question="Why does your computer only need a few dozen root certificates, when there are hundreds of millions of websites? Answer in a sentence or two.">
 
 Because of the chain of trust. Websites' certificates are signed by authorities whose certificates lead back to a root. Your computer only needs to trust the roots, and it can check everything signed under them.
-</details>
+
+</Check>
 
 ## Expired certificates, and other errors you'll meet
 
@@ -540,11 +562,15 @@ curl: (60) schannel: SNI or certificate check failed: SEC_E_WRONG_PRINCIPAL (0x8
 
 All of these are stage 2 failures, in the trip's terms: the connection was made, but the identity check failed, so no HTTP was ever sent. In the optional task, you'll trigger the first three for real, on a test site built for it.
 
-<details>
-<summary>Quick check: a client's site worked yesterday, and today every visitor gets `NET::ERR_CERT_DATE_INVALID`. Nobody changed anything. What happened?</summary>
+<Check
+  question="A client's site worked yesterday, and today every visitor gets `NET::ERR_CERT_DATE_INVALID`. Nobody changed anything. What happened?"
+  options={["The site was broken into overnight", "Every visitor's browser needs updating", "The certificate expired, and its renewal had failed unnoticed"]}
+  answer={2}
+>
 
 The certificate expired, and the automatic renewal must have failed some time ago without anyone noticing. Renew it, then find out why automation stopped, and set up an alert for next time.
-</details>
+
+</Check>
 
 ## What the padlock means
 
@@ -564,11 +590,17 @@ What it does **not** mean:
 A padlock means the connection is private and the name matches. It doesn't mean the business is honest. Most scam sites today have perfectly valid certificates. Read the name in the address bar: that's what the padlock vouches for.
 </Callout>
 
-<details>
-<summary>Quick check: an email links to `paypal-account-check.example`, which has a padlock. Is it PayPal?</summary>
+<Check
+  question="An email links to `paypal-account-check.example`, which has a padlock. Is it PayPal?"
+  options={["Yes: a padlock means the site is genuine", "Yes, if a trusted authority signed its certificate", "No: the padlock is only for that name, which isn't PayPal's"]}
+  answer={2}
+>
 
 Nothing says so. The padlock only proves you're privately connected to `paypal-account-check.example`, whoever that is. The name isn't PayPal's, so treat it as a scam.
-</details>
+
+</Check>
+
+<Part title="HTTPS from Python, and the verify=False trap" />
 
 ## Sending requests from Python: the requests package
 
@@ -612,11 +644,15 @@ It's long, but read it like a traceback (*Reading errors and tracebacks*): the t
 
 That last phrase changes with the cause: `certificate has expired`, `Hostname mismatch`, or `unable to get local issuer certificate` (no trusted authority, often a company filter's own root that Python doesn't know).
 
-<details>
-<summary>Quick check: your Python code fails with `SSLError ... CERTIFICATE_VERIFY_FAILED ... Hostname mismatch`. Which check failed?</summary>
+<Check
+  question="Your Python code fails with `SSLError ... CERTIFICATE_VERIFY_FAILED ... Hostname mismatch`. Which check failed?"
+  options={["The name check", "The date check", "The check that a trusted authority signed it"]}
+  answer={0}
+>
 
 The name check. The server's certificate is for a different name than the one in your code's address. Check the address, then check which names the certificate covers.
-</details>
+
+</Check>
 
 ## Named arguments
 
@@ -669,11 +705,15 @@ response = requests.post(
 - `verify=...` is a named argument: whether to check the server's certificate. Its default is `True`.
 - The call is spread over several lines, inside the brackets, just to make it easier to read. Python treats it as one line.
 
-<details>
-<summary>Quick check: what does `requests.get(url, timeout=5)` do differently from `requests.get(url)`?</summary>
+<Check
+  question="What does `requests.get(url, timeout=5)` do differently from `requests.get(url)`?"
+  options={["It waits 5 seconds before sending the request", "It gives up if there's no answer within 5 seconds", "It tries the request up to 5 times"]}
+  answer={1}
+>
 
 It gives up if there's no answer within 5 seconds. `timeout=5` is a named argument changing one setting. Without it, requests waits much longer.
-</details>
+
+</Check>
 
 ## verify=False: the trap
 
@@ -705,11 +745,11 @@ Read the end of the error, and fix that cause:
 
 `verify` can be a file path as well as `True` or `False`. That last row is the right way to say "also trust this authority". `verify=False` says "trust anyone".
 
-<details>
-<summary>Quick check: a teammate says "verify=False is fine, the connection is still encrypted". What's missing from their reasoning?</summary>
+<Check question="A teammate says verify=False is fine, because the connection is still encrypted. What's missing from their reasoning? Answer in a sentence or two.">
 
 Encryption only stops people in the middle from reading it. Without verification, the "other end" could be an impostor, and the encrypted data goes straight to them. HTTPS needs both jobs.
-</details>
+
+</Check>
 
 <ConsultantNote>
 A quick audit question for any client: "Who gets the alert if a certificate fails to renew?" If nobody knows, you've found a real risk in thirty seconds. Also check that their site redirects plain `http://` to `https://`, and search their code for `verify=False`. Each one is a door left open.

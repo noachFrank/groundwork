@@ -69,6 +69,7 @@ export function LessonRow({ lesson, number }: { lesson: LessonSummary; number?: 
           {number !== undefined && <span className="lesson-num">{number}.</span>} {lesson.title}
         </Link>
         <div className="muted small">
+          {lesson.parts.length > 1 && `${lesson.parts.length} parts · `}
           {lesson.minutes} min · <span className={`status-text status-${lesson.status}`}>{STATUS_LABEL[lesson.status]}</span>
           {lesson.locked && !done && <span className="tag">needed lessons not done yet</span>}
           {lesson.rewritten && <span className="tag tag-rewritten">rewritten: worth a re-read</span>}

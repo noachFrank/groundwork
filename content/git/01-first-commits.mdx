@@ -305,6 +305,8 @@ docs:
 videos: []
 ---
 
+<Part title="What Git is, and setting it up" />
+
 ## In this lesson
 
 - What **version control** is, and the problem it solves.
@@ -344,11 +346,15 @@ Monday            Tuesday             Wednesday
 
 Each saved moment is a complete picture of the project at that time, with a note saying what changed. You can look at any of them, compare any two, and go back to any one. Nothing in the line is ever overwritten.
 
-<details>
-<summary>Quick check: you work alone, on one laptop. Is version control still useful?</summary>
+<Check
+  question="You work alone, on one laptop. Is version control still useful?"
+  options={["Yes: you can see what changed, and go back to a version that worked", "No, version control is only for teams sharing files", "Only if you also upload the files to the internet"]}
+  answer={0}
+>
 
 Yes. It's not only for teams. You can see what you changed and when, go back to a version that worked after you break something, and try an idea knowing you can always undo it.
-</details>
+
+</Check>
 
 ## Git, the program
 
@@ -385,11 +391,15 @@ git version 2.51.0.windows.1
 
 Your numbers may be newer. Any line starting `git version` means it worked.
 
-<details>
-<summary>Quick check: you install Git, then type `git --version` in the PowerShell window you already had open, and get "not recognized". Is the install broken?</summary>
+<Check
+  question="You install Git, then type `git --version` in the PowerShell window you already had open, and get 'not recognized'. What's going on?"
+  options={["The install failed, so you need to run it again", "Git only works inside a repository folder", "That window still has the old PATH, from before the install"]}
+  answer={2}
+>
 
-Almost certainly not. That window still has the old PATH, from before the install. Open a new window and try again.
-</details>
+The install is almost certainly fine. That window still has the old PATH, from before the install. Open a new window and try again.
+
+</Check>
 
 ## Text editors
 
@@ -423,11 +433,11 @@ git config --global core.editor notepad
 
 (`git config` is explained in a moment.)
 
-<details>
-<summary>Quick check: why can't you write a web page in Word and save it as index.html?</summary>
+<Check question="Why can't you write a web page in Word and save it as index.html? Answer in a sentence or two.">
 
 Word saves its own hidden formatting along with your words, so the file isn't plain text. The browser expects exactly the characters of the HTML, nothing else. Use a text editor like Notepad.
-</details>
+
+</Check>
 
 ## Telling Git who you are
 
@@ -500,11 +510,15 @@ init.defaultbranch=main
 
 To change a setting later, just run the same command with a new value. It replaces the old one.
 
-<details>
-<summary>Quick check: you set your name with `--global` today. Tomorrow you make a brand-new repository. Do you have to set it again?</summary>
+<Check
+  question="You set your name with `--global` today. Tomorrow you make a brand-new repository. Do you have to set it again?"
+  options={["Yes, every repository needs its own name and email", "No, it's saved in `.gitconfig` and used for every repository on this computer", "Only if the new repository is in a different folder"]}
+  answer={1}
+>
 
 No. `--global` saves it in `.gitconfig` in your home folder, which Git reads for every repository on this computer. You'd only set it again on a different computer.
-</details>
+
+</Check>
 
 ## The first branch: main
 
@@ -528,11 +542,17 @@ If you made a repository **before** setting this, it says `On branch master` ins
 
 For now, `main` is simply "the line of commits you're on". Later in this module, in *Branches and merging*, you'll make more branches and see why they're so useful.
 
-<details>
-<summary>Quick check: are `main` and `master` different kinds of thing?</summary>
+<Check
+  question="Are `main` and `master` different kinds of thing?"
+  options={["Yes: `master` is the main copy, `main` is a backup", "Yes: one is for websites, the other for programs", "No, they're two names for a repository's first branch"]}
+  answer={2}
+>
 
 No. They're two names for the same thing: the first branch in a repository. `main` is the modern name.
-</details>
+
+</Check>
+
+<Part title="Repositories, a first web page, and commits" />
 
 ## Repositories
 
@@ -590,11 +610,15 @@ fatal: not a git repository (or any of the parent directories): .git
 
 "fatal" just means Git stopped. It looked for a `.git` folder here, and in every folder above this one, and found none. This is the most common Git error for beginners, and it nearly always means you need to `cd` into your project. The task makes it happen on purpose, before `git init`.
 
-<details>
-<summary>Quick check: you get "not a git repository". Is your project lost?</summary>
+<Check
+  question="You get 'not a git repository'. What does it nearly always mean?"
+  options={["Your terminal is in the wrong folder", "Your project's history has been lost", "Git isn't installed properly"]}
+  answer={0}
+>
 
-No. Your terminal is in the wrong folder. Use `Get-Location` to see where you are, then `cd` into the project folder, the one with `.git` in it.
-</details>
+Your project isn't lost. Your terminal is in the wrong folder. Use `Get-Location` to see where you are, then `cd` into the project folder, the one with `.git` in it.
+
+</Check>
 
 ## A tiny website to practice on
 
@@ -671,11 +695,15 @@ The '<' operator is reserved for future use.
 
 The `~` points at the character it didn't like. Inside quotes, `<` is just text.
 
-<details>
-<summary>Quick check: you open index.html in Notepad and in a browser. Why do they look different?</summary>
+<Check
+  question="You open index.html in Notepad and in a browser. Why do they look different?"
+  options={["The browser has changed the file", "Notepad shows the instructions. The browser reads the tags and draws the result", "Notepad can't read HTML files properly"]}
+  answer={1}
+>
 
 Notepad shows the file's actual text, tags and all: the instructions. The browser reads the tags and draws the result: a big bold heading, with the tags hidden.
-</details>
+
+</Check>
 
 ## Commits
 
@@ -705,11 +733,15 @@ Each commit points back to the one before. The branch name, `main`, sits on the 
 
 This trips people up. **Saving a file** (Ctrl+S, or `Set-Content`) writes it to the disk, replacing what was there. Git doesn't notice, and doesn't keep the old version. Only a **commit** adds a snapshot to the history. You might save a file fifty times, and commit once, when the change is finished.
 
-<details>
-<summary>Quick check: you save index.html, then accidentally delete a line and save again. You never committed. Can Git give you the old version back?</summary>
+<Check
+  question="You save index.html, then accidentally delete a line and save again. You never committed. Can Git give you the old version back?"
+  options={["Yes, Git keeps every version you save", "Yes, but only if the file is called index.html", "No, Git only keeps versions you've committed"]}
+  answer={2}
+>
 
 No. Git only keeps versions you've committed. If you'd committed before the accident, you could. That's the habit to build: commit whenever something works.
-</details>
+
+</Check>
 
 ### "Commit" doesn't mean final
 
@@ -726,11 +758,17 @@ A commit is a **checkpoint**, not a finished product. It means "record the proje
 
 The part of the everyday meaning that **does** fit: a commit is a record you can rely on. Once made, that snapshot doesn't change, which is exactly why you can always go back to it. (If you commit a mistake, you don't edit the old commit. You make a new commit that fixes it. *Undoing mistakes safely*, later in this module, covers the other ways back.)
 
-<details>
-<summary>Quick check: you've finished the first of three pages for a website. Should you wait until all three are done before committing?</summary>
+<Check
+  question="You've finished the first of three pages for a website. Should you wait until all three are done before committing?"
+  options={["Yes, a commit should be the finished project", "No, commit now: a commit is a checkpoint, not a finished product", "Yes, because commits can't be changed afterwards"]}
+  answer={1}
+>
 
 No. Commit now: "Add the home page". A commit is a checkpoint, not a finished product. Committing each page separately gives you three clear steps in the history, and a safe point to come back to after each one.
-</details>
+
+</Check>
+
+<Part title="Staging, committing and seeing what changed" />
 
 ## Three places a change can be
 
@@ -819,11 +857,15 @@ nothing to commit, working tree clean
 
 **Working tree** is Git's name for your folder of files. **Clean** means they match the last commit exactly.
 
-<details>
-<summary>Quick check: `git status` lists index.html under "Changes not staged for commit". If you run `git commit -m "Update"` now, is the change saved?</summary>
+<Check
+  question="`git status` lists index.html under 'Changes not staged for commit'. If you run `git commit -m 'Update'` now, is the change saved?"
+  options={["No, only staged changes go into a commit", "Yes, a commit saves every changed file", "Yes, but without a message"]}
+  answer={0}
+>
 
 No. Only staged changes go into a commit. Git would say `no changes added to commit`. Run `git add index.html` first.
-</details>
+
+</Check>
 
 ## Staging with git add
 
@@ -852,11 +894,15 @@ fatal: pathspec 'indx.html' did not match any files
 
 "Pathspec" is Git's word for the file name you gave it. It means "there's no file called that here". Check the spelling, and check you're in the right folder.
 
-<details>
-<summary>Quick check: you changed three files, but only want one of them in the next commit. What do you run?</summary>
+<Check
+  question="You changed three files, but only want one of them in the next commit. What do you run?"
+  options={["`git add .`, then commit", "`git commit` with that file's name", "`git add` with just that file's name, then commit"]}
+  answer={2}
+>
 
 `git add` with just that one file's name, then commit. The other two stay changed in your folder, not staged, ready for a later commit.
-</details>
+
+</Check>
 
 ## git commit: taking the snapshot
 
@@ -909,11 +955,11 @@ Line by line:
 
 Type your message on the empty first line, save, and close Notepad. Git waits until you close it, then makes the commit. If you close it without writing anything, Git gives up: `Aborting commit due to empty commit message.` Nothing is lost: your changes are still staged.
 
-<details>
-<summary>Quick check: what's the difference between `git add` and `git commit`?</summary>
+<Check question="What's the difference between `git add` and `git commit`? Answer in your own words.">
 
 `git add` chooses what goes into the next snapshot, by staging it. `git commit` takes the snapshot of whatever is staged, and adds it to the history.
-</details>
+
+</Check>
 
 ## Add-Content: adding a line to a file
 
@@ -928,11 +974,15 @@ So: **`Add-Content`** adds to the end and keeps what's there. **`Set-Content`** 
 
 Like `Set-Content`, `Add-Content` makes the file if it doesn't exist yet, and needs quotes around text with `<` in it.
 
-<details>
-<summary>Quick check: a file has ten lines. You meant to add an eleventh, but used Set-Content. How many lines are left?</summary>
+<Check
+  question="A file has ten lines. You meant to add an eleventh, but used Set-Content. How many lines are left?"
+  options={["Eleven", "One", "Ten"]}
+  answer={1}
+>
 
 One: the line you just wrote. Set-Content replaced the whole file.
-</details>
+
+</Check>
 
 ## git diff: what exactly changed?
 
@@ -975,11 +1025,17 @@ Here's the surprise. After you `git add` a change, `git diff` prints **nothing**
 
 To see staged changes, add `--staged`: `git diff --staged` shows exactly what the next commit will contain. It's a good habit to run it just before committing.
 
-<details>
-<summary>Quick check: in a diff, what does a line starting with `-` mean? And with a space?</summary>
+<Check
+  question="In a diff, what does a line starting with `-` mean? And one starting with a space?"
+  options={["`-` was removed. A space didn't change and is shown for context", "`-` is a comment. A space was added", "`-` was added. A space was removed"]}
+  answer={0}
+>
 
 `-` means the line was removed (or it's the old version of a changed line). A space means the line didn't change, and is only shown for context.
-</details>
+
+</Check>
+
+<Part title="History, messages, and the whole routine" />
 
 ## git log: reading the history
 
@@ -1012,11 +1068,15 @@ db418bb Add a first page
 
 When a log is longer than the window, Git shows it a page at a time with a `:` at the bottom. Press **Space** for more, or **Q** to get back to the prompt.
 
-<details>
-<summary>Quick check: in `git log --oneline`, which commit is at the top?</summary>
+<Check
+  question="In `git log --oneline`, which commit is at the top?"
+  options={["The first one ever made", "The newest one", "The one with the longest message"]}
+  answer={1}
+>
 
 The newest one. Git lists commits newest first.
-</details>
+
+</Check>
 
 ## Good commit messages
 
@@ -1048,11 +1108,15 @@ The rules of thumb:
 - **Write it as an instruction**: "Add", "Fix", "Rename", not "Added" or "Fixing". A good test: does it finish the sentence "This commit will…"? "This commit will add a contact form."
 - **One commit, one change.** If the message needs "and", it might be two commits. That's what staging is for.
 
-<details>
-<summary>Quick check: is "Fixed some things and updated the page" a good message?</summary>
+<Check
+  question="Is 'Fixed some things and updated the page' a good commit message?"
+  options={["Yes, it says that something was fixed", "Yes, as long as it's written in the past tense", "No: it doesn't say what, and the 'and' hints at two commits"]}
+  answer={2}
+>
 
 Not really. "Some things" doesn't say what, and the "and" suggests two changes that could have been two commits. Something like "Fix the broken link on the home page" is better.
-</details>
+
+</Check>
 
 ## Git and GitHub aren't the same thing
 
@@ -1074,11 +1138,15 @@ Everything you do in this lesson stays on your laptop. The history lives in `.gi
 
 You can use Git without GitHub, and that's what you'll do for most of this module. You've just made two commits with no account and no internet. GitHub isn't the only site of its kind, either: GitLab and Bitbucket do the same job. You'll connect to GitHub in the last lesson of the module, to put your page on the internet.
 
-<details>
-<summary>Quick check: a friend says "I can't use Git, I don't have a GitHub account". Are they right?</summary>
+<Check
+  question="A friend says 'I can't use Git, I don't have a GitHub account'. Are they right?"
+  options={["Yes, Git needs a GitHub account to save commits", "No, Git works on its own, with no account at all", "Yes, unless they pay for Git"]}
+  answer={1}
+>
 
 No. Git works on its own, on their computer, with no account at all. GitHub is only needed to share a repository online.
-</details>
+
+</Check>
 
 ## How the pieces connect: one change, start to finish
 
@@ -1103,11 +1171,15 @@ Read it as a story:
 
 And then it starts again: the next edit puts you back at step 1. That's all the "connection" there is. Each command moves a change one place to the right, or looks at where things are.
 
-<details>
-<summary>Quick check: you edited a file, ran `git add`, then edited the same file again. What does `git status` show?</summary>
+<Check
+  question="You edited a file, ran `git add`, then edited the same file again. What does `git status` show?"
+  options={["The file once, under 'Changes to be committed'", "The file twice: once staged, and once not staged", "Nothing, because the file is already staged"]}
+  answer={1}
+>
 
 The file twice: under "Changes to be committed" (the first edit, staged) and under "Changes not staged for commit" (the second edit, only in your folder). `git add` copied the file as it was at that moment. Run `git add` again to stage the newer version too.
-</details>
+
+</Check>
 
 ## The routine
 

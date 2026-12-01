@@ -217,6 +217,8 @@ docs:
 videos: []
 ---
 
+<Part title="Node: files, require and fetch" />
+
 ## In this lesson
 
 - The difference between JavaScript in a browser and JavaScript in Node, and how to try both.
@@ -262,11 +264,15 @@ ReferenceError: document is not defined
 
 The first line works: arithmetic is plain JavaScript. The second fails, because Node has no page, so it has no `document`. **ReferenceError** is JavaScript's version of Python's NameError: "I don't know that name." It works the other way round too: Node's file tools don't exist in a browser.
 
-<details>
-<summary>Quick check: a script reads a file from the computer and adds up some numbers. Can it run as JavaScript inside a web page?</summary>
+<Check
+  question="A script reads a file from the computer and adds up some numbers. Can it run as JavaScript inside a web page?"
+  options={["Yes. JavaScript runs the same way everywhere", "Not as it is. A browser doesn't let a page read the computer's files", "Yes, as long as the page is opened in Chrome"]}
+  answer={1}
+>
 
 Not as it is. Adding numbers is plain JavaScript and works anywhere, but reading a file from the computer needs Node's file tools, which a browser doesn't give a web page.
-</details>
+
+</Check>
 
 ### Trying JavaScript in the browser: the console
 
@@ -288,11 +294,15 @@ Developers use the console all the time: to test a line quickly, and above all t
 If you paste into the console, the browser may warn you and ask you to type `allow pasting` first. That's on purpose: scammers trick people into pasting code that steals their accounts. Only run code there that you understand, and never paste something a stranger sent you.
 </Callout>
 
-<details>
-<summary>Quick check: a client's website "does nothing" when they click Save. Where in the browser could you look for an error?</summary>
+<Check
+  question="A client's website 'does nothing' when they click Save. Where in the browser could you look for an error?"
+  options={["In the address bar, after the page's address", "In PowerShell, where Node prints its errors", "In the console, in the developer tools (F12)"]}
+  answer={2}
+>
 
 The console, in the developer tools: press F12, then click Console. Errors from the page's JavaScript appear there in red.
-</details>
+
+</Check>
 
 ## Getting Node's built-in tools: require
 
@@ -323,11 +333,15 @@ Require stack:
 
 (Newer code often writes `import fs from "fs"` instead. It's the same idea with different words, and it's closer to Python's `import`.)
 
-<details>
-<summary>Quick check: does `require("fs")` need the internet?</summary>
+<Check
+  question="Does `require('fs')` need the internet?"
+  options={["No. `fs` is built into Node", "Yes. It downloads fs from npm each time", "Only the first time the script runs"]}
+  answer={0}
+>
 
 No. `fs` is built into Node. Only packages from npm need downloading, and that happens once, with `npm install`, not when `require` runs.
-</details>
+
+</Check>
 
 ## Reading and writing files: fs
 
@@ -366,11 +380,15 @@ Error: ENOENT: no such file or directory, open 'C:\Users\sam\Groundwork-Practice
 
 **ENOENT** is short for "error: no entry", an old Unix way of saying "no such file". The path at the end shows exactly which file Node looked for. Here, `summary` is misspelled.
 
-<details>
-<summary>Quick check: you run `fs.writeFileSync("summary.txt", "Hello\n")` twice. How many lines of "Hello" does summary.txt have?</summary>
+<Check
+  question="You run `fs.writeFileSync('summary.txt', 'Hello\n')` twice. How many lines of Hello does summary.txt have?"
+  options={["Two, one from each run", "One. It replaces the contents each time", "None, because the second run deletes it"]}
+  answer={1}
+>
 
 One. writeFileSync replaces the file's contents each time, like Python's "w" mode.
-</details>
+
+</Check>
 
 ## Asking another program for data: fetch
 
@@ -393,6 +411,8 @@ fetch("http://localhost:4314/orders")
 ```
 
 `fetch` is built into both browsers and Node, so you don't need `require` for it. But the reply takes time to arrive: the request has to travel to the server, the server has to work out an answer, and the answer has to travel back. That raises a question.
+
+<Part title="Waiting for answers: promises, async and await" />
 
 ## Waiting without freezing
 
@@ -430,11 +450,15 @@ Promise { <pending> }
 
 So the question becomes: how do you get the answer **out** of a promise?
 
-<details>
-<summary>Quick check: right after `const p = fetch(url);`, has the server answered yet?</summary>
+<Check
+  question="Right after `const p = fetch(url);`, has the server answered yet?"
+  options={["Yes. `fetch` waits for the reply before it gives anything back", "Yes, if the server is on the same computer", "Almost certainly not. `fetch` gives back a promise straight away"]}
+  answer={2}
+>
 
 Almost certainly not. `fetch` hands back the promise straight away, before the reply arrives. The answer comes later.
-</details>
+
+</Check>
 
 ### await: wait for a promise, the readable way
 
@@ -495,11 +519,15 @@ TypeError: response.json is not a function
 
 `response` is a promise, and a promise has no `.json`. "**something is not a function**" right after a fetch, a database call or a file read is very often a missing `await` on the line before.
 
-<details>
-<summary>Quick check: what's in `response` if you forget the `await` before `fetch(...)`?</summary>
+<Check
+  question="What's in `response` if you forget the `await` before `fetch(...)`?"
+  options={["The response, just a little later than usual", "A promise, not the response", "`undefined`, because nothing came back"]}
+  answer={1}
+>
 
 A promise, not the response. `response.json()` then fails with "response.json is not a function".
-</details>
+
+</Check>
 
 ### async: the functions allowed to wait
 
@@ -525,11 +553,15 @@ The `^^^^^` marks the `await` it objects to. The message says what's wrong in pl
 
 An async function also explains why `main()` returned straight away in the example above: calling an async function starts it, and hands back a promise of its own, a buzzer for "this whole function has finished". The caller doesn't wait unless it uses `await` too.
 
-<details>
-<summary>Quick check: why does a script like this end with a line that just says `main();`?</summary>
+<Check
+  question="Why does a script like this end with a line that just says `main();`?"
+  options={["Defining a function doesn't run it. `main();` calls it", "It tells Node that the script has finished", "It makes Node wait until the fetch is done"]}
+  answer={0}
+>
 
 Defining a function doesn't run it. `main();` calls it. Without that line, Node would read the definition and finish, without fetching anything.
-</details>
+
+</Check>
 
 ### Reading the reply: response.json()
 
@@ -563,11 +595,11 @@ TypeError: orders.reduce is not a function
 
 `orders` is a promise, not an array, so it has no `reduce`. So it's two waits, almost always together: one for the reply to arrive, one for its body.
 
-<details>
-<summary>Quick check: why two awaits, one for `fetch` and one for `response.json()`?</summary>
+<Check question="Why two awaits, one for `fetch` and one for `response.json()`? Answer in a sentence or two.">
 
 Both are slow. The first waits for the reply to start arriving. The second waits for the whole body, and turns its JSON into JavaScript data.
-</details>
+
+</Check>
 
 ## The whole script, line by line
 
@@ -606,6 +638,8 @@ and `summary.txt` contains `Total of all orders: 247`. (49 + 189 + 9 is 247. If 
 
 The flow is: **practice API → fetch → response → response.json() → array → reduce → console and file**.
 
+<Part title="Writing the script, and reading Node's errors" />
+
 ## Writing a whole file from PowerShell
 
 To save typing, the task writes `report.js` with a single PowerShell command. You've used `Set-Content` to write one line. Give it **several** pieces, separated by commas, and each piece becomes its own line:
@@ -627,11 +661,15 @@ Three things to notice:
 - **An empty piece, `''`, makes an empty line.** The task uses that to leave blank lines in the script, so it's easier to read.
 - **Single quotes keep the text exactly as typed.** The `\n` stays as a backslash and an n in the file. That's what you want: it's JavaScript's job, not PowerShell's, to turn `\n` into a new line when the script runs. The double quotes inside are also kept, so the JavaScript gets its strings.
 
-<details>
-<summary>Quick check: how many lines does `Set-Content x.txt 'a', '', 'b'` make?</summary>
+<Check
+  question="How many lines does `Set-Content x.txt 'a', '', 'b'` make?"
+  options={["Two. The empty piece is skipped", "One, with all three pieces joined", "Three: a, an empty line, and b"]}
+  answer={2}
+>
 
 Three: "a", an empty line, and "b".
-</details>
+
+</Check>
 
 ## Reading Node errors: the stack trace
 
@@ -669,11 +707,15 @@ Node.js v24.22.2
 
 That's the opposite of Python. Python puts the error on the **last** line, with the newest call just above it. Node puts the error near the **top**, with the newest call first. In both, look for the error name and message, then the first line that names **your** file.
 
-<details>
-<summary>Quick check: in a Node stack trace, which `at` line usually points at your bug?</summary>
+<Check
+  question="In a Node stack trace, which `at` line usually points at your bug?"
+  options={["The last `at` line, at the very bottom", "The first `at` line that names your own file", "A `node:internal` line, since that's where it failed"]}
+  answer={1}
+>
 
 The first `at` line that names your own file, usually the first one under the error message. Skip the `node:internal` lines: that's Node itself.
-</details>
+
+</Check>
 
 ### ECONNREFUSED: nobody's there
 
@@ -728,11 +770,15 @@ Notice what's **missing**: there's no line naming report.js or broken.js. The fa
 1. Is the server actually running? (For the practice API: is Groundwork open?)
 2. Are the address and port in the code right? (Here: 4389 instead of 4314.)
 
-<details>
-<summary>Quick check: your script says ECONNREFUSED 127.0.0.1:4314. What do you check first?</summary>
+<Check
+  question="Your script says ECONNREFUSED 127.0.0.1:4314. What do you check first?"
+  options={["That Groundwork is running, and the port in the script is right", "That your internet connection is working", "That `response.json()` has an `await` before it"]}
+  answer={0}
+>
 
 That Groundwork, which runs the practice API on port 4314, is actually running, and that the port in the script is right. Refused means nothing was listening there.
-</details>
+
+</Check>
 
 <ConsultantNote>
 Most of a modern web app's backend is code like your script: receive a request, await a database or another API, reshape the data, send it back. Missing awaits, and unhandled failures like a fetch to a service that's down, are common causes of mysterious production errors. When a client forwards you an error with "ECONNREFUSED" in it, you already know the first question to ask: is the other service running, and is the address right?

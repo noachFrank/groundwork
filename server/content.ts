@@ -2,7 +2,11 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
 import { sortModules } from '../shared/plan.ts';
+import { readParts } from '../shared/remark-parts.ts';
 import type { Concept, Content, Curriculum, Lesson, Module, Prerequisite, Task } from '../shared/types.ts';
+
+/** About how fast a beginner reads new material, stopping for the checks. */
+const WORDS_PER_MINUTE = 120;
 
 function readFrontmatter(file: string): Record<string, any> {
   const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
@@ -45,6 +49,7 @@ export function loadContent(contentDir: string): Content {
     modules.push(mod);
     for (const file of readdirSync(dir).filter((f) => f.endsWith('.mdx')).sort()) {
       const data = readFrontmatter(join(dir, file));
+      const partStats = readParts(readFileSync(join(dir, file), 'utf8'));
       lessons.push({
         docs: [],
         videos: [],
@@ -57,6 +62,8 @@ export function loadContent(contentDir: string): Content {
         prerequisites: normalizePrerequisites(data.prerequisites),
         tasks: (data.tasks ?? []).map((t: Partial<Task>) => ({ ...t, connectivity: t.connectivity ?? 'offline', required: t.required ?? true })),
         module: mod.id,
+        parts: partStats.parts.map((p) => ({ title: p.title, minutes: Math.max(5, Math.round(p.words / WORDS_PER_MINUTE)) })),
+        partStats,
         file: relative(contentDir, join(dir, file)).replace(/\\/g, '/'),
       } as unknown as Lesson);
     }

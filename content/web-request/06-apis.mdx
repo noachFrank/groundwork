@@ -32,6 +32,7 @@ predict:
   why: That's an API. The app sends an HTTP request and gets data back, usually as JSON, then decides for itself how to display it.
 tasks:
   - id: call-api
+    afterPart: 2
     type: python
     title: Call an API with Python
     instructions: |
@@ -107,6 +108,7 @@ tasks:
       def find_order(order_id):
           return requests.get(BASE + "/orders/" + str(order_id)).json()
   - id: rest-by-hand
+    afterPart: 2
     type: terminal
     title: Use the practice API from its documentation
     instructions: |
@@ -163,6 +165,7 @@ tasks:
       FROM customers
       JOIN orders ON orders.customer_id = customers.id;
   - id: select-where-sql
+    afterPart: 3
     type: sql
     title: SELECT and WHERE, one table
     dataset: shop
@@ -379,6 +382,8 @@ videos:
     note: A bit deeper. Watch it if you want more on REST.
 ---
 
+<Part title="APIs, their documentation, and REST" />
+
 ## In this lesson
 
 - What an **API** is: the same request-and-response idea, when the visitor is a program.
@@ -412,11 +417,11 @@ That's for a program: one order, with every detail labelled, and nothing else. A
 
 The response's `Content-Type: application/json` header (lesson 4) tells the program it's JSON.
 
-<details>
-<summary>Quick check: why don't programs just read the data off a website's normal pages?</summary>
+<Check question="Why don't programs just read the data off a website's normal pages? Answer in a sentence or two.">
 
 Because pages are made for people. The data is mixed in with layout, and its position changes whenever the page is redesigned, which would break the program. An API gives just the data, labelled, in a shape that's promised to stay the same.
-</details>
+
+</Check>
 
 ## An API is a promise
 
@@ -433,11 +438,15 @@ KeyError: 'total'
 
 That's why good APIs keep their promises: they add new fields rather than renaming old ones, and when they must change something, they announce it and run the old and new versions side by side for a while. (APIs that change shape are a later lesson.)
 
-<details>
-<summary>Quick check: an API adds a new field, `"currency": "EUR"`, to every order. Does your code that reads `order["total"]` break?</summary>
+<Check
+  question="An API adds a new field, `currency`, to every order. Does your code that reads `order['total']` break?"
+  options={["Yes: any change to an API breaks the promise", "No: `total` is still there, so your code keeps working", "Only if the new field comes before `total`"]}
+  answer={1}
+>
 
 No. Adding a field doesn't break the promise: `total` is still there. Code that reads the fields it knows about keeps working. Renaming or removing a field is what breaks things.
-</details>
+
+</Check>
 
 ## API documentation: where the promise is written down
 
@@ -475,11 +484,11 @@ Read one endpoint, and you know: what to send, what to send it with, what you ge
 
 Real docs look like this, only longer: Stripe's, GitHub's and Microsoft's are good examples. Many are generated from a description file called **OpenAPI**, and have a "try it" button that sends real requests from the page.
 
-<details>
-<summary>Quick check: using the docs above, what would you send to create an order, and what tells you it worked?</summary>
+<Check question="Using the docs above, what would you send to create an order, and what tells you it worked?">
 
 A `POST` to `/orders`, with the header `X-API-Key: practice-key`, `Content-Type: application/json`, and a JSON body with at least `customer` and `item`. It worked if the status is `201 Created`, and the body is the new order with its id.
-</details>
+
+</Check>
 
 ## REST: the most common style
 
@@ -531,11 +540,15 @@ location: /orders/122
 
 `201 Created`, and the `location` header says where the new order now lives: `/orders/122`. The API chose the id and the starting status itself. (Your number will be different.)
 
-<details>
-<summary>Quick check: in a REST API, how would you guess the request for "get customer 7"?</summary>
+<Check
+  question="In a REST API, how would you guess the request for 'get customer 7'?"
+  options={["`GET /customers/7`", "`POST /customers/7`", "`GET /getCustomer?id=7`"]}
+  answer={0}
+>
 
 `GET /customers/7`. The path names the thing, and GET means read it. That's the point of REST: once you've seen one REST API, you can often guess the next one's requests.
-</details>
+
+</Check>
 
 ## Sending a JSON body from PowerShell
 
@@ -557,6 +570,8 @@ HTTP/1.1 400 Bad Request
 Windows PowerShell strips the double quotes inside the JSON on its way to curl, so the server receives `{customer: Lin}`, which isn't valid JSON. It's a long-standing quirk of PowerShell 5.1 with programs like curl.
 
 The dependable way: put the JSON in a file, and tell curl to send the file. `-d "@new-order.json"` means "the body is the contents of this file". That's what the task does. (In Python, `requests` builds the JSON for you, so this problem never comes up.)
+
+<Part title="API keys, and calling an API from Python" />
 
 ## API keys: who's calling?
 
@@ -591,11 +606,11 @@ HTTP/1.1 401 Unauthorized
 
 With `-H "X-API-Key: practice-key"`: `201 Created`. One header made the difference. (Real APIs aren't usually this helpful: they won't tell you the key.)
 
-<details>
-<summary>Quick check: why is an API key sent in a header, rather than in the address like `/orders?key=abc123`?</summary>
+<Check question="Why is an API key sent in a header, rather than in the address like `/orders?key=abc123`? Answer in a sentence or two.">
 
 Addresses get recorded in many places: server logs, browser history, analytics tools. A key in the address leaks into all of them. Headers aren't usually recorded.
-</details>
+
+</Check>
 
 ## Keys don't belong in the browser
 
@@ -628,11 +643,15 @@ The visitor only ever sees requests to your backend. The key never leaves the se
 "Call the API with your key from the frontend" is one of the most common mistakes in AI-generated code, because it's the shortest code that works. If you see a real key in anything that runs in the browser, it's already public. The fix is to rotate the key (get a new one, so the old one stops working) and move the call to a backend.
 </Callout>
 
-<details>
-<summary>Quick check: a site's JavaScript calls a paid API directly, with the key in a variable called `k`. Is the key safe?</summary>
+<Check
+  question="A site's JavaScript calls a paid API directly, with the key in a variable called `k`. Is the key safe?"
+  options={["Yes, as long as the site uses HTTPS", "Yes: nobody would guess what `k` means", "No: every visitor can see the code and its requests"]}
+  answer={2}
+>
 
 No. The JavaScript is downloaded to every visitor, and every request it sends shows the key in the Network tab. The name of the variable doesn't matter. The call has to move to a backend, and the key should be replaced.
-</details>
+
+</Check>
 
 ## Calling an API from Python: requests.get()
 
@@ -653,11 +672,15 @@ print(response)
 
 There's a function per method: `requests.get`, `requests.post`, `requests.put`, `requests.delete`. Building an address from pieces is just joining text, as you know: `BASE + "/orders/" + str(order_id)`.
 
-<details>
-<summary>Quick check: `response = requests.get(BASE + "/orders")`. Is `response` the list of orders?</summary>
+<Check
+  question="`response = requests.get(BASE + '/orders')`. Is `response` the list of orders?"
+  options={["Yes: it's the list of orders", "No: it's the whole response, and `.json()` gives the list", "No: it's just the status code"]}
+  answer={1}
+>
 
 Not yet. It's a response object: the whole response. The list is in its body, which you get with `response.json()`.
-</details>
+
+</Check>
 
 ## .status_code: how did it go?
 
@@ -699,11 +722,15 @@ return response.json()
 
 That's the shape of `find_order` in the Python task.
 
-<details>
-<summary>Quick check: `.status_code` is 401. What would you look at first?</summary>
+<Check
+  question="`.status_code` is 401. What would you look at first?"
+  options={["The API key, or the login", "The path: that order doesn't exist", "The server: it must be down"]}
+  answer={0}
+>
 
 The key, or login. 401 means the API doesn't know who you are: the key is missing from the request's headers, or wrong.
-</details>
+
+</Check>
 
 ## .json(): the body as Python data
 
@@ -739,11 +766,17 @@ requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
 
 "Expecting value at character 0" means the very first character wasn't something JSON can start with. When you see it, print `response.status_code` and `response.text` to see what actually came back. Often it's an HTML error page from a server that's struggling. (Groundwork's in-app Python names it slightly differently, `JSONDecodeError`, with the same message.)
 
-<details>
-<summary>Quick check: `orders = requests.get(BASE + "/orders").json()`. How do you get the first order's customer?</summary>
+<Check
+  question="`orders = requests.get(BASE + '/orders').json()`. How do you get the first order's customer?"
+  options={["`orders[1][\"customer\"]`", "`orders[\"customer\"][0]`", "`orders[0][\"customer\"]`"]}
+  answer={2}
+>
 
 `orders[0]["customer"]`: item 0 of the list, then its "customer" key.
-</details>
+
+</Check>
+
+<Part title="Databases, tables and simple SQL" />
 
 ## The database behind the API
 
@@ -784,11 +817,15 @@ id | name  | city           id  | customer_id | item      | total | status
 
 Every row has an `id`, a number that's different for every row in that table. It's how you point at exactly one row.
 
-<details>
-<summary>Quick check: in the orders table, what is one row, and what is one column?</summary>
+<Check
+  question="In the orders table, what is one row, and what is one column?"
+  options={["A row is one order, and a column is one detail across every order", "A row is one detail, and a column is one whole order", "A row is one customer, and a column is one of their orders"]}
+  answer={0}
+>
 
 One row is one order, like order 104: Lin's mouse, 25, shipped. One column is one detail across every order, like all the totals.
-</details>
+
+</Check>
 
 ## Foreign keys: pointing at another table
 
@@ -800,11 +837,15 @@ Why not just write "Ada, London" in every order? Because then Ada's details woul
 
 The database can also enforce it: it can refuse an order whose `customer_id` doesn't match any customer, so an order can't point at nobody.
 
-<details>
-<summary>Quick check: which customer placed order 105?</summary>
+<Check
+  question="Which customer placed order 105?"
+  options={["Ada", "Grace", "Lin", "Sam"]}
+  answer={1}
+>
 
 Grace. Order 105's `customer_id` is 2, and the customer with `id` 2 is Grace.
-</details>
+
+</Check>
 
 ## SQL: asking the database questions
 
@@ -844,11 +885,15 @@ Get a column's name wrong, and you get an error naming it:
 no such column: totl
 ```
 
-<details>
-<summary>Quick check: what does `SELECT item FROM orders;` show?</summary>
+<Check
+  question="What does `SELECT item FROM orders;` show?"
+  options={["Every column of every order", "One column, item, with one row per order", "Only the first order's item"]}
+  answer={1}
+>
 
 One column, item, with one row per order: Keyboard, Monitor, USB cable, Mouse, Webcam.
-</details>
+
+</Check>
 
 ## WHERE: which rows
 
@@ -880,11 +925,13 @@ That error is a classic. When you see "no such column" naming something that's r
 
 The order matters: `SELECT`, then `FROM`, then `WHERE`. The first task asks you for exactly this kind of query.
 
-<details>
-<summary>Quick check: write a query for the names of customers who live in London.</summary>
+<Check question="Write a query for the names of customers who live in London.">
 
 `SELECT name FROM customers WHERE city = 'London';` It returns one row: Ada.
-</details>
+
+</Check>
+
+<Part title="Joining tables" />
 
 ## JOIN: bringing in a related table
 
@@ -927,11 +974,11 @@ ambiguous column name: id
 
 You can add `WHERE` after a join, to keep only some of the pairs. That's the `join-sql` task: names and items, for orders over 20.
 
-<details>
-<summary>Quick check: in the join above, why does Ada appear twice?</summary>
+<Check question="In the join above, why does Ada appear twice? Answer in a sentence or two.">
 
 She has two orders, 101 and 103. A join makes one result row for each matching pair, so each of her orders gets its own row, with her name on both.
-</details>
+
+</Check>
 
 ## LEFT JOIN: keeping everyone
 
@@ -962,11 +1009,15 @@ There's Sam, with no item. This is how you'd answer "which customers have never 
 
 You'll learn databases properly in Stage 3. For now, the goal is to know what's behind an API, and to read and write a simple query.
 
-<details>
-<summary>Quick check: you JOIN customers to orders and a customer is missing from the results. What does that tell you, and how would you include them?</summary>
+<Check
+  question="You JOIN customers to orders and a customer is missing from the results. What does that tell you, and how would you include them?"
+  options={["They have no orders, and LEFT JOIN would keep them", "The join is broken, and a WHERE would fix it", "They were deleted, so nothing can bring them back"]}
+  answer={0}
+>
 
 They have no orders, so nothing matched. Use `LEFT JOIN` to keep every customer, with NULL for the order columns where there's no match.
-</details>
+
+</Check>
 
 <ConsultantNote>
 "Do they have an API?" comes up in almost every client project. Connecting to an existing system can be a day's work if it has good API documentation, or impossible if it doesn't, and that can decide the whole budget. Reading API docs, and checking with a few curl requests that the API really does what they say, is a core consulting skill.

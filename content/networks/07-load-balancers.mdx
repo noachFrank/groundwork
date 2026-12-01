@@ -37,6 +37,7 @@ tasks:
   - id: health-checker
     type: terminal
     title: Be the health checker
+    afterPart: 2
     instructions: |
       You'll do by hand what a load balancer does every few seconds: ask a server "are you healthy?" and read the answer. Groundwork's practice API can pretend to be a healthy server, a sick one and a stuck one, and a port with nothing on it plays a dead server.
 
@@ -70,6 +71,7 @@ tasks:
   - id: balancer-code
     type: javascript
     title: Write two load-balancing strategies
+    afterPart: 2
     instructions: |
       You'll use: a counting `for` loop from this lesson, plus arrays of objects and the best-so-far pattern (from *Python: dictionaries and real data*, in JavaScript form).
 
@@ -382,6 +384,8 @@ docs:
 videos: []
 ---
 
+<Part title="Scaling up, scaling out, and the load balancer" />
+
 ## In this lesson
 
 Big websites don't run on one computer. They run on many identical ones behind a single address. This lesson covers:
@@ -417,11 +421,15 @@ Where it stops working:
 - **Upgrading means a restart.** Moving to a bigger machine usually takes the site down for a few minutes.
 - **It's still one machine.** If it crashes, or its data center has a power problem, the whole site is down. Bigger doesn't mean more reliable.
 
-<details>
-<summary>Quick check: a client's one server crashed last month and took the site down for an hour. Would a bigger server have prevented that?</summary>
+<Check
+  question="A client's one server crashed last month and took the site down for an hour. Would a bigger server have prevented that?"
+  options={["No, it's still one machine that can fail", "Yes, bigger servers don't crash", "Yes, if it had twice the memory"]}
+  answer={0}
+>
 
 No. A bigger server handles more traffic, but it's still one machine, and when it fails the site is down. Vertical scaling fixes "too slow", not "fell over".
-</details>
+
+</Check>
 
 ## Horizontal scaling: more machines
 
@@ -434,11 +442,15 @@ It needs two things that vertical scaling doesn't:
 
 Small sites usually start vertical, and that's fine. Horizontal scaling is how almost everything large is built.
 
-<details>
-<summary>Quick check: what are the two things horizontal scaling needs that vertical scaling doesn't?</summary>
+<Check
+  question="What are the two things horizontal scaling needs that vertical scaling doesn't?"
+  options={["A bigger machine, and a faster network", "Something to share out requests, and an app that works on any machine", "A second domain name, and a second database"]}
+  answer={1}
+>
 
 Something in front to share requests between the machines (a load balancer), and an app that works no matter which machine gets each request.
-</details>
+
+</Check>
 
 ## The load balancer
 
@@ -469,11 +481,17 @@ Because the load balancer sits in the middle, some error pages come **from it**,
 
 These are all 5xx codes, the "server's problem" family from *HTTP*. When a client says "the site shows 502", you now know to look **behind** the load balancer, at the app servers, not at the visitor's network.
 
-<details>
-<summary>Quick check: whose IP address does Ada's browser connect to, the load balancer's or an app server's?</summary>
+<Check
+  question="Whose IP address does Ada's browser connect to, the load balancer's or an app server's?"
+  options={["The load balancer's", "An app server's, chosen by DNS", "Each app server's in turn"]}
+  answer={0}
+>
 
 The load balancer's. DNS only knows about the load balancer. The load balancer makes its own, separate connection to an app server on the private network.
-</details>
+
+</Check>
+
+<Part title="Sharing out requests, and health checks" />
 
 ## Round robin: each server in turn
 
@@ -494,11 +512,15 @@ To do this, the load balancer only has to remember one thing: **whose turn is ne
 
 Round robin is fair when every request takes about the same time. It doesn't look at how busy each server actually is. If request 1 is a 30-second report and requests 2 to 6 are quick page views, server 1 still gets request 4, even though it's still grinding through the report.
 
-<details>
-<summary>Quick check: with servers A, B and C, and B unhealthy, where do four requests go under round robin?</summary>
+<Check
+  question="With servers A, B and C, and B unhealthy, where do four requests go under round robin?"
+  options={["A, B, C, A", "A, C, C, A", "A, C, A, C"]}
+  answer={2}
+>
 
 A, C, A, C. B is skipped every time its turn comes up, so its share goes to the next healthy server.
-</details>
+
+</Check>
 
 ## Least connections: whoever is least busy
 
@@ -516,11 +538,15 @@ The new request goes to **s3**. s2 has fewer, but it's unhealthy, so it doesn't 
 
 That's the best-so-far pattern you used in Python: go through the servers, remember the best healthy one seen so far, and replace it whenever a healthier, quieter one comes along. If two are tied, keep the first.
 
-<details>
-<summary>Quick check: why would least connections send fewer requests to a server that's handling a big report?</summary>
+<Check
+  question="Why would least connections send fewer requests to a server that's handling a big report?"
+  options={["Its count of requests in progress stays higher than the others", "It has already had its turn", "The report makes the server unhealthy"]}
+  answer={0}
+>
 
 Because the report keeps a request open on that server for a long time, so its count of requests in progress stays higher than the others'.
-</details>
+
+</Check>
 
 ## A counting loop in JavaScript
 
@@ -555,11 +581,15 @@ if (state.next >= servers.length) {
 
 With 3 servers the positions are 0, 1 and 2. After position 2, `state.next` becomes 3, which doesn't exist, so it goes back to 0.
 
-<details>
-<summary>Quick check: how many times does `for (let i = 0; i < 4; i++)` run, and what's i the last time?</summary>
+<Check
+  question="How many times does `for (let i = 0; i < 4; i++)` run, and what's i the last time?"
+  options={["Three times, and i is 3 the last time", "Four times, and i is 3 the last time", "Four times, and i is 4 the last time", "Five times, and i is 4 the last time"]}
+  answer={1}
+>
 
 Four times. The last time, i is 3. Then i becomes 4, `4 < 4` is false, and the loop stops.
-</details>
+
+</Check>
 
 ## Health checks: noticing a sick server
 
@@ -612,11 +642,17 @@ A `/health` that always answers 200 is useless: the server might be up while the
 
 There's a trap in that, though. If **every** server's `/health` checks the same database, and the database goes down, every server fails at once. The load balancer takes them all out and answers every visitor itself, usually with **503**. That's the right behavior, because no server could have answered anyway, but it shows that the database is the real weak point. More on that below.
 
-<details>
-<summary>Quick check: a server's /health answers 200, but it takes 10 seconds, and the check's time limit is 2 seconds. Pass or fail?</summary>
+<Check
+  question="A server's /health answers 200, but it takes 10 seconds, and the check's time limit is 2 seconds. Pass or fail?"
+  options={["Fail: too late counts as no answer", "Pass: it answered 200 in the end", "Pass, but only the first time"]}
+  answer={0}
+>
 
 Fail. To the load balancer, an answer that arrives after the time limit is the same as no answer. A server that slow would make visitors wait too.
-</details>
+
+</Check>
+
+<Part title="Sessions and single points of failure" />
 
 ## The session problem
 
@@ -642,11 +678,15 @@ It's quick to switch on, often a single checkbox, and the logouts stop. But it o
 - **A dead server still logs people out.** If server 1 crashes, Ada is sent to server 2, which has never heard of her session. She's logged out anyway.
 - **Removing a server for an update logs its users out**, so updates have to wait for sessions to run out.
 
-<details>
-<summary>Quick check: with sticky sessions, what happens to Ada's login when her server is restarted for an update?</summary>
+<Check
+  question="With sticky sessions, what happens to Ada's login when her server is restarted for an update?"
+  options={["She stays logged in, because she's stuck to that server", "She moves to another server, still logged in", "She's logged out"]}
+  answer={2}
+>
 
 She's logged out. Her session lived in that server's memory, which is wiped by the restart. Sticky sessions only made sure she kept going to that one server.
-</details>
+
+</Check>
 
 ### Stateless servers: remember nothing locally
 
@@ -665,11 +705,15 @@ Now the flow from before works:
 
 Any server can handle any request. Servers can be added, removed, restarted or crash, and nobody is logged out. "Keep app servers stateless" is one of the most repeated rules in system design.
 
-<details>
-<summary>Quick check: a server is "stateless". Does that mean the website has no logins?</summary>
+<Check
+  question="A server is 'stateless'. Does that mean the website has no logins?"
+  options={["Yes, stateless means nobody can log in", "No, sessions are kept in a shared store instead", "Only visitors who never log in can use it"]}
+  answer={1}
+>
 
 No. The website still has logins and sessions. They're just stored in a shared store that every server reads, instead of in one server's memory.
-</details>
+
+</Check>
 
 ## Single points of failure
 
@@ -688,11 +732,15 @@ Removing them means doubling up: two load balancers sharing one address, so if o
 
 Cloud providers sell load balancers as a service, built from many machines behind the scenes, so the load balancer itself usually isn't a single point of failure if you use theirs. Examples are AWS's Application Load Balancer and Azure Load Balancer.
 
-<details>
-<summary>Quick check: a shop has two load balancers, five app servers and one database. Where's the single point of failure?</summary>
+<Check
+  question="A shop has two load balancers, five app servers and one database. Where's the single point of failure?"
+  options={["The load balancers", "The app servers", "The database", "There isn't one"]}
+  answer={2}
+>
 
 The database. If it dies, every app server is useless, however many there are.
-</details>
+
+</Check>
 
 <ConsultantNote>
 When a client says "we need to scale", ask what's actually slow, and how much traffic they expect. Many apps never outgrow one well-sized server, and vertical scaling is far simpler. When they do need horizontal scaling, the work isn't the load balancer, which is a few clicks in any cloud. It's making the app stateless. That's a real code change, and you should spot it before anyone promises a deadline. And whatever the design, walk the diagram box by box asking "what if only this dies?". It takes ten minutes and finds the single point of failure nobody mentioned.

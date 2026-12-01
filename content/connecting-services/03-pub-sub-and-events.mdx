@@ -34,6 +34,7 @@ tasks:
   - id: fan-out-by-hand
     type: terminal
     title: "Share out work, then fan out news, with real queues"
+    afterPart: 1
     instructions: |
       You'll see the difference between a queue and a topic with your own eyes, using the practice queue from the last lesson. First, two workers share **one** queue, and each gets a **different** order. Then you'll play the broker: give the email service and the stock service a queue **each**, publish an event to both, and each gets **its own copy**. Last, you'll switch the stock service "off" and watch its copy wait for it.
 
@@ -387,6 +388,8 @@ docs:
 videos: []
 ---
 
+<Part title="Publish/subscribe, topics and fan-out" />
+
 ## In this lesson
 
 A queue shares work out: each message goes to **one** worker. Often, though, one thing that happens matters to **many** parts of a system. This lesson covers how that's done, and what it costs:
@@ -419,11 +422,15 @@ That works, until real life arrives:
 
 The real problem: the order service **knows about** every service that cares about orders. Each new one makes it bigger and more fragile.
 
-<details>
-<summary>Quick check: with the step-by-step design, the loyalty service's team wants to change its API address. Which other team has to change its code?</summary>
+<Check
+  question="With the step-by-step design, the loyalty service's team wants to change its API address. Which other team has to change its code?"
+  options={["None: each team only ever changes its own code", "The order service's team, which has loyalty's address built in", "Every team, since they all share one list of addresses"]}
+  answer={1}
+>
 
 The order service's team, because the order service calls loyalty directly and has its address built in. That's exactly the kind of knock-on change this lesson is about avoiding.
-</details>
+
+</Check>
 
 ## Publish/subscribe
 
@@ -455,11 +462,15 @@ A publisher sends each event to the matching topic. Names like `order.placed` ar
 
 Keeping one kind of event per topic matters because services choose what to hear **by topic**. The email service can listen to `order.placed` and `payment.failed` and ignore the rest. If everything went to one topic called `everything`, every service would receive every event and have to sort through them.
 
-<details>
-<summary>Quick check: the warehouse wants to know when stock runs low. Which topic would it listen to, and does the stock service need to know the warehouse exists?</summary>
+<Check
+  question="The warehouse wants to know when stock runs low. Which topic would it listen to, and does the stock service need to know the warehouse exists?"
+  options={["`stock.low`, and the stock service doesn't need to know it exists", "`stock.low`, and the stock service must add the warehouse to a list", "`order.placed`, and it works out the stock level for itself"]}
+  answer={0}
+>
 
 `stock.low`. And no: the stock service just publishes to that topic. The warehouse decides for itself that it wants those events.
-</details>
+
+</Check>
 
 ## Subscribers
 
@@ -474,11 +485,15 @@ Four things are true of subscribers:
 
 What if a subscriber is down when an event is published? In a good setup, its copy **waits** for it, and it catches up when it's back. That's called a **durable** subscription, and the next section shows how it's usually done. You'll see it happen in the task.
 
-<details>
-<summary>Quick check: the email and stock services both subscribe to order.placed. The email service is slow today. Does the stock service wait for it?</summary>
+<Check
+  question="The email and stock services both subscribe to `order.placed`. The email service is slow today. Does the stock service wait for it?"
+  options={["Yes: subscribers get the event one at a time, in turn", "Yes, unless the stock service subscribed to it first", "No: each has its own copy, so stock goes straight ahead"]}
+  answer={2}
+>
 
 No. Each has its own copy, so the stock service handles its copy straight away, whatever the email service is doing.
-</details>
+
+</Check>
 
 ## Fan-out
 
@@ -520,11 +535,17 @@ Both got order 501: one event, two copies. Then, with the stock service "down", 
 
 Order 502 is waiting for the stock service, which takes it when it's back. Real products do the copying for you: in AWS, an SNS topic can deliver to several SQS queues, and Azure Service Bus topics have a "subscription" for each subscriber that works like its own queue.
 
-<details>
-<summary>Quick check: you want three copies of the email worker, to send emails faster. Should each copy subscribe to the topic separately?</summary>
+<Check
+  question="You want three copies of the email worker, to send emails faster. Should each copy subscribe to the topic separately?"
+  options={["No, or every email would be sent three times", "Yes: each copy needs its own subscription to get any work", "Yes, and the topic shares the emails out between them"]}
+  answer={0}
+>
 
 No, or every email would be sent three times. The email **service** subscribes once, which gives it one queue. Its three worker copies all take from that one queue, so they share the work. Topic between services, queue within a service.
-</details>
+
+</Check>
+
+<Part title="Events, loose coupling, and their costs" />
 
 ## Events and commands
 
@@ -544,11 +565,15 @@ So pub/sub carries events, and queues often carry commands. The order service pu
 
 Naming events in the past tense ("order **placed**", not "place order") keeps the difference clear, and it's a useful habit when reading or designing systems. Webhooks, from earlier in this module, are events sent between companies.
 
-<details>
-<summary>Quick check: a topic called "send-welcome-email" has five subscribers. What's odd about it?</summary>
+<Check
+  question="A topic called `send-welcome-email` has five subscribers. What's odd about it?"
+  options={["Nothing: five subscribers just means five copies of the job", "It's named as a command, 'do this', but five services hear it", "A topic can only ever have one subscriber"]}
+  answer={1}
+>
 
 It's named as a command, "do this", but it's on a topic that five services hear. Who's supposed to send the email? Probably it should be an event, like `user.signed-up`, that the email service (and the other four) react to in their own ways.
-</details>
+
+</Check>
 
 ## Loose coupling: the big win
 
@@ -566,11 +591,15 @@ Compare the two designs for the shop:
 
 That's the big win: each part can **change, be added, or fail** without the others having to change or stop.
 
-<details>
-<summary>Quick check: two services share one database table, and both read and write it directly. Are they tightly or loosely coupled?</summary>
+<Check
+  question="Two services share one database table, and both read and write it directly. Are they tightly or loosely coupled?"
+  options={["Tightly: if one team changes the table, the other can break", "Loosely: neither of them ever calls the other one directly"]}
+  answer={0}
+>
 
 Tightly. If one team changes the table, the other service can break. Loose coupling means each part knows as little as possible about the others' insides, here, perhaps, one publishing events the other listens to.
-</details>
+
+</Check>
 
 ## Event-driven architecture
 
@@ -601,11 +630,15 @@ It fits well when **many** parts react to one thing, when a slow or broken part 
 
 It's a poor fit when the caller **needs an answer** to carry on. "Is this discount code valid?" needs a yes or no before checkout can continue. That's an ordinary API call. Turning every function call into an event just makes a simple system hard to follow, which is the first of the costs below.
 
-<details>
-<summary>Quick check: the checkout page must show the shipping price before the customer pays. Event or direct call?</summary>
+<Check
+  question="The checkout page must show the shipping price before the customer pays. Event or direct call?"
+  options={["An event, so checkout isn't tied to the shipping service", "A direct call: the page needs the answer right now", "An event, and the page waits for a reply event to come back"]}
+  answer={1}
+>
 
 A direct call. The page needs the answer right now to carry on, and there's exactly one service that can give it. Events suit "this happened, react if you care", not "I need an answer".
-</details>
+
+</Check>
 
 ## The cost: eventual consistency
 
@@ -628,11 +661,11 @@ Usually that's fine: nobody minds if loyalty points appear two seconds late. But
 
 So for each reaction, ask: **is it OK if this happens a moment later?** If yes, an event is fine. If no, it belongs inside the request.
 
-<details>
-<summary>Quick check: a bank publishes "money.withdrawn", and the balance service reduces the balance when it gets the event. A customer withdraws money twice in quick succession. What could go wrong?</summary>
+<Check question="A bank publishes `money.withdrawn`, and the balance service reduces the balance when it gets the event. A customer withdraws money twice in quick succession. What could go wrong? Answer in a sentence or two.">
 
 The second withdrawal might be checked against a balance that hasn't been reduced yet for the first, so the customer could take out more than they have. Checking the balance can't be eventually consistent: it has to be done, and reserved, inside the withdrawal itself.
-</details>
+
+</Check>
 
 ## The cost: tracing events
 
@@ -660,11 +693,17 @@ Now the answer is obvious: there's a typo in the customer's email address. Witho
 
 That's the cost of events: tracing has to be **designed in**, with ids and logs that can be searched together. Stage 3's lessons on seeing inside production come back to this, with tools built for it.
 
-<details>
-<summary>Quick check: the stock service publishes stock.low while handling an order.placed event. Should stock.low carry the same correlation id?</summary>
+<Check
+  question="The stock service publishes `stock.low` while handling an `order.placed` event. Should `stock.low` carry the same correlation id?"
+  options={["No: it's a new event, so it needs a new correlation id", "Only if `stock.low` goes to the same subscribers", "Yes: the order caused it, so it's part of the same chain"]}
+  answer={2}
+>
 
 Yes. It's part of the same story: that order caused the low-stock warning. Copying the id into every event published as a result is what lets you follow the whole chain.
-</details>
+
+</Check>
+
+<Part title="Kafka, and a tiny broker" />
 
 ## Kafka: events as a log
 
@@ -695,11 +734,15 @@ Kafka keeps events for a set time (a week is common) or forever, depending on ho
 
 It's powerful and widely used at large companies, and it's also a serious system to run. Managed versions include Amazon MSK and Confluent Cloud. For smaller needs, simpler managed pub/sub services are common: Amazon SNS and EventBridge, Azure Event Grid and Service Bus topics, and Google Cloud Pub/Sub.
 
-<details>
-<summary>Quick check: a company adds a fraud-checking service and wants it to look at the last month of orders, as well as new ones. Ordinary topic or Kafka?</summary>
+<Check
+  question="A company adds a fraud-checking service and wants it to look at the last month of orders, as well as new ones. Ordinary topic or Kafka?"
+  options={["Kafka, or something like it that keeps a log to read from", "An ordinary topic: it sends old events to new subscribers", "Either one: every broker keeps the last month of events"]}
+  answer={0}
+>
 
 Kafka, or something like it that keeps a log. An ordinary topic would only deliver orders placed after the fraud service subscribed. With a log, it can start its bookmark a month back and read forward.
-</details>
+
+</Check>
 
 ## The task: a tiny broker
 
